@@ -186,7 +186,9 @@ SIDOU runs on every FM-1, including newer units with the UC25HQ80 flash ([Felucc
 1. Download the `sidou-<version>.fwsc` file from the [latest release](https://github.com/dsablic/sidou/releases/latest).
 2. Install it with Felucca's installer (`fm1_install.py sidou-<version>.fwsc`). The unit then shows
    up on USB as "SIDOU FM-1", and later versions install over it the same way.
-3. **Back to stock:** install M-VAVE's official `FM-1.fwsc` (V15) the same way.
+3. **Back to stock:** install M-VAVE's official `FM-1.fwsc` the same way: V15, or V16, the one
+   M-VAVE offers now (with a Felucca installer that knows V16, [flash-day.md](docs/flash-day.md#the-way-back-to-stock)).
+   V16 also writes over the area where SIDOU keeps its songs.
 4. **Recovery:** if the unit does not boot, hold OCT- alone while switching on, for about a
    second. That enters the chip's ROM boot mode, and the unbricker (`tools/fm1-unbrick-mac`, or
    MvaveFM1Unbricker) can restore a package. It needs nothing of SIDOU.

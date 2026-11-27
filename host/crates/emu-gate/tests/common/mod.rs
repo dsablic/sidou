@@ -69,14 +69,62 @@ pub fn read(path: &Path, what: &str) -> Vec<u8> {
 }
 
 pub fn step(cpu: &mut Cpu, soc: &mut Soc) {
+    step_noting_lcd(cpu, soc, None);
+}
+
+fn step_noting_lcd(cpu: &mut Cpu, soc: &mut Soc, lcd: Option<&mut Vec<LcdCommand>>) {
     let pc = cpu.pc;
-    cpu.step(&mut AlignmentCheckedBus { soc, pc })
+    cpu.step(&mut AlignmentCheckedBus { soc, pc, lcd })
         .unwrap_or_else(|e| panic!("cpu fault at {pc:#010x}: {e:?}"));
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LcdCommand {
+    pub cycle: u64,
+    pub code: u8,
+    pub params: Vec<u8>,
+}
+
+const LCD_SPI_BUF: u32 = 0x11D08;
+const LCD_SPI_ADR: u32 = 0x11D0C;
+const LCD_SPI_CNT: u32 = 0x11D10;
+const LCD_PC_OUT: u32 = 0x50080;
+const LCD_DC: u32 = 1 << 8;
+const LCD_RAMWR: u8 = 0x2C;
+
+fn note_lcd_write(soc: &mut Soc, log: &mut Vec<LcdCommand>, addr: u32, value: u32) {
+    let data = soc.read32(LCD_PC_OUT) & LCD_DC != 0;
+    match (addr, data) {
+        (LCD_SPI_BUF, false) => log.push(LcdCommand {
+            cycle: soc.periph.cycles,
+            code: value as u8,
+            params: Vec::new(),
+        }),
+        (LCD_SPI_BUF, true) => {
+            if let Some(params) = open_params(log) {
+                params.push(value as u8);
+            }
+        }
+        (LCD_SPI_CNT, true) => {
+            if let Some(params) = open_params(log) {
+                let adr = soc.read32(LCD_SPI_ADR);
+                params.extend((0..value).map(|i| soc.read8(adr + i)));
+            }
+        }
+        _ => {}
+    }
+}
+
+fn open_params(log: &mut [LcdCommand]) -> Option<&mut Vec<u8>> {
+    log.last_mut()
+        .filter(|c| c.code != LCD_RAMWR)
+        .map(|c| &mut c.params)
 }
 
 struct AlignmentCheckedBus<'a> {
     soc: &'a mut Soc,
     pc: u32,
+    lcd: Option<&'a mut Vec<LcdCommand>>,
 }
 
 impl AlignmentCheckedBus<'_> {
@@ -122,6 +170,9 @@ impl Bus for AlignmentCheckedBus<'_> {
     }
     fn write32(&mut self, addr: u32, value: u32) {
         self.check(addr, 4);
+        if let Some(log) = self.lcd.as_deref_mut() {
+            note_lcd_write(self.soc, log, addr, value);
+        }
         self.soc.write32(addr, value);
     }
     fn tick(&mut self) -> bool {
@@ -336,6 +387,7 @@ pub struct Machine {
     core1_jobs_at_entry: u64,
     pub core1_alnk_jobs: Vec<u64>,
     pub flash_watch: FlashWatch,
+    pub lcd_commands: Option<Vec<LcdCommand>>,
 }
 
 #[derive(Default)]
@@ -700,6 +752,7 @@ impl Machine {
             core1_jobs_at_entry: 0,
             core1_alnk_jobs: Vec::new(),
             flash_watch: FlashWatch::default(),
+            lcd_commands: None,
         }
     }
 
@@ -942,7 +995,7 @@ impl Machine {
             }
             feed_trs(&mut self.trs_scheduled, soc);
             let (pc, skipped) = (cpu.pc, soc.periph.skipped);
-            step(cpu, soc);
+            step_noting_lcd(cpu, soc, self.lcd_commands.as_mut());
             if !in_isr && soc.periph.skipped != skipped {
                 *self.idles.entry(pc).or_insert(0) += 1;
             }

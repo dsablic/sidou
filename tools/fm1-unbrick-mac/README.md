@@ -53,6 +53,12 @@ sudo ../venv/bin/python fm1_unbrick_mac.py info                  # reads only: c
 sudo ../venv/bin/python fm1_unbrick_mac.py restore FM-1.fwsc     # backup x2, write, verify
 ```
 
+`restore` writes 0x4000 to 0x92FFF: M-VAVE's V15 (`FM-1_015`). V16 (`FM-1_016`, the one M-VAVE
+offers now) runs to 0xA8FFF and brings its own bootloader, so `restore` cannot put it on (the
+unbricker refuses it from 1.3.0). For V16, use MvaveFM1Unbricker's own `full-restore` (1.3.0 or
+later), which writes the bootloader too; from 1.4.0 the unbricker runs on macOS itself, without
+this script.
+
 `restore` asks for a typed confirmation before it writes. If a write or verify fails, do not
 power the FM-1 off: run `restore` again. A power cycle after a successful restore starts the
 firmware written. Everything a run reads (both full-flash backups, the log) is kept in

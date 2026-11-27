@@ -8,6 +8,22 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Newer FM-1 screens show the right colours.** The panel now gets its whole setup at boot, as
+  M-VAVE's own firmware sends it (porch, gate, VCOM, the supplies, the frame rate and both gamma
+  curves), where SIDOU sent only the reset, the colour format, the scan direction and the
+  inversion and left the rest at the panel's power-on values. Newer units showed washed-out
+  colours, no reds or a blank screen that way; the first FM-1s look as before. The boot takes no
+  longer (found by Felucca 1.8.4, its #339, #338 and #334).
+- **The USB audio input shows up on macOS 13 to 15.** Those versions list an FM-1 as an audio
+  input only when its USB MIDI interface comes after the audio streaming one; SIDOU now orders
+  them so (audio control, audio streaming, MIDI), with felucca-bsp's own switch for it (Felucca
+  #67 and #322; thanks to dhilowitz). The endpoints stay as they were.
+- **Back to stock with M-VAVE's V16.** The docs and `tools/preflash` (`--stock`, `--v15` still
+  works) know V16 (`FM-1_016`) beside V15: over USB from SIDOU with Felucca's installer from 1.8.3
+  on, and from ROM boot with MvaveFM1Unbricker's `full-restore`, since `restore` and
+  `tools/fm1-unbrick-mac` write V15 only.
+
 ## [2.0.0] - 2026-11-18
 
 Chip B renders on the FM-1's second core by default, halving the audio time; PUNCH puts six held effect pads on a playing song; MULTI and WHOLE A really play for a DAW and keyboards; LAB sets a layer's level; the Library page turns a `.sid` tune's instruments into LAB sounds; aftertouch adds vibrato; and two fixes.

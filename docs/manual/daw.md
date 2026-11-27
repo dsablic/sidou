@@ -116,6 +116,8 @@ clock: they play the notes as they come.
 SIDOU is a USB audio input: select it as the DAW's input and record the line out, stereo at
 44.1 kHz, both chips and the effects, over the same cable as the MIDI. Record the four MULTI
 tracks in one pass, or a part at a time with the others muted in the DAW.
+On a Mac it shows up on every macOS, 13 to 15 included: before 2.0.1 those listed only the MIDI
+device (the USB interfaces now come in the order they need).
 
 ## 7. Bank select
 

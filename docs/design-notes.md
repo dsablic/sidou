@@ -52,7 +52,8 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
   alone, whose SHA-256 is pinned (decision 0011, the owner, 2026-11-05). `platform/fm1/VENDORED.md`
   lists the files and who includes what.
 - SIDOU's two hooks in 1.6.1's `usb.c` are upstream settings now (`FELUCCA_MIDI_IN_RAW`, PR #21;
-  the USB strings as ASCII). `FELUCCA_UAC_AS_FIRST` is set to 1 to keep 1.6.1's interface order.
+  the USB strings as ASCII). The interface order is `FELUCCA_UAC_MIDI_LAST` 1 since 2.0.1 (USB
+  configuration, below).
 - **felucca-bsp `d18879ba`: the USB audio packets are sized by the crystal alone** (vendored
   2026-11-15 with the move to `18eadadb`). Upstream's packets ran +0.39 % fast when a render ran
   long and landed late: the ring's fill, read at a render's start, read high and added a frame
@@ -243,12 +244,38 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
   go out from two RAM buffers, because the SPI DMA reads RAM only.
 - The panel takes RGB565 in its byte order, the high byte first: `lcd.h`'s `LCD_RGB` byte-swaps
   the colour for it with `LCD_SWAP`.
-- `lcd_init` in `lcd.c` follows the ST7789 datasheet timing: hardware reset, 80 ms, software reset
-  command (0x01), 150 ms, sleep out command (0x11), 120 ms, then config. The `during` callback
-  runs in the 150 ms reset wait (`main.c`'s `while_lcd_resets`: the noise tables and the song's
-  region), and `while_waking` in the 120 ms wake-up wait (`while_lcd_wakes`: the store), each with
-  interrupts off: a wait takes as long as before if its work is shorter, so boot work that fits
-  costs the boot no time.
+- `lcd_init` in `lcd.c` sends the ST7789V's whole setup, as M-VAVE's own firmware sends it:
+  hardware set-up, 80 ms, software reset (0x01), display off (0x28), sleep out (0x11), 120 ms,
+  then porch (B2 `0C 0C 0C 00 33`), gate (B7 `56`), VCOM (BB `18`), LCM (C0 `2C`), the supplies
+  (C2 `01`, C3 `1F`, C4 `20`, D0 `A6 A1`), the frame rate (C6 `0F`), both gamma curves (E0 and E1,
+  the same 14 bytes), then MADCTL `00`, COLMOD `55` (RGB565), SPI2EN `00`, brightness 51 `FF`,
+  INVON (the IPS panel) and NORON. Before 2.0.1 it sent only the reset, sleep out, COLMOD, MADCTL,
+  INVON and NORON, leaving voltages and gamma at the panel's power-on defaults: the first FM-1s look
+  right that way, newer panels showed washed-out colours, no reds or a blank screen. The values are
+  the panel's facts as Felucca 1.8.4 found them in M-VAVE's firmware (hugelton/Felucca `c614d5a3`,
+  its issues #339, #338 and #334); `lcd.c`'s table is SIDOU's own code. emu-gate's
+  `boot.rs::the_panel_gets_its_whole_setup_in_order_after_its_waits` reads the commands off SPI1
+  (the harness notes each command byte and its DMA'd parameters, `Machine::lcd_commands`) and
+  checks the sequence byte for byte and its waits.
+- The waits: Felucca waits 150 ms after the reset and 100 ms after display off, 370 ms in all with
+  the wake-up. SIDOU sends display off 50 ms after the reset (`LCD_RESET_TO_OFF_MS`; the datasheet
+  asks 5 ms after a reset before any command) and keeps the 100 ms from display off to sleep out,
+  so sleep out still comes 150 ms after the reset (the datasheet's minimum is 120 ms) and the boot
+  is as long as before: the audio starts at 396 ms in fm1-emu, within `boot.rs`'s 400 ms. After a
+  reset the panel is already off and asleep, so display off changes nothing on the screen; only
+  the gap before it is shorter than M-VAVE's. The `during` callback runs in the 100 ms after
+  display off (`main.c`'s `while_lcd_resets`: the noise tables, the second core's self-test and the
+  song's region, 27 ms in fm1-emu), and `while_waking` in the 120 ms wake-up wait
+  (`while_lcd_wakes`: the store, 9 ms), each with interrupts off: a wait takes as long as before if
+  its work is shorter, so boot work that fits costs the boot no time.
+- The frame rate setting is the panel's own default: FRCTRL2 `0F` is 60 Hz with the porches above,
+  what the panel ran at before. SIDOU does not pace frames by the panel: there is no tearing-effect
+  line, and the UI's frame (20 ms) and its 200-cell limit are about SPI time (200 cells and their
+  windows are about 17.5 ms at 12 MHz), which the setup does not change.
+- fm1-emu's panel model knows the parameters of 0x2A, 0x2B, 0x36 and 0x3A only, and takes the
+  bytes after any other command for pixels in the current window ([upstream
+  reports](upstream-reports.md)). The setup's bytes land at the top left before the first frame,
+  which draws the whole screen over them, so the screen goldens do not change.
 - SPI DMA is asynchronous, so `lcd.c` uses a `busy` flag and `lcd_sync` to prevent starting a new
   transfer before the last finishes. `busy` is set after `data()` and cleared after `lcd_sync`.
   The `window` command sequence (0x2A for column range, 0x2B for row range, 0x2C to stream pixels)
@@ -5697,8 +5724,19 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   1 (USB audio on), `FELUCCA_UAC_48K` 0 (44.1 kHz only since 1.8: the owner traded the 48 kHz
   choice, its resampler and its 7,680-byte table, for Bluetooth; decision 0011).
 - The strings `FELUCCA_USB_MANUFACTURER` and `FELUCCA_USB_PRODUCT` are felucca-bsp's build
-  settings (`platform/fm1/bsp/chip/usb.c` builds the descriptors from them on request), and
-  `FELUCCA_UAC_AS_FIRST` is 1, as Felucca 1.6.1 had it.
+  settings (`platform/fm1/bsp/chip/usb.c` builds the descriptors from them on request).
+- `FELUCCA_UAC_MIDI_LAST` is 1 (since 2.0.1): audio control is interface 0, audio streaming 1 and
+  MIDI streaming 2, and the audio control header's collection lists them in that order. macOS 13
+  to 15 show no USB audio input while MIDI is interface 1, between audio control and audio
+  streaming, whatever the collection's order (felucca-bsp `9670b5d`, bisected on macOS 15.8.1 for
+  Felucca #67 and #322; Felucca 1.8.3 turned it on). Until 2.0.0 SIDOU had `FELUCCA_UAC_AS_FIRST`
+  1, the collection's order alone, which did not help there. The switch is in the vendored
+  `usb.c` since before SIDOU's pin `18eadadb`, so no file changed: `usb_config.h` sets it, and
+  `usb.c` then leaves `FELUCCA_UAC_AS_FIRST` off. bcdDevice is 3.90 (it was 3.18), so a host does
+  not reuse what it learnt of the old layout. The endpoints stay (EP1 MIDI, EP4 audio); fm1-emu's
+  host finds the audio stream by its class, as a computer does. sidou-pack's
+  `usb_audio.rs::the_device_is_one_composite_usb_midi_and_class_compliant_audio_input` checks
+  the layout on the device's own descriptors.
 - The host harness includes this configuration to test the same descriptors the device has.
 
 ### USB audio
