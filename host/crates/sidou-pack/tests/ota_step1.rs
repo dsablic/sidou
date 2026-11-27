@@ -263,7 +263,7 @@ fn stock_packages() -> Vec<(&'static str, Vec<u8>)> {
                 Ok(d) if sha256_hex(&d) == s.sha256 => Some((s.name, d)),
                 _ => {
                     println!(
-                        "skipping {}: no package at {} (M-VAVE's stock image; not redistributable, so CI has none)",
+                        "skipping: no {} package at {} (M-VAVE's stock image; not redistributable, so CI has none)",
                         s.name,
                         path.display()
                     );

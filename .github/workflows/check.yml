@@ -189,7 +189,7 @@ jobs:
       - uses: ./.github/actions/ran
         with:
           name: host-tests
-          allowed-skips: 'no V15 package|set SIDOU_FM1_BUILD'
+          allowed-skips: 'no V1[56] package|set SIDOU_FM1_BUILD'
 
   release-only:
     needs: [scope, build]
@@ -245,7 +245,7 @@ jobs:
       - uses: ./.github/actions/ran
         with:
           name: ubsan
-          allowed-skips: 'no V15 package|set SIDOU_FM1_BUILD'
+          allowed-skips: 'no V1[56] package|set SIDOU_FM1_BUILD'
 
   fmt-clippy:
     needs: scope
