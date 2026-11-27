@@ -100,7 +100,7 @@ the datasheet's provisional maxima, not measured results.
 |---|---|
 | Tester, date | |
 | Unit (serial, colour, where bought) | |
-| Firmware before (`fm1_install.py --info`: `FM-1_015` is V15) | |
+| Firmware before (`fm1_install.py --info`: `FM-1_015` is V15, `FM-1_016` V16) | |
 | SIDOU commit, package SHA-256 (`sidou-pack` prints it) | |
 | Computer, OS, MIDI interface | |
 
@@ -119,10 +119,13 @@ the unit still ends up unable to boot, these community recovery paths exist.
 How each is used, and in which state of the unit it works, is part of what
 this checklist records.
 
-- [ ] I have M-VAVE's official `FM-1.fwsc` (V15, SHA-256
-  `db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a`) for
-  the way back.
-  *Device-only:* a record that the file is at hand (recovery tools; `tools/preflash` and `ota_step1.rs` check the way back to V15 only on files).
+- [ ] I have M-VAVE's official `FM-1.fwsc` for the way back: V15 (SHA-256
+  `db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a`) or V16
+  (`d017fb65e70aca97ee29d944470c3515a74581df5c0576bf70de917c7b2b61d5`, the one M-VAVE offers
+  now). From ROM boot, `fm1_unbrick_mac.py restore` writes V15 only; V16 needs
+  MvaveFM1Unbricker's `full-restore` (1.3.0 or later), which writes V16's own bootloader too
+  ([flash-day.md](flash-day.md#the-way-back-to-stock)).
+  *Device-only:* a record that the file is at hand (recovery tools; `tools/preflash` and `ota_step1.rs` check the way back to V15 and V16 only on files).
 - [ ] I have read the instructions of FM-1-transporter
   (<https://github.com/kurogedelic/FM-1-transporter>) and of
   MvaveFM1Unbricker with jl-uboot-tool, and have them ready.
@@ -1571,7 +1574,7 @@ toasts and any failure. Keep sections 8.1 and 12 open until separately passed.
 
 Notes:
 
-## 9. Reinstall, back to stock V15, and SIDOU again
+## 9. Reinstall, back to stock V15 (or V16), and SIDOU again
 
 - [ ] From SIDOU, install `sidou.fwsc` again (SIDOU to SIDOU): it installs,
   and `--info` reports `FM-1_900`.
@@ -1580,12 +1583,16 @@ Notes:
 - [ ] From SIDOU, `fm1_install.py FM-1.fwsc` (the unmodified official V15)
   installs: SIDOU's step 1 accepts it (its flash head is the unit's), the
   official loader writes it, and `--info` reports `FM-1_015`.
-  *Emulator:* `sidou-pack/tests/ota_step1.rs::the_way_back_to_stock_v15_stays_open` (step 1 accepts V15's package when the cached V15 package is present).
+  *Emulator:* `sidou-pack/tests/ota_step1.rs::the_way_back_to_stock_stays_open` (step 1 accepts V15's package when the cached V15 package is present).
   *Device-only:* the official loader writing V15 and `--info` reporting FM-1_015 (stock V15 round trip, install tools, real silicon).
+- [ ] With M-VAVE's V16 instead (Felucca's installer from 1.8.3 on): SIDOU's step 1 accepts
+  it, V16's own writer writes it, and `--info` reports `FM-1_016`. Not yet tried on a device.
+  *Emulator:* `sidou-pack/tests/ota_step1.rs::the_way_back_to_stock_stays_open` (step 1 accepts V16's package when `build/stock/V16-FM-1.fwsc` is present).
+  *Device-only:* V16's writer writing V16 and its bootloader, `--info` reporting FM-1_016 (stock V16, install tools, real silicon).
 - [ ] The stock firmware plays its patches as before.
   *Device-only:* the stock V15 firmware running on the unit, heard through the speaker (stock firmware, nothing of SIDOU to emulate).
 - [ ] Installing `sidou.fwsc` again from stock works (section 1).
-  *Emulator:* `sidou-pack/tests/ota_step1.rs::a_device_with_the_stock_head_takes_our_package` (a device with V15's head takes our package).
+  *Emulator:* `sidou-pack/tests/ota_step1.rs::a_device_with_a_stock_head_takes_our_package` (a device with V15's or V16's head takes our package).
   *Device-only:* the real install from stock V15 on the unit (install tools, real silicon).
 
 Notes:

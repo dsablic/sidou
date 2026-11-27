@@ -235,20 +235,43 @@ fn loader() -> Vec<u8> {
     l
 }
 
-const STOCK_V15_SHA256: &str = "db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a";
+struct Stock {
+    name: &'static str,
+    file: &'static str,
+    sha256: &'static str,
+}
 
-fn stock_v15() -> Option<Vec<u8>> {
-    let path = default_cache().join("stock/FM-1.fwsc");
-    match std::fs::read(&path) {
-        Ok(d) if sha256_hex(&d) == STOCK_V15_SHA256 => Some(d),
-        _ => {
-            println!(
-                "skipping: no V15 package at {} (M-VAVE's stock image; not redistributable, so CI has none)",
-                path.display()
-            );
-            None
-        }
-    }
+const STOCK: [Stock; 2] = [
+    Stock {
+        name: "V15",
+        file: "stock/FM-1.fwsc",
+        sha256: "db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a",
+    },
+    Stock {
+        name: "V16",
+        file: "stock/V16-FM-1.fwsc",
+        sha256: "d017fb65e70aca97ee29d944470c3515a74581df5c0576bf70de917c7b2b61d5",
+    },
+];
+
+fn stock_packages() -> Vec<(&'static str, Vec<u8>)> {
+    STOCK
+        .iter()
+        .filter_map(|s| {
+            let path = default_cache().join(s.file);
+            match std::fs::read(&path) {
+                Ok(d) if sha256_hex(&d) == s.sha256 => Some((s.name, d)),
+                _ => {
+                    println!(
+                        "skipping {}: no package at {} (M-VAVE's stock image; not redistributable, so CI has none)",
+                        s.name,
+                        path.display()
+                    );
+                    None
+                }
+            }
+        })
+        .collect()
 }
 
 fn device_head(stock: &[u8]) -> Vec<u8> {
@@ -383,48 +406,41 @@ fn a_foreign_writer_with_an_unbootable_boot_area_is_refused() {
 }
 
 #[test]
-fn a_device_with_the_stock_head_takes_our_package() {
+fn a_device_with_a_stock_head_takes_our_package() {
     let _one = exclusive();
-    let Some(stock) = stock_v15() else {
-        return;
-    };
     let pkg = package();
-    let mut inst = Installer::new(&pkg);
-    let mut dev = Device::new(&device_head(&stock), &mut inst);
-    assert_eq!(dev.session(), 0);
-    assert_eq!(
-        &dev.flash[..HEAD_SIZE],
-        device_head(&stock).as_slice(),
-        "the head was written"
-    );
+    for (name, stock) in stock_packages() {
+        let mut inst = Installer::new(&pkg);
+        let mut dev = Device::new(&device_head(&stock), &mut inst);
+        assert_eq!(dev.session(), 0, "over {name}'s head");
+        assert_eq!(
+            &dev.flash[..HEAD_SIZE],
+            device_head(&stock).as_slice(),
+            "{name}'s head was written"
+        );
+    }
 }
 
 #[test]
-fn the_way_back_to_stock_v15_stays_open() {
+fn the_way_back_to_stock_stays_open() {
     let _one = exclusive();
-    let Some(stock) = stock_v15() else {
-        return;
-    };
-    let mut inst = Installer::new(&stock);
-    let mut dev = Device::new(&device_head(&stock), &mut inst);
-    let rc = dev.session();
-    println!(
-        "V15 from SIDOU: ota.c code {rc}, {} read requests",
-        inst.reads.len()
-    );
-    assert_eq!(
-        (rc, dev.host.committed),
-        (0, 1),
-        "the return to V15 was refused"
-    );
-    let mut inst = Installer::new(&stock);
     let other = sidou_pack::head(&[0x33; 14536], CHIP_KEY).unwrap();
-    let mut dev = Device::new(&other, &mut inst);
-    assert_eq!(
-        (dev.session(), dev.host.committed),
-        (0, 1),
-        "V15 refused over another boot area, though its own is bootable"
-    );
+    for (name, stock) in stock_packages() {
+        for (over, head) in [("its own", device_head(&stock)), ("another", other.clone())] {
+            let mut inst = Installer::new(&stock);
+            let mut dev = Device::new(&head, &mut inst);
+            let rc = dev.session();
+            println!(
+                "{name} from SIDOU over {over} boot area: ota.c code {rc}, {} read requests",
+                inst.reads.len()
+            );
+            assert_eq!(
+                (rc, dev.host.committed),
+                (0, 1),
+                "the return to {name} over {over} boot area was refused"
+            );
+        }
+    }
 }
 
 fn built_loader() -> Option<Vec<u8>> {

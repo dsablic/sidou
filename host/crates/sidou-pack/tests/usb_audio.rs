@@ -65,8 +65,8 @@ fn the_device_is_one_composite_usb_midi_and_class_compliant_audio_input() {
     assert_eq!((le16(&dev[8..]), le16(&dev[10..])), (0x1209, 0x0001));
     assert_eq!(
         le16(&dev[12..]),
-        0x0318,
-        "bcdDevice: MIDI, the audio input at 44.1 kHz, its streams first"
+        0x0390,
+        "bcdDevice: MIDI, the audio input at 44.1 kHz, MIDI the last interface"
     );
     assert_eq!(string(dev[15] as u32), "SIDOU FM-1");
     assert_eq!(string(dev[14] as u32), "SIDOU contributors");
@@ -76,7 +76,7 @@ fn the_device_is_one_composite_usb_midi_and_class_compliant_audio_input() {
     assert_eq!(le16(&cfg[2..]) as usize, cfg.len(), "wTotalLength");
     assert_eq!(
         cfg[4], 3,
-        "bNumInterfaces: audio control, MIDI streaming, audio streaming"
+        "bNumInterfaces: audio control, audio streaming, MIDI streaming"
     );
     assert_eq!(cfg[7] & 0x80, 0x80, "bus powered");
 
@@ -140,11 +140,12 @@ fn the_device_is_one_composite_usb_midi_and_class_compliant_audio_input() {
         settings,
         vec![
             (0, 0, 0, 1, 1),
-            (1, 0, 2, 1, 3),
-            (2, 0, 0, 1, 2),
-            (2, 1, 1, 1, 2)
+            (1, 0, 0, 1, 2),
+            (1, 1, 1, 1, 2),
+            (2, 0, 2, 1, 3)
         ],
-        "interfaces: AC 0, MIDI streaming 1, audio streaming 2 (alt 0 without bandwidth, alt 1)"
+        "interfaces: AC 0, audio streaming 1 (alt 0 without bandwidth, alt 1), MIDI streaming 2, \
+         the order macOS 13 to 15 need to show the audio input"
     );
     for (i, a, n, _, _) in &settings {
         let found = eps.iter().filter(|e| e.0 == *i && e.1 == *a).count();
@@ -156,7 +157,7 @@ fn the_device_is_one_composite_usb_midi_and_class_compliant_audio_input() {
     }
     assert_eq!(
         eps_detail,
-        vec![(0x01, 2, 64, 0), (0x81, 2, 64, 0), (0x84, 0x05, 184, 1)]
+        vec![(0x84, 0x05, 184, 1), (0x01, 2, 64, 0), (0x81, 2, 64, 0)]
     );
     let h = ac_header.expect("no AC header");
     assert_eq!(le16(&h[3..]), 0x0100, "UAC 1.0");
@@ -167,7 +168,7 @@ fn the_device_is_one_composite_usb_midi_and_class_compliant_audio_input() {
     );
     assert_eq!(
         &h[7..],
-        &[2, 2, 1],
+        &[2, 1, 2],
         "the collection: audio streaming first, then MIDI"
     );
     let it = it.expect("no input terminal");

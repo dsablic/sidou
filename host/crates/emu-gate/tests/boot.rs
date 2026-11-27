@@ -24,6 +24,40 @@ const SFCENC_UNENC_L: u32 = 0x4030C;
 const SFCENC_PLAIN_WINDOW_ON: u32 = 1 << 1;
 const XIP_WINDOW_TOP: u32 = 0x07FF_FFFF;
 
+const SWRESET: u8 = 0x01;
+const DISPOFF: u8 = 0x28;
+const SLPOUT: u8 = 0x11;
+const CASET: u8 = 0x2A;
+const GAMMA: &[u8] = &[
+    0xD0, 0x0D, 0x14, 0x0B, 0x0B, 0x07, 0x3A, 0x44, 0x50, 0x08, 0x13, 0x13, 0x2D, 0x32,
+];
+const M_VAVE_PANEL_SETUP: &[(u8, &[u8])] = &[
+    (SWRESET, &[]),
+    (DISPOFF, &[]),
+    (SLPOUT, &[]),
+    (0xB2, &[0x0C, 0x0C, 0x0C, 0x00, 0x33]),
+    (0xB7, &[0x56]),
+    (0xBB, &[0x18]),
+    (0xC0, &[0x2C]),
+    (0xC2, &[0x01]),
+    (0xC3, &[0x1F]),
+    (0xC4, &[0x20]),
+    (0xC6, &[0x0F]),
+    (0xD0, &[0xA6, 0xA1]),
+    (0xE0, GAMMA),
+    (0xE1, GAMMA),
+    (0x36, &[0x00]),
+    (0x3A, &[0x55]),
+    (0xE7, &[0x00]),
+    (0x51, &[0xFF]),
+    (0x21, &[]),
+    (0x13, &[]),
+];
+const RESET_TO_COMMAND_MS: f64 = 5.0;
+const RESET_TO_WAKE_MS: f64 = 150.0;
+const OFF_TO_WAKE_MS: f64 = 100.0;
+const WAKE_TO_COMMAND_MS: f64 = 120.0;
+
 #[test]
 fn boots_and_plays_a_held_key_sample_exact() {
     let Some((build, fw)) = build_and_firmware("the boot test") else {
@@ -146,6 +180,38 @@ fn the_audio_and_the_keys_start_before_the_display() {
         "the key played at {note_at} ms, after the display came on at {display_at} ms"
     );
     assert!(audio_at < BOOT_MS_MAX, "the audio started at {audio_at} ms");
+}
+
+#[test]
+fn the_panel_gets_its_whole_setup_in_order_after_its_waits() {
+    let Some(fw) = firmware("the panel setup test") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    m.lcd_commands = Some(Vec::new());
+    while m.ms() < RUN_MS && !m.soc.lcd.display_on {
+        m.run_ms(1);
+    }
+    let log = m.lcd_commands.take().expect("the commands were noted");
+    let setup: Vec<_> = log.iter().take_while(|c| c.code != CASET).collect();
+    let sent: Vec<(u8, &[u8])> = setup.iter().map(|c| (c.code, &c.params[..])).collect();
+    assert_eq!(
+        sent, M_VAVE_PANEL_SETUP,
+        "the panel's setup before the first window"
+    );
+    let per_ms = m.soc.periph.cycle_of_ms(1) as f64;
+    let ms_between = |from: usize, to: usize| (setup[to].cycle - setup[from].cycle) as f64 / per_ms;
+    let (reset, off, wake, first_setting) = (0, 1, 2, 3);
+    println!(
+        "SWRESET to DISPOFF {:.1} ms, DISPOFF to SLPOUT {:.1} ms, SLPOUT to the setup {:.1} ms",
+        ms_between(reset, off),
+        ms_between(off, wake),
+        ms_between(wake, first_setting)
+    );
+    assert!(ms_between(reset, off) >= RESET_TO_COMMAND_MS);
+    assert!(ms_between(reset, wake) >= RESET_TO_WAKE_MS);
+    assert!(ms_between(off, wake) >= OFF_TO_WAKE_MS);
+    assert!(ms_between(wake, first_setting) >= WAKE_TO_COMMAND_MS);
 }
 
 #[test]

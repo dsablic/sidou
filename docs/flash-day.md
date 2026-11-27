@@ -23,11 +23,12 @@ It finds a unit running SIDOU without `--port`: the port is "SIDOU FM-1".
   records its build options, and `tools/preflash` fails a package whose options are not the
   defaults), or take the release's.
 - [ ] **[script]** `tools/preflash build/fm1/sidou.fwsc --installer <fm1_install.py>
-  --unbricker <MvaveFM1Unbricker folder> [--v15 FM-1.fwsc]` prints only PASS (a SKIP for
+  --unbricker <MvaveFM1Unbricker folder> [--stock FM-1.fwsc]` prints only PASS (a SKIP for
   something you will not use is fine). It reads files only, never a device: the package's
   SHA-256, identity, sizes and CRCs, the build options (the defaults), the update loader (Felucca 1.6.1's, which refuses a
-  package of the wrong size before erasing anything), the recovery route and the V15
-  `FM-1.fwsc` (SHA-256 `db1642b2...edb8a`). It ends with the exact commands to run.
+  package of the wrong size before erasing anything), the recovery route and M-VAVE's official
+  `FM-1.fwsc`, V15 (SHA-256 `db1642b2...edb8a`) or V16 (`d017fb65...b61d5`). It ends with the
+  exact commands to run, the way back for the version it found.
 - [ ] **[hands]** Only the FM-1 plugged in as a MIDI device, with a USB cable that carries
   data. On a Mac, after a firmware switch, delete the old USB-MIDI device in Audio MIDI Setup.
 - [ ] **[script]** `fm1_install.py --info`: note the firmware on the unit now. The installer
@@ -80,17 +81,27 @@ Community"`, then install as above.
    the ergonomics harness records them. Note every place where the device and the harness
    disagree.
 
-## The way back to V15
+## The way back to stock
+
+M-VAVE's official firmware is V15 (`FM-1_015`, SHA-256 `db1642b2...edb8a`) or V16 (`FM-1_016`,
+`d017fb65...b61d5`, October 2026). M-VAVE's download offers only V16 now; MvaveFM1Unbricker's
+README says where V15 is kept. V16's flash image runs to 0xA9000, past V15's 0x93000, over the
+area where SIDOU keeps its songs, and it brings its own bootloader.
 
 - **While SIDOU answers over USB [script]:** `fm1_install.py FM-1.fwsc --yes` (the
-  unmodified official V15); `--info` then answers `FM-1_015`
-  ([section 9](hardware-test.md#9-reinstall-back-to-stock-v15-and-sidou-again)).
+  unmodified official V15 or V16; for V16, Felucca's installer from 1.8.3 on, or `--force`
+  with an older one); `--info` then answers `FM-1_015` or `FM-1_016`
+  ([section 9](hardware-test.md#9-reinstall-back-to-stock-v15-or-v16-and-sidou-again)). SIDOU's step 1
+  hands either package to its own writer (`ota_step1.rs::the_way_back_to_stock_stays_open`);
+  V16 from SIDOU has not been tried on a device yet.
 - **When it does not [hands, then script]:** the OCT- gesture into ROM boot, then from
   `tools/fm1-unbrick-mac`: `sudo <venv>/bin/python fm1_unbrick_mac.py info` (reads only),
   then `... restore FM-1.fwsc` (two verified backups, write, read back). If a write or verify
   fails, do not power off: run `restore` again
-  ([README](../tools/fm1-unbrick-mac/README.md)). Without the gesture: a Flipper Zero
-  (flipper-fm1-recovery) or the FM-1 Transporter into ROM boot
+  ([README](../tools/fm1-unbrick-mac/README.md)). `restore` writes V15 only (0x4000 to
+  0x92FFF; from 1.3.0 the unbricker refuses V16 there). V16 from ROM boot is MvaveFM1Unbricker's
+  `full-restore` (1.3.0 or later, on macOS from 1.4.0), which writes its bootloader too. Without
+  the gesture: a Flipper Zero (flipper-fm1-recovery) or the FM-1 Transporter into ROM boot
   ([section 0](hardware-test.md#0-before-you-start-recovery)).
 
 ## If a step fails
@@ -100,9 +111,9 @@ Community"`, then install as above.
   of the wrong size: run `tools/preflash` on it.
 - **The unit sits in "Felucca Update"** (power loss or a pulled cable during step 2): plug it
   back and run the same install again; it resumes.
-- **The OCT- gesture fails:** stop, record what you saw, and go back to V15 over USB.
+- **The OCT- gesture fails:** stop, record what you saw, and go back to stock over USB.
 - **The USB gate, readability, audio or a recipe fails:** SIDOU is running and recoverable.
-  Record it, then stay on the build to look closer or go back to V15.
+  Record it, then stay on the build to look closer or go back to stock.
 - **Nothing responds at all:** the Flipper or Transporter route into ROM boot; SIDOU's path
   never writes the chip's flash head.
 

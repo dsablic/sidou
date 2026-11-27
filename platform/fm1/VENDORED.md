@@ -121,9 +121,11 @@ function section, ahead of `.text`; the image is `.entry`, `.ram_text`,
 "Code in SRAM").
 
 `lcd.c` is adapted the same way from Felucca's `firmware/src/lcd.c`: the
-ST7789 init sequence and the transfer left running until the next access.
-Changes: delays from TIMER4 instead of spin loops, no fill, DISPON left to
-the UI's first picture, and windows of any size from two buffers (one filled
+ST7789 init sequence (since 2.0.1 the panel's whole setup as Felucca 1.8.4,
+`c614d5a3`, sends it, M-VAVE's values) and the transfer left running until the
+next access. Changes: delays from TIMER4 instead of spin loops, display off
+50 ms after the reset instead of 150 (design notes, "LCD"), boot work in the
+waits, no fill, DISPON left to the UI's first picture, and windows of any size from two buffers (one filled
 while the other is sent) instead of Felucca's layers, with counters of the
 windows and SPI bytes sent.
 
@@ -138,7 +140,7 @@ is unchanged: **no fork of `usb.c`**; everything SIDOU needs goes in `midi.c`, a
 |---|---|---|
 | `FELUCCA_USB_MANUFACTURER`, `FELUCCA_USB_PRODUCT`: ASCII strings, the descriptors built on request | "Hügelton Instruments", "Felucca" | "SIDOU contributors", "SIDOU FM-1" (the installers find a port by "FM-1") |
 | `FELUCCA_MIDI_IN_RAW(pkt)`: every EP1 OUT event packet, before `midi_in_event`'s filter (our PR #21) | nothing | `usb_raw_in`: the packet into SIDOU's ring |
-| `FELUCCA_UAC_AS_FIRST`: the audio interfaces before MIDI's | 0 | 1, as 1.6.1 had it (macOS names the device by its first interface) |
+| `FELUCCA_UAC_MIDI_LAST`: audio control 0, audio streaming 1, MIDI streaming 2, the collection in that order (`9670b5d`; it replaces `FELUCCA_UAC_AS_FIRST`, which SIDOU set until 2.0.0) | 0 | 1, since 2.0.1: macOS 13 to 15 show the USB audio input only with MIDI after the audio streaming interface (Felucca #67, #322) |
 | `FELUCCA_UAC_CH`: the audio input's channels, the app's own on 3..N (#32) | 2 | 2 (the default: the stereo master, the code path and descriptors as before) |
 | `FELUCCA_UAC_STALL_POLLS`: the `uac_service` calls a queued packet may wait before the host counts as gone (#33) | 40 (20 ms at 2 kHz) | 40: SIDOU calls `uac_service` at 2 kHz too (every fifth 10 kHz tick, from `usb_poll` or `usb_audio_isr`) |
 
@@ -149,8 +151,8 @@ is unchanged: **no fork of `usb.c`**; everything SIDOU needs goes in `midi.c`, a
   one translation unit. The switches are:
   - `RING_PUBLISH()`, `FELUCCA_OTA 1` and `FELUCCA_ID`;
   - `FELUCCA_CDC 0` and `FELUCCA_UAC 1`: MIDI streaming on EP1 and the USB audio input on EP4
-    (since 2026-10-23, below), with no CDC console; `FELUCCA_UAC_48K` at `usb.c`'s default
-    (on); `HALF_FRAMES`, the block, is SIDOU's (128);
+    (since 2026-10-23, below), with no CDC console; `FELUCCA_UAC_48K` 0 (44.1 kHz only, design
+    notes, "USB configuration"); `HALF_FRAMES`, the block, is SIDOU's (128);
   - the three in the table above.
 
   The switches and the strings are in `usb_config.h`, which the host

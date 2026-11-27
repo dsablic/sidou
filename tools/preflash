@@ -16,7 +16,11 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
-V15_SHA256 = "db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a"
+STOCK = {
+    "db1642b2b6fa5c2cccb11ffd13878068bb28601678d3644049f99dc40e7edb8a": "V15",
+    "d017fb65e70aca97ee29d944470c3515a74581df5c0576bf70de917c7b2b61d5": "V16",
+}
+STOCK_FILES = ("FM-1.fwsc", "V15-FM-1.fwsc", "V16-FM-1.fwsc")
 LOADER_RELEASE = "Felucca 1.6.1"
 LOADER_ID = "ota-FM-1_900"
 
@@ -163,29 +167,29 @@ def check_unbricker(folder: Optional[Path]) -> None:
     record("PASS", "jl-uboot-tool at the pinned commit, wl82 loader valid (the unbricker's verify_jlub)", commit[:12])
 
 
-def find_v15(explicit: Optional[Path], package: Path, unbricker: Optional[Path]) -> Optional[Path]:
-    candidates: List[Path] = []
-    if explicit is not None:
-        candidates.append(explicit)
-    candidates.append(ROOT / "build/stock/FM-1.fwsc")
-    candidates.append(package.parent / "FM-1.fwsc")
+def find_stock(explicit: Optional[Path], package: Path, unbricker: Optional[Path]) -> Optional[Tuple[Path, str]]:
+    folders = [ROOT / "build/stock", package.parent]
     if unbricker is not None:
-        candidates += [unbricker / "FM-1.fwsc", unbricker.parent / "FM-1.fwsc"]
+        folders += [unbricker, unbricker.parent]
+    candidates: List[Path] = [explicit] if explicit is not None else []
+    candidates += [folder / name for folder in folders for name in STOCK_FILES]
     for c in candidates:
-        if c.is_file() and sha256_of(c) == V15_SHA256:
-            return c
+        if c.is_file() and sha256_of(c) in STOCK:
+            return c, STOCK[sha256_of(c)]
     return None
 
 
-def check_v15(explicit: Optional[Path], package: Path, unbricker: Optional[Path]) -> None:
-    found = find_v15(explicit, package, unbricker)
+def check_stock(explicit: Optional[Path], package: Path, unbricker: Optional[Path]) -> None:
+    found = find_stock(explicit, package, unbricker)
     if found is not None:
-        record("PASS", "V15 FM-1.fwsc (SHA-256 db1642b2...edb8a)", str(found))
+        path, version = found
+        record("PASS", "M-VAVE's official {} FM-1.fwsc (SHA-256 {})".format(version, sha256_of(path)[:8]), str(path))
         return
+    known = ", ".join("{} {}".format(v, h) for h, v in STOCK.items())
     if explicit is not None and explicit.is_file():
-        record("FAIL", "V15 FM-1.fwsc", "{} has SHA-256 {}, not {}".format(explicit, sha256_of(explicit), V15_SHA256))
+        record("FAIL", "official FM-1.fwsc", "{} has SHA-256 {}, not {}".format(explicit, sha256_of(explicit), known))
     else:
-        record("FAIL", "V15 FM-1.fwsc", "none found with SHA-256 " + V15_SHA256 + "; give --v15 PATH")
+        record("FAIL", "official FM-1.fwsc", "none found with SHA-256 " + known + "; give --stock PATH")
 
 
 def installer_script(path: Path) -> Optional[Path]:
@@ -212,13 +216,32 @@ def check_installer(path: Optional[Path]) -> Optional[Path]:
     return script
 
 
-def steps(package: Path, facts: Optional[dict], installer: Optional[Path], v15: Optional[Path], unbricker: Optional[Path]) -> List[str]:
+def back_to_stock(inst: str, unb: str, stock: Optional[Tuple[Path, str]]) -> List[str]:
+    path = shlex.quote(str(stock[0].resolve())) if stock else "FM-1.fwsc"
+    version = stock[1] if stock else "V15"
+    over_usb = "  over USB, while SIDOU answers:  python3 {} {} --yes".format(inst, path)
+    if version == "V16":
+        return [
+            "If anything fails, back to stock V16 (nothing below was run either):",
+            over_usb + "   (Felucca 1.8.3's installer or later)",
+            "  else from ROM boot (C.1): MvaveFM1Unbricker 1.3.0 or later,",
+            "    cd <its folder> && sudo .venv/bin/python fm1_unbrick.py full-restore {}".format(path),
+            "    (V16 brings its own bootloader; fm1_unbrick_mac.py restore writes V15 only)",
+        ]
+    return [
+        "If anything fails, back to stock V15 (nothing below was run either):",
+        over_usb,
+        "  else from ROM boot (C.1):        cd {} && sudo ../venv/bin/python fm1_unbrick_mac.py restore {}".format(unb, path),
+    ]
+
+
+def steps(package: Path, facts: Optional[dict], installer: Optional[Path], stock: Optional[Tuple[Path, str]], unbricker: Optional[Path]) -> List[str]:
     inst = shlex.quote(str(installer)) if installer else "fm1_install.py"
     pkg = shlex.quote(str(package.resolve()))
     sha = facts.get("sha256", "?") if facts else "?"
     ident = facts.get("identity", "FM-1_900") if facts else "FM-1_900"
     unb = shlex.quote(str(unbricker)) if unbricker else "<MvaveFM1Unbricker folder>"
-    v15s = shlex.quote(str(v15.resolve())) if v15 else "FM-1.fwsc"
+    v15s = shlex.quote(str(stock[0].resolve())) if stock and stock[1] == "V15" else "FM-1.fwsc"
     return [
         "Run these yourself, one at a time, with only the FM-1 as a USB-MIDI device. Nothing here was run.",
         "The installer writes only the app area; it has no backup option, so save the songs you want",
@@ -254,10 +277,7 @@ def steps(package: Path, facts: Optional[dict], installer: Optional[Path], v15: 
         "  2. cd {} && sudo ../venv/bin/python fm1_unbrick_mac.py info      # reads only".format(unb),
         "  3. sudo ../venv/bin/python fm1_unbrick_mac.py restore {}   # double backup, write, verify".format(pkg),
         "",
-        "If anything fails, back to V15 (nothing below was run either):",
-        "  over USB, while SIDOU answers:  python3 {} {} --yes".format(inst, v15s),
-        "  else from ROM boot (C.1):        cd {} && sudo ../venv/bin/python fm1_unbrick_mac.py restore {}".format(unb, v15s),
-    ]
+    ] + back_to_stock(inst, unb, stock)
 
 
 def main() -> int:
@@ -265,14 +285,14 @@ def main() -> int:
     ap.add_argument("package", type=Path)
     ap.add_argument("--unbricker", type=Path)
     ap.add_argument("--installer", type=Path)
-    ap.add_argument("--v15", type=Path)
+    ap.add_argument("--stock", "--v15", dest="stock", type=Path)
     args = ap.parse_args()
 
     facts = check_package(args.package)
     check_docs()
     check_unbrick_mac()
     check_unbricker(args.unbricker)
-    check_v15(args.v15, args.package, args.unbricker)
+    check_stock(args.stock, args.package, args.unbricker)
     installer = check_installer(args.installer)
 
     print("SIDOU pre-flash check: {}".format(args.package))
@@ -287,7 +307,7 @@ def main() -> int:
         return 1
     print("RESULT: PASS ({} checks, {} skipped).".format(len(results) - len(skipped), len(skipped)))
     print()
-    for line in steps(args.package, facts, installer, find_v15(args.v15, args.package, args.unbricker), args.unbricker):
+    for line in steps(args.package, facts, installer, find_stock(args.stock, args.package, args.unbricker), args.unbricker):
         print(line)
     return 0
 
