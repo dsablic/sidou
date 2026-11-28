@@ -289,6 +289,7 @@ dependencies = [
  "png",
  "residfp-sys",
  "serde_json",
+ "sidou-pack",
  "sidou-sys",
  "sidou-sysex",
  "sidou-tablegen",
