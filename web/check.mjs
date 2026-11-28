@@ -12,6 +12,7 @@ const KEY_A4 = "h", KEY_PLAY = " ", KEY_C5 = "q";
 const LCD_ON_CANVAS = { x: 370, y: 42, size: 480 };
 const NOTE_RELEASE_MS = 800, KEY_DEBOUNCE_MS = 150, RING_OUT_MS = 1500;
 const STREAMED_PACKAGE = /\/sidou\.fwsc$/;
+const offSite = (u) => /^https?:/.test(u) && new URL(u).origin !== new URL(url).origin;
 const streamedWhole = (r) => STREAMED_PACKAGE.test(r.url()) && r.failure()?.errorText === "net::ERR_ABORTED";
 
 function watch() {
@@ -175,6 +176,7 @@ try {
     fail(`request failed: ${r.url()} (${r.failure()?.errorText})`);
   });
   page.on("response", (r) => { if (r.status() >= 400) fail(`HTTP ${r.status()}: ${r.url()}`); });
+  page.on("request", (r) => { if (offSite(r.url())) fail(`a request to another site: ${r.url()}`); });
   await page.addInitScript(watch);
   await page.goto(url);
 
