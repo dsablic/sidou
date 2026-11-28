@@ -8,6 +8,17 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **felucca-bsp `fdd709fd`** (from `18eadadb`): a computer that stops reading SIDOU's USB MIDI
+  (no app has the port open) no longer gets a stale burst of notes, clock and frames when an app
+  opens it again: what waits is dropped after 50 ms, as Felucca does (`4649f1e`, `7f86288`); a
+  USB request right behind a refused one is answered at once instead of after the computer's
+  timeout (`3c80360`, felucca-bsp#28). Everything else new upstream (the sliced erase, real-time
+  clock out, the USB audio options, the bigger app area, the loader's extra regions, Wi-Fi, NCM)
+  is off or not vendored; the update loader stays Felucca 1.6.1's. The image is 1,552 bytes
+  smaller (566,068, 13,448 under the ceiling): the flash driver's split erase, which SIDOU never
+  calls, left RAMTEXT (44,304 bytes).
+
 ## [2.0.1] - 2026-11-28
 
 Newer FM-1 screens get their whole setup and show the right colours; the USB audio input shows up on macOS 13 to 15; M-VAVE's V16 is a way back to stock.

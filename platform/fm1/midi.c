@@ -7,6 +7,8 @@
 #include "store_layout.h"
 #define FL_RANGE_OK(off, n) (FL_IN(off, n, FL_OTA_LO, FL_OTA_HI) || FL_IN(off, n, STORE_LO, STORE_HI))
 #include "fm1_flash.h"
+_Static_assert(FL_DATA_LO == STORE_LO && FL_DATA_HI == STORE_HI,
+               "the BSP's data area is the store");
 
 #include "audio.h"
 #include "input.h"
