@@ -8,6 +8,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **The emulator is fm1-emu `3e94cf01`** (was `c7e47c4f`), for the emulator gate and the browser
+  demo: its core fixes measured on an FM-1 (shifts, flags, pairs, FPU NaNs, testset, rep, the PC
+  limits), a strict mode that faults on misaligned accesses as the chip does, faster JIT dispatch.
+  The firmware budgets are unchanged, instruction for instruction, and so is every golden; SIDOU
+  runs clean under the strict mode. The emulator now starts the audio PLL as the stock boot leaves
+  it, so the gate and the site no longer set it themselves.
+
 ## [2.0.1] - 2026-11-28
 
 Newer FM-1 screens get their whole setup and show the right colours; the USB audio input shows up on macOS 13 to 15; M-VAVE's V16 is a way back to stock.
