@@ -5,13 +5,45 @@
 ## felucca-bsp (`bsp/`)
 
 - **Source:** <https://github.com/hugelton/felucca-bsp>, `chip/` and `boards/fm1/`
-- **Commit:** `18eadadb` (main, 2026-11-13). Since the pin before it, `7e09895c` (2026-11-08), five
+- **Commit:** `fdd709fd` (main, 2026-11-26). Since the pin before it, `18eadadb`, the files SIDOU
+  vendors changed so (everything new is a setting SIDOU leaves at its default, off, unless said):
+  - `chip/usb.c`: a host that stops reading EP1 IN for `FELUCCA_MIDI_TX_STALL_POLLS` polls (default
+    100, 50 ms at SIDOU's 2 kHz poll) counts as deaf, and what waits in `midi_out_q` (notes, clock,
+    Live Link frames and SIDOU's own SysEx answers, which SIDOU sends through it) is dropped at each
+    poll until the host takes the packet in the FIFO, which is never flushed (`4649f1e`, `7f86288`;
+    on by default upstream, kept); a SETUP that arrived with SentStall is answered in the same pass
+    (`3c80360`, felucca-bsp#28); EP4's enable moved after its reset; an `INDEX` cache SIDOU's
+    configuration does not use; and new options, all off: `FELUCCA_MIDI_RT` (`f4692d7`),
+    `usb_mirror_pump` (`f869dfa`), the USB audio options (`82c2ef0`: `FELUCCA_UAC_HOST_CLOCK`, `_24`,
+    `_CAPTURE`, `_OUT_FEEDBACK`, `_SPLIT`, `_IAD`, `_MEM`), a serial number (`290da0d`), disk mode's
+    pump (`025e152`), CDC-NCM (`42a225d`, `FELUCCA_NCM`). The descriptors are byte for byte as before;
+  - `chip/fm1_flash.h`, `fm1_flash_api.h`, `fm1_flash_policy.h`: `FL_APP_END` (default 0x93000, every
+    address as before), `RAMFN_LDR` (`13e4c44`: the split erase `fl_erase4k_begin_ram`/`_end_ram`
+    and `fl_status_ram` lose `used` outside the loader; SIDOU calls none of them, so 1,616 bytes of
+    RAMTEXT leave the image), `FL_ERASE_SLICED` (`ab94f92`, off) and the hooks `FM1_FLASH_ENTER` /
+    `FM1_FLASH_LEAVE` (empty by default);
+  - `chip/ota.c`: `OTA_AREA`, `OTA_AREA_LEN`, `OTA_REC_NAME` settable, defaults as before, and
+    `ota_record` split out (`41eff43`); the record written is the same;
+  - `chip/fm1_isr.S`: `isr_spi1`, a wrapper for a weak `fm1_spi1_irq` (`5c1b3a3`), which no vector
+    of SIDOU's names;
+  - `boards/fm1/fm1_input.h`: the UI's LED levels (`fm1_led_levels_start`, `9c5f333`), unused;
+  - `chip/fm1_ble_rf.h`: the Wi-Fi IQ entries behind `FM1_RF_WIFI_IQ` (off); `chip/usb_host.c`,
+    `usb_host_desc.h`: host fixes, built only with `FELUCCA_USB_HOST` (off).
+
+  Not vendored, as before: the new files `chip/fm1_flash_slice.h`, `uac_hc_fir.h`, `usb_ncm.h`,
+  `fm1_wifi.h`, `boards/fm1/fm1_sd_hw.h` (each included only behind a setting SIDOU leaves off), and
+  felucca-bsp's loader with its bigger app area (`FL_APP_END`, `LDR_SLOT_SWITCH`) and extra regions
+  (`ldr_xres`, type-102 entries): the update loader stays Felucca 1.6.1's
+  ([the flash room plan](../../docs/plans/2026-11-28-flash-room-design.md)). The image is 1,552 bytes
+  smaller (567,620 to 566,068); RAM, POOL and NOINIT did not change.
+
+  Before it, `18eadadb` (2026-11-13). Since the pin before that, `7e09895c` (2026-11-08), five
   commits came in: `e79a1f8` (`fm1_rescue`'s message, a host tool SIDOU does not vendor),
   `d61bfcb` (`fm1_clock.h`'s `fm1_clock_pll1`, not vendored), `e36cb7c` (`fm1_input.h`'s tick rate
   `FM1_INPUT_HZ`, default 10000, with `fm1_timer.h`'s `FM1_T5_PERIOD` derived from it),
   `d18879b` (`usb.c`'s audio packets sized by the crystal) and `18eadad` (felucca-bsp's loader
   resource region, not vendored: the update loader stays Felucca 1.6.1's). The files that
-  changed are `chip/usb.c`, `chip/fm1_timer.h` and `boards/fm1/fm1_input.h`. Before it, `7e09895c`
+  changed are `chip/usb.c`, `chip/fm1_timer.h` and `boards/fm1/fm1_input.h`. Before that, `7e09895c`
   (our PR #31's `FM1_IRQ_DEFS`, #32's `FELUCCA_UAC_CH`, #33's `FELUCCA_UAC_STALL_POLLS`, `5b0879b`'s
   USB audio packets on the I2S clock, and the Pocket AMP's board headers, which SIDOU does not
   vendor), and before that `f8788009` (1.8.0).
@@ -66,7 +98,8 @@ loader: the update loader stays Felucca 1.6.1's (below).
     `fm1__sr_word`, `fm1__rows` and `FM1_KEYMAP` without the scan state;
   - `lcd.c`: `fm1_lcd_hw.h` and `fm1_time.h`;
   - `midi.c`: `fm1_sys.h`, `fm1_time.h` and `fm1_flash.h` (the update protocol's and the store's
-    flash access, `FL_RANGE_OK` SIDOU's: the staging area and the store), and `fm1_usb.h` and
+    flash access, `FL_RANGE_OK` SIDOU's: the staging area and the store; since `fdd709fd`, whose
+    `FL_DATA_LO` follows `FL_APP_END`, a compile-time assertion keeps `FL_DATA_LO`/`FL_DATA_HI` the store's), and `fm1_usb.h` and
     `fm1_uart.h` through `bsp/chip/usb.c` and the adapted `usb/midi_uart.c`, which it includes
     with `bsp/chip/ota.c` and its flash hooks `ota_flash.h` (see below). The TIMER5 interrupt in
     `main.c` calls their polls through `midi_usb_isr` and `midi_uart_isr`; never the USB poll
@@ -143,6 +176,7 @@ is unchanged: **no fork of `usb.c`**; everything SIDOU needs goes in `midi.c`, a
 | `FELUCCA_UAC_MIDI_LAST`: audio control 0, audio streaming 1, MIDI streaming 2, the collection in that order (`9670b5d`; it replaces `FELUCCA_UAC_AS_FIRST`, which SIDOU set until 2.0.0) | 0 | 1, since 2.0.1: macOS 13 to 15 show the USB audio input only with MIDI after the audio streaming interface (Felucca #67, #322) |
 | `FELUCCA_UAC_CH`: the audio input's channels, the app's own on 3..N (#32) | 2 | 2 (the default: the stereo master, the code path and descriptors as before) |
 | `FELUCCA_UAC_STALL_POLLS`: the `uac_service` calls a queued packet may wait before the host counts as gone (#33) | 40 (20 ms at 2 kHz) | 40: SIDOU calls `uac_service` at 2 kHz too (every fifth 10 kHz tick, from `usb_poll` or `usb_audio_isr`) |
+| `FELUCCA_MIDI_TX_STALL_POLLS`: the `ep1_tx` calls a MIDI IN packet may wait in the FIFO before the host counts as not reading, and `midi_out_q` is dropped at each poll until it reads again (`4649f1e`, `7f86288`, with the move to `fdd709fd`) | 100 (50 ms at 2 kHz) | 100: `usb_poll` calls `ep1_tx` at 2 kHz |
 
 ### Use
 

@@ -9,6 +9,15 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- **felucca-bsp `fdd709fd`** (from `18eadadb`): a computer that stops reading SIDOU's USB MIDI
+  (no app has the port open) no longer gets a stale burst of notes, clock and frames when an app
+  opens it again: what waits is dropped after 50 ms, as Felucca does (`4649f1e`, `7f86288`); a
+  USB request right behind a refused one is answered at once instead of after the computer's
+  timeout (`3c80360`, felucca-bsp#28). Everything else new upstream (the sliced erase, real-time
+  clock out, the USB audio options, the bigger app area, the loader's extra regions, Wi-Fi, NCM)
+  is off or not vendored; the update loader stays Felucca 1.6.1's. The image is 1,552 bytes
+  smaller (566,068, 13,448 under the ceiling): the flash driver's split erase, which SIDOU never
+  calls, left RAMTEXT (44,304 bytes).
 - **The emulator is fm1-emu `3e94cf01`** (was `c7e47c4f`), for the emulator gate and the browser
   demo: its core fixes measured on an FM-1 (shifts, flags, pairs, FPU NaNs, testset, rep, the PC
   limits), a strict mode that faults on misaligned accesses as the chip does, faster JIT dispatch.
