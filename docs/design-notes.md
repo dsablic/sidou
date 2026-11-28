@@ -32,7 +32,8 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
 
 ### FM-1 device quirks
 
-- The FM-1's CPU faults on any misaligned 16- or 32-bit RAM access; fm1-emu does not model it.
+- The FM-1's CPU faults on any misaligned 16- or 32-bit RAM access; fm1-emu models it only in its
+  strict mode (`Soc::strict_align`, fm1-live's `FM1_STRICT`, interpreter only, since `3e94cf01`).
   Structures copied word by word, especially in the audio interrupt, are aligned to 4 bytes with a
   static assertion. Genuinely packed data is read and written with byte copies (`memcpy`), never
   through a wider pointer.
@@ -118,10 +119,9 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
   attribute upstream; `app.ld` puts them in POOL by section name, so the RAM region keeps its room
   without a local change.
 - **The audio start checks the PLL** the stock boot leaves (`fm1_audio_init_checked`); fm1-emu
-  reads 0 there, so emu-gate's machine writes the stock values before the first instruction, and
-  the site's player is built from fm1-web with the same two writes (`web/patch-emu.sh`, applied by
-  `tools/web-demo` the way `web/patch-main.sh` patches its page): without them the demo is silent
-  and stops at the title card (upstream report 19). The sample format is the same: Q23 in the low 24 bits, SIDOU's 16-bit
+  starts PLL0 with those values itself (since `d2bcc33`, upstream report 19), so neither emu-gate
+  nor the site's player writes them any more: without them the demo is silent and stops at the
+  title card. The sample format is the same: Q23 in the low 24 bits, SIDOU's 16-bit
   samples times 256, and `usb_audio.c` hands those words to `uac_tap` as they are.
 - **Step 1 takes another board's package now** (felucca-bsp's `ota.c` checks a foreign writer's
   boot area instead of the size); SIDOU's writer, Felucca 1.6.1's loader, still refuses it before
@@ -7529,6 +7529,29 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - `tools/web-demo` builds fm1-emu's web crate at the revision emu-gate's `Cargo.toml` pins, one
   pin for the gate and the demo; its checkout is forced, which also undoes any edit to a tracked
   file in the fetched copy.
+- **fm1-emu is pinned at `3e94cf01`** (its master on 2026-11-28; was `c7e47c4f`, 0.5.1), in every
+  crate that uses it and so in the demo. The bump moved no number: the budget tests' printed
+  figures (boot, the audio interrupt, FX, LAB's inputs and passes, CPU2's jobs and fallbacks,
+  .sid, SCENE, the slots, latency) are the same line for line, and a scripted run (boot, a note,
+  knobs, a song, the menu) takes the same instructions, in and out of interrupts. Upstream's ISA
+  fixes measured on an FM-1 (#188: shifts, flags, pairs, FPU NaNs, testset, rep) change nothing
+  SIDOU's code depends on: every sample-exact and screen golden held. The one difference in RAM is
+  a dead stack word: felucca-bsp's `fm1_cstart` reads the PC limit windows before it opens them,
+  which now read `0x07FFFFFF` as an FM-1 starts them (they read 0 before), and the value is only
+  saved later as a callee-saved register. Run under fm1-live's `FM1_STRICT=1` (misaligned accesses
+  fault, the LCD timed, each instruction its measured cycles, no JIT), 20 s of notes, knobs, a
+  playing song, EDIT and ARP make no misaligned access and starve no audio half (2026-11-28).
+- fm1-emu's page is now a catalog (search, a wall of screens, big screen, colours, a 3D view);
+  SIDOU's `web/index.html` keeps the player alone and carries the ids `main.js` looks up in a
+  hidden block, so the 3D view and the big screen do not show on SIDOU's site (`panel3d.js` and
+  `fm1.glb` ship with upstream's build, unused). Upstream's page asks the Firmware Hub's catalog
+  for newcomers on every visit; SIDOU's offers SIDOU alone, so `web/patch-main.sh` makes that list
+  empty and the page calls no third party. `web/check.mjs` fails on any request from the player to
+  another origin (it caught the Hub's catalog before the patch).
+- fm1-emu's page reads a package through a stream reader (no larger than a package can be), and
+  Chromium reports such a fetch read to its end as `net::ERR_ABORTED` about half the time (measured:
+  every read had all 610,090 bytes). `web/check.mjs` lets that one failure through for
+  `sidou.fwsc` alone; the boot, the screen and the sound it checks next prove the package whole.
 - `tools/preflash` reads local files only: it never opens, enumerates or talks to a USB or MIDI
   device, never imports the installer and never runs the steps it prints (`docs/flash-day.md`
   is the checklist around it). The loader a package must carry is named by its SHA-256

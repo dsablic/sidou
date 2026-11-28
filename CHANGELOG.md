@@ -28,6 +28,12 @@ All notable changes are documented here. The format follows
   is off or not vendored; the update loader stays Felucca 1.6.1's. The image is 1,552 bytes
   smaller (566,068, 13,448 under the ceiling): the flash driver's split erase, which SIDOU never
   calls, left RAMTEXT (44,304 bytes).
+- **The emulator is fm1-emu `3e94cf01`** (was `c7e47c4f`), for the emulator gate and the browser
+  demo: its core fixes measured on an FM-1 (shifts, flags, pairs, FPU NaNs, testset, rep, the PC
+  limits), a strict mode that faults on misaligned accesses as the chip does, faster JIT dispatch.
+  The firmware budgets are unchanged, instruction for instruction, and so is every golden; SIDOU
+  runs clean under the strict mode. The emulator now starts the audio PLL as the stock boot leaves
+  it, so the gate and the site no longer set it themselves.
 
 ## [2.0.1] - 2026-11-28
 
