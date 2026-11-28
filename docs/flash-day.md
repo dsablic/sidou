@@ -25,8 +25,9 @@ It finds a unit running SIDOU without `--port`: the port is "SIDOU FM-1".
 - [ ] **[script]** `tools/preflash build/fm1/sidou.fwsc --installer <fm1_install.py>
   --unbricker <MvaveFM1Unbricker folder> [--stock FM-1.fwsc]` prints only PASS (a SKIP for
   something you will not use is fine). It reads files only, never a device: the package's
-  SHA-256, identity, sizes and CRCs, the build options (the defaults), the update loader (Felucca 1.6.1's, which refuses a
-  package of the wrong size before erasing anything), the recovery route and M-VAVE's official
+  SHA-256, identity, sizes and CRCs, the build options (the defaults), the update loader (SIDOU's, pinned, on Felucca 1.6.1's
+  core, which refuses a package of the wrong size before erasing anything; its `ota.bin` within
+  the 7,936 bytes stock V15 stages), the recovery route and M-VAVE's official
   `FM-1.fwsc`, V15 (SHA-256 `db1642b2...edb8a`) or V16 (`d017fb65...b61d5`). It ends with the
   exact commands to run, the way back for the version it found.
 - [ ] **[hands]** Only the FM-1 plugged in as a MIDI device, with a USB cable that carries
@@ -39,7 +40,8 @@ It finds a unit running SIDOU without `--port`: the port is "SIDOU FM-1".
 
 - [ ] **[script]** `fm1_install.py sidou.fwsc --yes`. Step 1 (the running firmware stages the
   loader) reports no error; the unit restarts as "Felucca Update" (USB 1209:0002,
-  `ota-FM-1_900`); step 2 reaches 100 %; the unit restarts.
+  `ota-FM-1_900`) and its screen shows SIDOU, UPDATE MODE, then CHECKING; step 2 reaches
+  100 %, on the computer and on the FM-1's bar (WRITING); the unit restarts.
 - [ ] **[script]** `fm1_install.py --info` answers `FM-1_900` (or the release's `FM-1_9XY`) on
   port "SIDOU FM-1".
 - [ ] **[hands]** The unit boots SIDOU: the boot screen, then LIVE.
@@ -109,8 +111,11 @@ area where SIDOU keeps its songs, and it brings its own bootloader.
 - **Step 1 errors, or the install stops before the unit restarts:** nothing is erased yet.
   Replug, `--info`, retry once. "FAILED -15" on the screen (-14 from the loader) is a package
   of the wrong size: run `tools/preflash` on it.
-- **The unit sits in "Felucca Update"** (power loss or a pulled cable during step 2): plug it
-  back and run the same install again; it resumes.
+- **The unit sits in "Felucca Update"**, its screen on UPDATE MODE (power loss or a pulled
+  cable during step 2): plug it back and run the same install again; it resumes.
+- **UPDATE FAILED and an ERROR code on the FM-1's screen:** the loader refused or lost the
+  package; it waits for the installer: run the same install again. -14 is a package of the
+  wrong size, -12 or -13 a damaged transfer, -6 a package for another chip key.
 - **The OCT- gesture fails:** stop, record what you saw, and go back to stock over USB.
 - **The USB gate, readability, audio or a recipe fails:** SIDOU is running and recoverable.
   Record it, then stay on the build to look closer or go back to stock.

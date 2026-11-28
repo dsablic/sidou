@@ -3542,6 +3542,40 @@ b579c1a4…), `tools/preflash --stock` PASS; then the release package.
 - [x] **The release package** (`sidou-2.0.1.fwsc`) installed over the test build; ABOUT says
   2.0.1. *Result:* Passed 2026-11-28: "done: the FM-1 runs FM-1_964"; ABOUT 2.0.1 (the owner).
 
+## 46. The update loader's screen
+
+What it decides: that SIDOU's update loader (decision 0013: Felucca 1.6.1's core, SIDOU's glue
+and screen, the whole loader at `-Oz`, `ota.bin` 7,654 of the 7,936 bytes stock V15 stages)
+installs, resumes and hands back as 1.6.1's did, now that its USB and flash code runs at new
+flags, and that the screen shows what it does. fm1-emu proves an install with the bar and the
+percent moving forward to 100 % and SIDOU booting after it, an install cut off mid-write
+resumed from UPDATE MODE at power-on, and a damaged package refused with UPDATE FAILED, ERROR
+-12 and nothing written (`emu-gate` `update.rs`); the panel's timing, the real SPL, both flash
+chips and stock's staging are the device's. Every step waits for the owner's yes.
+
+Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's screen on Felucca
+1.6.1's core", `ota.bin` within 7,936), the recovery route ready ([section 0](#0-before-you-start-recovery)).
+
+- [ ] **Install over 2.0.1** with Felucca 1.6.1's installer, watching the FM-1. Pass: SIDOU,
+  UPDATE MODE, then CHECKING, then WRITING with the bar and the percent rising to 100 % without
+  going back; the installer reports done; SIDOU boots. *Result:*
+- [ ] **Cut off mid-write:** run it again and unplug the USB cable at about half the bar. Pass:
+  the unit stays dark or on the screen; on power-on it shows UPDATE MODE (not a half-written
+  SIDOU); the same install run again finishes (CHECKING, WRITING to 100 %) and SIDOU boots.
+  *Result:*
+- [ ] **A refused install:** the wrong-size test package (`sidou-pack --test-wrong-size`).
+  Pass: step 1 stages it, the loader shows UPDATE FAILED, ERROR -14, RUN THE INSTALLER, nothing
+  is erased; the right package installed after it finishes. *Result:*
+- [ ] **Back to V15, then V16** ([section 9](#9-reinstall-back-to-stock-v15-or-v16-and-sidou-again)),
+  each through SIDOU's loader. Pass: stock boots and plays; SIDOU installs again from each.
+  *Result:*
+- [ ] **The OCT- rescue** ([section 1](#1-install)): the gesture from SIDOU and from a unit
+  left in UPDATE MODE. Pass: `WL82 UBOOT1.00` listed; a power cycle without the key goes back
+  to where it was. *Result:*
+- [ ] **A first install from stock V15** (only if the owner agrees to go to stock and back):
+  V15 stages the 7,654-byte `ota.bin`. Pass: the screen as above and SIDOU boots, so the 7,936
+  bytes hold. *Result:*
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3593,3 +3627,4 @@ b579c1a4…), `tools/preflash --stock` PASS; then the release package.
 | 43 2.0: the features on the device | | |
 | 44 2.0.0: the release package | | |
 | 45 2.0.1: the panel's setup, USB MIDI after audio | | |
+| 46 The update loader's screen | | |

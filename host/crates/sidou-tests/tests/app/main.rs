@@ -40,6 +40,7 @@ mod live_lfo;
 mod live_macro;
 mod live_table;
 mod live_view;
+mod loader_screen;
 mod logo;
 mod logo_bitmap;
 mod master_gain;

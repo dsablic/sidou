@@ -69,11 +69,11 @@
 | `chip/usb.c`, `chip/usb_host.c`, `chip/usb_host_desc.h` | the USB device (MIDI, audio in); `usb.c` includes the host part, which stays off (`FELUCCA_USB_HOST` 0) |
 | `chip/fm1_ble.h`, `fm1_ble_rf.h`, `fm1_rf_cal.h`, `fm1_rf_regs.h`, `ble_rf_tables_v15.h` | the radio: its registers and interrupts, the RF set-up and calibration, the v15 table (only the `SIDOU_BLE` build) |
 | `chip/ota.c` | step 1 of the update protocol (the app's) |
-| `boards/fm1/fm1_adc.h`, `fm1_audio.h`, `fm1_input.h`, `fm1_lcd_hw.h`, `fm1_led_anim.h` | SARADC, ALNK0 I2S audio (the checked start), the key matrix and LEDs, the LCD's SPI1 wiring, the power-on LED sweep |
+| `boards/fm1/fm1_adc.h`, `fm1_audio.h`, `fm1_input.h`, `fm1_lcd_hw.h`, `fm1_led_anim.h` | SARADC, ALNK0 I2S audio (the checked start), the key matrix and LEDs, the LCD's SPI1 wiring (the update loader's screen uses it too), the power-on LED sweep |
 
 Not vendored: `fm1_clock.h`, `fm1_cache_ram.h`, `fm1_flash_ext.h`, the
 panel driver `fm1_lcd.h` (SIDOU's `lcd.c` drives the panel), `fm1_jack.h`, and felucca-bsp's
-loader: the update loader stays Felucca 1.6.1's (below).
+loader: the update loader's core stays Felucca 1.6.1's (below).
 
 ### Using the BSP
 
@@ -355,6 +355,23 @@ From Felucca's `firmware/src/midi_uart.c` (90 lines) at the HAL's commit:
 
 ## Felucca 1.6.1's sources for the update loader (`hal/`, `src/`, `loader/`), unmodified
 
+**Since 2026-11-28 (decision 0013) `loader/loader.c` is SIDOU's own**, not Felucca's: 1.6.1's
+board glue, replaced by SIDOU's with the same hooks plus the screen (`ldr_screen.c`,
+`ldr_font.c`, `ldr_panel.c`, also SIDOU's). Everything else below is still 1.6.1's, byte for
+byte: `crt0_ldr.S`, `ldr_core.c`, `loader.ld`, `src/usb.c`, `src/ota.c`, `src/libc.c` and the six
+HAL headers. Two things change how they compile, and no byte of them:
+
+- **The flags:** the whole loader builds at `-Oz` (1.6.1's `build_loader()` used `-Os`), as
+  Skiff ships 1.6.1's loader, so it fits the 7,936 bytes stock V15 stages (`ota.bin` 7,654).
+- **The `used` hook:** SIDOU's `loader.c` wraps `#include "fm1_flash.h"` in `#define used` /
+  `#undef used`, so 1.6.1's `RAMFN` loses `used` in the loader and the two RAM entry points it
+  never calls (`fl_jedec_ram`, `fl_status_ram`, 696 bytes) drop out. felucca-bsp later made
+  `RAMFN` overridable for the same reason.
+
+The device round re-proves the USB and flash code at the new flags (hardware-test.md section
+46). What follows describes the sources as vendored; where it says the loader is built
+unmodified, or is Felucca's by its bytes, that held until this change.
+
 Laid out as in Felucca's `firmware/` tree, so the loader's relative includes
 (`../src/…`, `../hal/…`) resolve as there. Since the felucca-bsp move they are the loader's alone
 (decision 0011, the owner, 2026-11-05: the loader keeps Felucca 1.6.1's HAL, so its pinned hash is
@@ -368,7 +385,7 @@ unchanged); the app builds from `bsp/`.
 - **Licence:** GPL-3.0-only, © 2026 Leo Kuroshita, Hügelton Instruments.
 - **The update loader** is built from them unmodified, with exactly the
   commands of Felucca's `tools/build.py` `build_loader()` (CMake target
-  `felucca_loader`; no SIDOU toolchain flags): `loader/loader.bin` in the
+  `felucca_loader`, now `sidou_loader`; no SIDOU toolchain flags): `loader/loader.bin` in the
   build, the RAM image for `0x01C0A800`, which `sidou-pack` wraps into the
   package's `ota.bin` with Felucca's own LZ4 compressor. Once step 1
   commits, the SPL runs this loader at every power-on until an install
@@ -438,3 +455,7 @@ Step 1's half of this went with the felucca-bsp move (above); the loader's stand
   package whose loader is anything else, and `ota_step1.rs`'s
   `the_built_loader_is_felucca_1_6_1s` fails the build's. The pinned SHA-256 is
   `sidou_pack::FELUCCA_LOADER_SHA256`: re-vendoring a newer loader means updating it there.
+  Since decision 0013 the pin is SIDOU's loader (`sidou_pack::LOADER_SHA256`, release "SIDOU's
+  screen on Felucca 1.6.1's core"); 1.6.1's SHA-256 stays known to `--verify`, and
+  `ota_step1.rs`'s `the_built_loader_is_the_pinned_one_and_fits_the_stock_staging` checks the
+  build.

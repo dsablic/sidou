@@ -19,6 +19,7 @@ pub mod filter_sweeps;
 pub mod font;
 pub mod harmonics;
 pub mod harte;
+pub mod loader_screen;
 pub mod logo;
 pub mod player;
 pub mod psid;

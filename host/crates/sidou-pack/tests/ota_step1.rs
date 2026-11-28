@@ -10,7 +10,8 @@ use sidou_pack::harness::{
 };
 use sidou_pack::{
     crc16, default_cache, enc, loader_identity, loader_release, logical_image, sha256_hex, ufw,
-    ufw_file, wrap_loader, Inputs, CHIP_KEY, FELUCCA_LOADER_ID, FELUCCA_LOADER_SHA256, HEAD_SIZE,
+    ufw_file, wrap_loader, Inputs, CHIP_KEY, HEAD_SIZE, LOADER_ID, LOADER_RELEASE, LOADER_SHA256,
+    LOADER_STAGE_MAX,
 };
 
 const FLASH: usize = 1 << 20;
@@ -468,17 +469,23 @@ fn the_built_loader_is_staged() {
 }
 
 #[test]
-fn the_built_loader_is_felucca_1_6_1s() {
+fn the_built_loader_is_the_pinned_one_and_fits_the_stock_staging() {
     let Some(l) = built_loader() else {
         return;
     };
     assert_eq!(
         sha256_hex(&l),
-        FELUCCA_LOADER_SHA256,
-        "loader.bin is not Felucca 1.6.1's: the vendored loader or its build flags changed"
+        LOADER_SHA256,
+        "loader.bin is not the pinned one: SIDOU's loader units, the vendored core or the flags changed"
     );
-    assert_eq!(loader_identity(&l), FELUCCA_LOADER_ID);
-    assert_eq!(loader_release(&sha256_hex(&l)), Some("Felucca 1.6.1"));
+    assert_eq!(loader_identity(&l), LOADER_ID);
+    assert_eq!(loader_release(&sha256_hex(&l)), Some(LOADER_RELEASE));
+    let ota = wrap_loader(&l).unwrap();
+    println!(
+        "ota.bin {} bytes, {} under the stock staging",
+        ota.len(),
+        LOADER_STAGE_MAX - ota.len()
+    );
 }
 
 #[test]

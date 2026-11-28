@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 mod budgets;
 pub mod dual;
 mod host_render;
+pub mod installer;
 pub mod panel;
 pub mod radio;
 pub mod ring;
@@ -83,6 +84,62 @@ pub struct LcdCommand {
     pub cycle: u64,
     pub code: u8,
     pub params: Vec<u8>,
+}
+
+pub const SWRESET: u8 = 0x01;
+pub const DISPOFF: u8 = 0x28;
+pub const SLPOUT: u8 = 0x11;
+pub const CASET: u8 = 0x2A;
+pub const GAMMA: &[u8] = &[
+    0xD0, 0x0D, 0x14, 0x0B, 0x0B, 0x07, 0x3A, 0x44, 0x50, 0x08, 0x13, 0x13, 0x2D, 0x32,
+];
+pub const M_VAVE_PANEL_SETUP: &[(u8, &[u8])] = &[
+    (SWRESET, &[]),
+    (DISPOFF, &[]),
+    (SLPOUT, &[]),
+    (0xB2, &[0x0C, 0x0C, 0x0C, 0x00, 0x33]),
+    (0xB7, &[0x56]),
+    (0xBB, &[0x18]),
+    (0xC0, &[0x2C]),
+    (0xC2, &[0x01]),
+    (0xC3, &[0x1F]),
+    (0xC4, &[0x20]),
+    (0xC6, &[0x0F]),
+    (0xD0, &[0xA6, 0xA1]),
+    (0xE0, GAMMA),
+    (0xE1, GAMMA),
+    (0x36, &[0x00]),
+    (0x3A, &[0x55]),
+    (0xE7, &[0x00]),
+    (0x51, &[0xFF]),
+    (0x21, &[]),
+    (0x13, &[]),
+];
+const RESET_TO_COMMAND_MS: f64 = 5.0;
+const RESET_TO_WAKE_MS: f64 = 150.0;
+const OFF_TO_WAKE_MS: f64 = 100.0;
+const WAKE_TO_COMMAND_MS: f64 = 120.0;
+
+pub fn assert_panel_setup(m: &Machine, log: &[LcdCommand]) {
+    let setup: Vec<_> = log.iter().take_while(|c| c.code != CASET).collect();
+    let sent: Vec<(u8, &[u8])> = setup.iter().map(|c| (c.code, &c.params[..])).collect();
+    assert_eq!(
+        sent, M_VAVE_PANEL_SETUP,
+        "the panel's setup before the first window"
+    );
+    let per_ms = m.soc.periph.cycle_of_ms(1) as f64;
+    let ms_between = |from: usize, to: usize| (setup[to].cycle - setup[from].cycle) as f64 / per_ms;
+    let (reset, off, wake, first_setting) = (0, 1, 2, 3);
+    println!(
+        "SWRESET to DISPOFF {:.1} ms, DISPOFF to SLPOUT {:.1} ms, SLPOUT to the setup {:.1} ms",
+        ms_between(reset, off),
+        ms_between(off, wake),
+        ms_between(wake, first_setting)
+    );
+    assert!(ms_between(reset, off) >= RESET_TO_COMMAND_MS);
+    assert!(ms_between(reset, wake) >= RESET_TO_WAKE_MS);
+    assert!(ms_between(off, wake) >= OFF_TO_WAKE_MS);
+    assert!(ms_between(wake, first_setting) >= WAKE_TO_COMMAND_MS);
 }
 
 const LCD_SPI_BUF: u32 = 0x11D08;
@@ -382,6 +439,7 @@ pub struct Machine {
     jit_tick: bool,
     pub resets: Vec<(u64, u8)>,
     pub stop_at_reset: bool,
+    pub usb_frames_jit: bool,
     two_cores: bool,
     pub core1: dual::Core1,
     core1_jobs_at_entry: u64,
@@ -693,6 +751,25 @@ impl Machine {
         Self::start(soc, stock.entry, r0)
     }
 
+    pub fn boot_installed(package: &[u8], flash: &[u8]) -> Self {
+        let stock = fm1_soc::stock_from_package(package, None).expect("an FM-1 package");
+        let mut soc = Soc::new(RAM_SIZE, vec![0; stock.xip.len()]);
+        soc.sfc_boot(stock.key, stock.app_end);
+        soc.restore_flash(flash);
+        let r0 = fm1_soc::stock_boot(&mut soc, flash, PACKAGE_PARAMS, fm1_soc::Board::Fm1);
+        Self::start(soc, stock.entry, r0)
+    }
+
+    pub fn boot_loader(flash: &[u8], loader: &[u8]) -> Self {
+        let mut soc = Soc::new(RAM_SIZE, Vec::new());
+        soc.set_board(fm1_soc::Board::Fm1);
+        soc.flash.load(flash);
+        for (at, &b) in (sidou_pack::LOADER_LOAD..).zip(loader) {
+            soc.write8(at, b);
+        }
+        Self::start(soc, sidou_pack::LOADER_LOAD, 0)
+    }
+
     fn start(mut soc: Soc, entry: u32, r0: u32) -> Self {
         let two_cores = soc
             .xip
@@ -747,6 +824,7 @@ impl Machine {
             jit_tick: false,
             resets: Vec::new(),
             stop_at_reset: false,
+            usb_frames_jit: false,
             two_cores,
             core1: dual::Core1::default(),
             core1_jobs_at_entry: 0,
@@ -1038,7 +1116,13 @@ impl Machine {
             if let Some(usb) = &mut self.usb {
                 usb.frame(&mut self.soc);
             }
-            self.run_ms(1);
+            if self.usb_frames_jit {
+                let host = self.usb.take();
+                self.run_ms_jit(1);
+                self.usb = host;
+            } else {
+                self.run_ms(1);
+            }
         }
     }
 

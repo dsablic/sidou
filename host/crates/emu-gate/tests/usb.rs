@@ -3,6 +3,7 @@
 
 mod common;
 
+use common::installer::*;
 use common::panel::*;
 use common::usb_host::UsbHost;
 use common::{
@@ -20,6 +21,7 @@ const SYSEX_MALFORMED: u8 = sidou_sys::SYSEX_MALFORMED as u8;
 const SYSEX_NOT_FOUND: u8 = sidou_sys::SYSEX_NOT_FOUND as u8;
 const CONFIG_LEN: usize = 175;
 const USB_FRAME_MS: u64 = 1;
+const STEP_ONE_HOST_MS: u64 = 10;
 
 fn host(m: &mut Machine) -> &mut UsbHost {
     m.usb.as_mut().expect("a host")
@@ -97,47 +99,6 @@ fn enumerate(m: &mut Machine, fw: &Firmware) {
     assert_eq!(up_and_config(m, fw), (1, 1), "not configured");
 }
 
-fn pack7(b: &[u8]) -> Vec<u8> {
-    let (mut acc, mut nb, mut o) = (0u32, 0u32, Vec::new());
-    for &x in b {
-        acc |= u32::from(x) << nb;
-        nb += 8;
-        while nb >= 7 {
-            o.push((acc & 0x7F) as u8);
-            acc >>= 7;
-            nb -= 7;
-        }
-    }
-    if nb > 0 {
-        o.push((acc & 0x7F) as u8);
-    }
-    o
-}
-
-fn unpack7(b: &[u8]) -> Vec<u8> {
-    let (mut acc, mut nb, mut o) = (0u32, 0u32, Vec::new());
-    for &x in b {
-        acc |= u32::from(x & 0x7F) << nb;
-        nb += 7;
-        if nb >= 8 {
-            o.push(acc as u8);
-            acc >>= 8;
-            nb -= 8;
-        }
-    }
-    o
-}
-
-fn sysex_packets(b: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for (i, c) in b.chunks(3).enumerate() {
-        let last = (i + 1) * 3 >= b.len();
-        out.push(if last { 4 + c.len() as u8 } else { 4 });
-        out.extend((0..3).map(|j| c.get(j).copied().unwrap_or(0)));
-    }
-    out
-}
-
 fn message(cmd: u8, body: &[u8]) -> Vec<u8> {
     let mut msg = vec![0, 0x59, cmd, body.len() as u8, 0, 0];
     msg.extend_from_slice(body);
@@ -147,38 +108,6 @@ fn message(cmd: u8, body: &[u8]) -> Vec<u8> {
     sx.extend(pack7(&msg));
     sx.push(0xF7);
     sx
-}
-
-fn send(m: &mut Machine, bytes: &[u8]) {
-    for msg in UsbHost::messages(bytes) {
-        UsbHost::send(&mut m.soc, &msg);
-    }
-}
-
-fn replies(in1: &[Vec<u8>]) -> Vec<Vec<u8>> {
-    let mut out = Vec::new();
-    let mut sx = Vec::new();
-    for p in in1.concat().chunks(4) {
-        let n = match p[0] & 15 {
-            4 | 7 => 3,
-            5 => 1,
-            6 => 2,
-            _ => 0,
-        };
-        for &b in &p[1..1 + n] {
-            if b == 0xF0 {
-                sx.clear();
-            }
-            sx.push(b);
-            if b == 0xF7 && sx.len() > 2 {
-                let d = unpack7(&sx[1..sx.len() - 1]);
-                if d.len() >= 7 && d[..2] == [0, 0x59] {
-                    out.push(d[2..].to_vec());
-                }
-            }
-        }
-    }
-    out
 }
 
 fn events(in1: &[Vec<u8>]) -> Vec<[u8; 4]> {
@@ -284,10 +213,7 @@ fn an_upgrade_request_gets_the_first_read_request_out() {
     m.usb_frames(20);
     enumerate(&mut m, &fw);
     host(&mut m).ep1_in.clear();
-    send(
-        &mut m,
-        &sysex_packets(&[0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7]),
-    );
+    send(&mut m, &sysex_packets(&UPGRADE));
     m.usb_frames(100);
     let in1 = host(&mut m).ep1_in.clone();
     let r = replies(&in1);
@@ -1648,87 +1574,8 @@ fn a_usb_put_with_midi_notes_held_waits_out_a_collection_and_is_accepted() {
     put_while_the_store_waits(Pending::Collection, Sound::Notes);
 }
 
-fn logical_image(package: &[u8]) -> Vec<u8> {
-    let mut out = Vec::new();
-    for i in 0..20 {
-        out.extend_from_slice(&package[i * 0x30..i * 0x30 + 0x2F]);
-    }
-    out.extend_from_slice(&package[20 * 0x30..]);
-    out
-}
-
-fn read_response(flags: u8, addr: u32, data: &[u8]) -> Vec<u8> {
-    let n = data.len();
-    let mut body = vec![0, 0x59, 0x30, (n + 8) as u8, ((n + 8) >> 8) as u8, 0, flags];
-    body.extend_from_slice(&addr.to_le_bytes());
-    body.extend_from_slice(&[n as u8, (n >> 8) as u8, 0]);
-    body.extend_from_slice(data);
-    let sum = body[6..].iter().fold(0u8, |s, &b| s.wrapping_add(b));
-    body.push(!sum);
-    let mut sx = vec![0xF0];
-    sx.extend(pack7(&body));
-    sx.push(0xF7);
-    sx
-}
-
-fn installer_step_one(m: &mut Machine, fw: &Firmware, image: &[u8]) -> (Vec<(u32, u32)>, bool) {
-    const FINISH_CHECK: u32 = 0xE000_0000;
-    const STEP_ONE_NAK_MS: u64 = 1_000;
-    host(m).ep1_in.clear();
-    UsbHost::send(&mut m.soc, &[0xF0, 0x22, 0x24, 0x35, 0x7F, 0xF7]);
-    let mut served = Vec::new();
-    let (mut taken, mut idle, mut naked) = (0usize, 0u64, 0u64);
-    while idle < 8_000 {
-        let sent = m.soc.usb.out_packets;
-        m.usb_frames(1);
-        idle += 1;
-        if UsbHost::pending(&m.soc) == 0 || m.soc.usb.out_packets != sent {
-            naked = 0;
-        } else {
-            naked += 1;
-            assert!(
-                naked <= STEP_ONE_NAK_MS,
-                "the device NAKed the installer for {naked} ms after {} reads \
-                 ({} packets unsent; pc in {})",
-                served.len(),
-                UsbHost::pending(&m.soc),
-                fw.function_at(m.cpu.pc)
-            );
-        }
-        assert!(
-            m.resets.is_empty() && !m.reset_due(),
-            "the device restarted ({:?}) after {} reads",
-            m.resets,
-            served.len()
-        );
-        let fresh = host(m).ep1_in.len();
-        if fresh == taken {
-            continue;
-        }
-        let r = replies(&host(m).ep1_in[taken..fresh]);
-        taken = fresh;
-        for d in &r {
-            if d[0] != 0x30 || d.len() != 13 {
-                continue;
-            }
-            let flags = d[4];
-            let addr = u32::from_le_bytes([d[5], d[6], d[7], d[8]]);
-            let n = u32::from_le_bytes([d[9], d[10], d[11], 0]);
-            idle = 0;
-            if addr == FINISH_CHECK {
-                return (served, true);
-            }
-            assert!(
-                n <= 512 && (addr + n) as usize <= image.len(),
-                "a read outside the package: {addr:#x}+{n}"
-            );
-            m.usb_frames(10);
-            let answer = read_response(flags, addr, &image[addr as usize..(addr + n) as usize]);
-            UsbHost::send(&mut m.soc, &answer);
-            served.push((addr, n));
-        }
-    }
-    (served, false)
+fn step_one(m: &mut Machine, image: &[u8]) -> Served {
+    serve(m, image, STEP_ONE_FINISH, STEP_ONE_HOST_MS, |_| false)
 }
 
 #[test]
@@ -1744,21 +1591,22 @@ fn the_running_firmware_serves_an_updates_whole_step_one() {
     };
     let package = std::fs::read(build.join("sidou.fwsc"))
         .expect("sidou.fwsc in the fm1 build directory: run sidou-pack (TESTING.md)");
-    let image = logical_image(&package);
+    let image = sidou_pack::logical_image(&package);
     for (part, jedec) in common::FLASH_PARTS[1..].iter().copied() {
         let mut m = usb_machine_on(&fw, None, jedec);
-        let (served, finished) = installer_step_one(&mut m, &fw, &image);
+        let served = step_one(&mut m, &image);
         assert!(
-            finished,
+            served.finish_flags.is_some(),
             "{part}: the device stopped asking after {} reads",
-            served.len()
+            served.reads.len()
         );
     }
     let mut m = usb_machine(&fw);
-    let (served, finished) = installer_step_one(&mut m, &fw, &image);
+    let step = step_one(&mut m, &image);
+    let served = step.reads;
     println!("step 1: {} reads, {served:x?}", served.len());
     assert!(
-        finished,
+        step.finish_flags.is_some(),
         "the device stopped asking after {} reads (pc in {})",
         served.len(),
         fw.function_at(m.cpu.pc)
@@ -1779,9 +1627,8 @@ fn the_running_firmware_serves_an_updates_whole_step_one() {
         &m.soc.flash.mem[OTA_AREA + 16..OTA_AREA + 26],
         b"LOADER.BIN"
     );
-    let answer = read_response(0, 0xE000_0000, b"success\0");
     m.stop_at_reset = true;
-    send(&mut m, &sysex_packets(&answer));
+    answer_success(&mut m, 0, STEP_ONE_FINISH);
     let identity = b"ota-FM-1_015";
     let mut ms = 0;
     while (0..12u32).any(|i| m.soc.read8(UPDATA_PARM + 8 + i) != identity[i as usize]) {

@@ -21,7 +21,8 @@ STOCK = {
     "d017fb65e70aca97ee29d944470c3515a74581df5c0576bf70de917c7b2b61d5": "V16",
 }
 STOCK_FILES = ("FM-1.fwsc", "V15-FM-1.fwsc", "V16-FM-1.fwsc")
-LOADER_RELEASE = "Felucca 1.6.1"
+LOADER_RELEASE = "SIDOU's screen on Felucca 1.6.1's core"
+LOADER_STAGE_MAX = 7936
 LOADER_ID = "ota-FM-1_900"
 
 results: List[Tuple[str, str, str]] = []
@@ -80,9 +81,10 @@ def check_package(package: Path) -> Optional[dict]:
     problems: List[str] = facts["problems"]
     identity_problems = [p for p in problems if "identity" in p]
     size_problems = [p for p in problems if "flash.bin is" in p]
-    loader_problems = [p for p in problems if "loader" in p or "ota.bin" in p]
+    stage_problems = [p for p in problems if "stock V15 stages" in p]
+    loader_problems = [p for p in problems if ("loader" in p or "ota.bin" in p) and p not in stage_problems]
     option_problems = [p for p in problems if "build option" in p or "option record" in p]
-    classified = identity_problems + size_problems + loader_problems + option_problems
+    classified = identity_problems + size_problems + stage_problems + loader_problems + option_problems
     structure_problems = [p for p in problems if p not in classified]
     record("PASS", "package SHA-256", facts.get("sha256", "?"))
     record(
@@ -107,10 +109,15 @@ def check_package(package: Path) -> Optional[dict]:
         "update loader size and its FELUCCA-LOADER-1 marker",
         "; ".join(loader_problems) or "{} bytes".format(facts.get("loader", "?")),
     )
+    record(
+        "FAIL" if stage_problems or facts.get("ota_bin", "0") == "0" else "PASS",
+        "ota.bin fits the {} bytes stock V15 stages for a loader (a first install from stock)".format(LOADER_STAGE_MAX),
+        "; ".join(stage_problems) or "{} bytes".format(facts.get("ota_bin", "?")),
+    )
     release, loader_id = facts.get("loader_release", "unknown"), facts.get("loader_identity", "")
     record(
         "PASS" if release == LOADER_RELEASE and loader_id == LOADER_ID else "FAIL",
-        "update loader is {}'s ({}; it refuses a wrong-size package before erasing)".format(LOADER_RELEASE, LOADER_ID),
+        "update loader is {} ({}; it refuses a wrong-size package before erasing)".format(LOADER_RELEASE, LOADER_ID),
         "{}, answers {}, SHA-256 {}".format(release, loader_id or "nothing", facts.get("loader_sha256", "?")),
     )
     record(
