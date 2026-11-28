@@ -93,7 +93,7 @@
 </style>
 </head>
 <body>
-<main>
+<main id="play">
   <header>
     <div class="brand">
       <img src="logo.png" width="452" height="126" alt="SIDOU">
@@ -294,7 +294,14 @@
       <p class="dim">SIDOU is an independent project, not affiliated with M-VAVE or Commodore trademark holders.</p>
     </section>
   </div>
-  <ul id="fwlist" hidden></ul>
+  <div hidden aria-hidden="true">
+    <ul id="fwlist"></ul>
+    <input type="search" id="fwsearch"><span id="fwcount"></span>
+    <span id="hero-count"></span><span id="hero-community"></span><a id="hero-play"></a><div id="wall"></div>
+    <button type="button" id="bigscreen"></button><button type="button" id="view3d"></button>
+    <select id="colours"></select><canvas id="big" width="240" height="240" hidden></canvas>
+    <div class="deck-head"></div><div class="view"></div>
+  </div>
   <footer>
     SIDOU · <a href="https://github.com/dsablic/sidou">github.com/dsablic/sidou</a> · emulated by
     <a href="https://github.com/joakimeriksson/fm1-emu">fm1-emu</a> (MIT, Joakim Eriksson)
