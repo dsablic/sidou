@@ -46,7 +46,7 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
 
 ### Board support (felucca-bsp)
 
-- Since 1.8 the app builds from felucca-bsp (`18eadadb` since 2026-11-15, `7e09895c` from 2026-11-08, `f8788009` in 1.8.0;
+- Since 1.8 the app builds from felucca-bsp (`fdd709fd` since 2026-11-28, `18eadadb` from 2026-11-15, `7e09895c` from 2026-11-08, `f8788009` in 1.8.0;
   MPL-2.0) byte for byte, in
   `platform/fm1/bsp/` (`chip/`, `boards/fm1/`); Felucca 1.6.1's copies stay for the update loader
   alone, whose SHA-256 is pinned (decision 0011, the owner, 2026-11-05). `platform/fm1/VENDORED.md`
@@ -73,6 +73,34 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
   image grew 400 bytes (577,152 to 577,552, 1,964 under the 579,516 ceiling); RAMTEXT did not
   (44,864 of 49,152). emu-gate reads `uac`'s counters at new offsets (the struct gained the
   loop's state).
+- **`18eadadb` to `fdd709fd`** (2026-11-26, vendored 2026-11-28). What reaches SIDOU's build, found
+  by preprocessing `midi.c`'s unit with the old and the new files and comparing:
+  - **A host that stops reading** (`4649f1e`, `7f86288`, upstream's default, kept): after 100
+    `ep1_tx` polls (50 ms at SIDOU's 2 kHz) with the packet still in EP1's FIFO, `usb.c` drops
+    `midi_out_q` at every poll until the host takes that packet; the FIFO is not flushed. SIDOU had
+    neither the drop nor the flush: with no app reading (macOS polls EP1 IN only while a port is
+    open), the queue filled, SIDOU's senders saw no room, and the next app to open the port got up
+    to 64 stale packets (notes, clock, Live Link frames) first. Now it gets the one packet in the
+    FIFO, then fresh ones. SIDOU's own SysEx answers go through `midi_out_q` too (`sidou_send`), not
+    through `usb.c`'s SysEx queue, which `7f86288` keeps: an answer to a host that is not reading is
+    dropped, as the rest. Such a host is gone (a closed port; the Library's Web MIDI port stays open
+    while the page is), and a host that asks reads. Nothing is dropped while the host reads, so the
+    Library and `sidou-sysex` see no change (emu-gate `usb.rs`, `sysex.rs`, `link.rs`).
+  - **A SETUP that arrives with SentStall is answered in the same pass** (`3c80360`, felucca-bsp#28):
+    `ep0_service` returned after clearing the stall, and a request right behind a STALL waited for
+    the host's timeout (196 of 1,800 on macOS upstream). `usb.c` stalls the requests it does not answer
+    (an endpoint's halt other than EP1/EP4, an unknown audio control), so its enumeration gains it.
+  - **`RAMFN_LDR`** (`13e4c44`): the split erase `fl_erase4k_begin_ram`/`_end_ram` and
+    `fl_status_ram` are `used` only in the loader now. SIDOU never calls them (its store erases
+    with `fl_erase4k_ram`), so the 1,760 bytes of RAMTEXT the move to felucca-bsp cost
+    (`f8788009`, above) mostly come back: RAMTEXT 45,920 to 44,304 bytes, the image 567,620 to
+    566,068 (13,448 under the ceiling), `.text` +64 (the drop and `ep1_tx`'s wrapper).
+  - The rest is behind settings SIDOU leaves off or at defaults that change nothing: `FL_APP_END`
+    (0x93000), `FL_ERASE_SLICED`, `FM1_FLASH_ENTER`/`_LEAVE`, `OTA_AREA`/`OTA_REC_NAME` (the update
+    record written is the same), `FELUCCA_MIDI_RT`, `usb_mirror_pump`, the USB audio options, NCM,
+    the USB host's fixes, the Wi-Fi IQ entries, `isr_spi1` (a wrapper no vector names), the UI's
+    LED levels. The descriptors are the same bytes (`FELUCCA_UAC_MIDI_LAST` 1 kept); the update
+    loader is Felucca 1.6.1's, same SHA-256.
 - **`7e09895c` to `18eadadb`'s other commits** (2026-11-13): `fm1_input.h` makes the scan's rate
   `FM1_INPUT_HZ` (`e36cb7c`; every count of ticks derives from it, and `fm1_timer.h`'s
   `FM1_T5_PERIOD` from it); SIDOU leaves it at the default 10000, at which every value is what it
@@ -308,6 +336,9 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
   Melodee's commit record (`X0X0`), so on an FM-1 already holding SIDOU's songs an install would
   overwrite them. It would also replace Felucca 1.6.1's pinned loader. The art is already
   run-length coded (34,538 bytes of runs).
+  felucca-bsp `fdd709fd`'s loader adds a bigger app area (`FL_APP_END`) and extra read-only
+  regions outside the store (`ldr_xres`); what they would give SIDOU and cost is in
+  [the flash room plan](plans/2026-11-28-flash-room-design.md), for the owner.
 - **RED MOON RITE's art is a file in the store** (1.20, the owner, 2026-11-15: room for
   Bluetooth pairing): `assets/art/red-moon-rite.sidart`, sent from the Library, 41,037 bytes. It
   left the image 39,328 bytes smaller (579,232 to 539,904) with its loader and the logo intro that
