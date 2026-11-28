@@ -11,6 +11,8 @@ const fail = (msg) => { failures.push(msg); console.error(`FAIL: ${msg}`); };
 const KEY_A4 = "h", KEY_PLAY = " ", KEY_C5 = "q";
 const LCD_ON_CANVAS = { x: 370, y: 42, size: 480 };
 const NOTE_RELEASE_MS = 800, KEY_DEBOUNCE_MS = 150, RING_OUT_MS = 1500;
+const STREAMED_PACKAGE = /\/sidou\.fwsc$/;
+const streamedWhole = (r) => STREAMED_PACKAGE.test(r.url()) && r.failure()?.errorText === "net::ERR_ABORTED";
 
 function watch() {
   const BOOT_SECTOR_BYTES = 4 + 4096, PAST_TITLE_CARD_START_MS = 500;
@@ -168,7 +170,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   page.on("console", (m) => { if (m.type() === "error") fail(`console error: ${m.text()}`); });
   page.on("pageerror", (e) => fail(`page error: ${e.message}`));
-  page.on("requestfailed", (r) => fail(`request failed: ${r.url()} (${r.failure()?.errorText})`));
+  page.on("requestfailed", (r) => {
+    if (streamedWhole(r)) return;
+    fail(`request failed: ${r.url()} (${r.failure()?.errorText})`);
+  });
   page.on("response", (r) => { if (r.status() >= 400) fail(`HTTP ${r.status()}: ${r.url()}`); });
   await page.addInitScript(watch);
   await page.goto(url);

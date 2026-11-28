@@ -7478,7 +7478,12 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - fm1-emu's page is now a catalog (search, a wall of screens, big screen, colours, a 3D view);
   SIDOU's `web/index.html` keeps the player alone and carries the ids `main.js` looks up in a
   hidden block, so the 3D view and the big screen do not show on SIDOU's site (`panel3d.js` and
-  `fm1.glb` ship with upstream's build, unused).
+  `fm1.glb` ship with upstream's build, unused). The page also asks the Firmware Hub's catalog for
+  newcomers (3 s at most) and lists them in the hidden firmware list; SIDOU's entry boots as before.
+- fm1-emu's page reads a package through a stream reader (no larger than a package can be), and
+  Chromium reports such a fetch read to its end as `net::ERR_ABORTED` about half the time (measured:
+  every read had all 610,090 bytes). `web/check.mjs` lets that one failure through for
+  `sidou.fwsc` alone; the boot, the screen and the sound it checks next prove the package whole.
 - `tools/preflash` reads local files only: it never opens, enumerates or talks to a USB or MIDI
   device, never imports the installer and never runs the steps it prints (`docs/flash-day.md`
   is the checklist around it). The loader a package must carry is named by its SHA-256
