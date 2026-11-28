@@ -3539,8 +3539,8 @@ b579c1a4…), `tools/preflash --stock` PASS; then the release package.
   finishes. *Result:* Passed 2026-11-28.
 - [x] **The screen:** colours, reds, brightness against 2.0.0. Pass: the same. *Result:* Passed
   2026-11-28 (the owner): "looks the same".
-- [ ] **The release package** (`sidou-2.0.1.fwsc`) installed over the test build; ABOUT says
-  2.0.1. *Result:*
+- [x] **The release package** (`sidou-2.0.1.fwsc`) installed over the test build; ABOUT says
+  2.0.1. *Result:* Passed 2026-11-28: "done: the FM-1 runs FM-1_964"; ABOUT 2.0.1 (the owner).
 
 ## Result
 
