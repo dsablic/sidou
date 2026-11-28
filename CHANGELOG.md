@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-11-28
+
+Newer FM-1 screens get their whole setup and show the right colours; the USB audio input shows up on macOS 13 to 15; M-VAVE's V16 is a way back to stock.
+
 ### Fixed
 - **Newer FM-1 screens show the right colours.** The panel now gets its whole setup at boot, as
   M-VAVE's own firmware sends it (porch, gate, VCOM, the supplies, the frame rate and both gamma

@@ -3515,6 +3515,33 @@ without it, so the videos page still plays 1.10.0's).
   play. *Emulator:*
   `ble_keyboard.rs::the_kept_keyboard_is_looked_for_and_connected_after_a_power_cycle`.
   *Result:* Passed 2026-11-18 (the owner).
+## 45. 2.0.1: the panel's setup, USB MIDI after audio
+
+What it decides: that 2.0.1's two device-side changes leave an older FM-1 as it was. The panel's
+whole setup at boot (Felucca 1.8.4's, for newer panels) must not change the screen of a first
+FM-1; the USB order for macOS 13 to 15 (audio control, audio streaming, MIDI; bcdDevice 3.90)
+must keep the MIDI ports, the audio input and the installer working, since every update goes
+over that MIDI. A newer unit was not at hand: fm1-emu checks the setup byte for byte
+(`boot.rs::the_panel_gets_its_whole_setup_in_order_after_its_waits`). Every step waits for the
+owner's yes.
+
+Set up: the 2.0.1 test package from main (the fixes merged; `build/t60`, app 567,620 B, SHA-256
+b579c1a4…), `tools/preflash --stock` PASS; then the release package.
+
+- [x] **Install over 2.0.0** with Felucca 1.6.1's installer. Pass: "done: the FM-1 runs
+  FM-1_964". *Result:* Passed 2026-11-28.
+- [x] **The Mac sees it:** `SIDOU FM-1` as MIDI in and out, and as an audio input; the device's
+  bcdDevice. Pass: all three, bcdDevice 3.90 (0x390). *Result:* Passed 2026-11-28: the ports and
+  the input listed, bcdDevice 912 (0x390).
+- [x] **USB audio:** a held A3 recorded over USB. Pass: 44.1 kHz, the note at its pitch. *Result:*
+  Passed 2026-11-28: 220.0 Hz at 44,100 Hz (−72 dB RMS, the master lower than in §43).
+- [x] **An update with the new order:** the same package installed again over USB. Pass: it
+  finishes. *Result:* Passed 2026-11-28.
+- [x] **The screen:** colours, reds, brightness against 2.0.0. Pass: the same. *Result:* Passed
+  2026-11-28 (the owner): "looks the same".
+- [x] **The release package** (`sidou-2.0.1.fwsc`) installed over the test build; ABOUT says
+  2.0.1. *Result:* Passed 2026-11-28: "done: the FM-1 runs FM-1_964"; ABOUT 2.0.1 (the owner).
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3565,3 +3592,4 @@ without it, so the videos page still plays 1.10.0's).
 | 42 2.0: the second core on the device | | |
 | 43 2.0: the features on the device | | |
 | 44 2.0.0: the release package | | |
+| 45 2.0.1: the panel's setup, USB MIDI after audio | | |
