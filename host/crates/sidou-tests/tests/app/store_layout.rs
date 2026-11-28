@@ -59,9 +59,6 @@ fn the_store_is_whole_sectors_of_the_range_the_loader_never_touches() {
         define_value(&ldr, "LDR_REC_LO") <= STORE_LO
             && STORE_HI <= define_value(&ldr, "LDR_REC_HI")
     );
-    let hal = repo("platform/fm1/bsp/chip/fm1_flash_policy.h");
-    assert_eq!(STORE_LO, define_value(&hal, "FL_DATA_LO"));
-    assert_eq!(STORE_HI, define_value(&hal, "FL_DATA_HI"));
 }
 
 #[test]

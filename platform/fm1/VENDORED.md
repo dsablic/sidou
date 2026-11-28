@@ -98,7 +98,8 @@ loader: the update loader stays Felucca 1.6.1's (below).
     `fm1__sr_word`, `fm1__rows` and `FM1_KEYMAP` without the scan state;
   - `lcd.c`: `fm1_lcd_hw.h` and `fm1_time.h`;
   - `midi.c`: `fm1_sys.h`, `fm1_time.h` and `fm1_flash.h` (the update protocol's and the store's
-    flash access, `FL_RANGE_OK` SIDOU's: the staging area and the store), and `fm1_usb.h` and
+    flash access, `FL_RANGE_OK` SIDOU's: the staging area and the store; since `fdd709fd`, whose
+    `FL_DATA_LO` follows `FL_APP_END`, a compile-time assertion keeps `FL_DATA_LO`/`FL_DATA_HI` the store's), and `fm1_usb.h` and
     `fm1_uart.h` through `bsp/chip/usb.c` and the adapted `usb/midi_uart.c`, which it includes
     with `bsp/chip/ota.c` and its flash hooks `ota_flash.h` (see below). The TIMER5 interrupt in
     `main.c` calls their polls through `midi_usb_isr` and `midi_uart_isr`; never the USB poll
