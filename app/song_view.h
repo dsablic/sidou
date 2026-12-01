@@ -100,6 +100,7 @@ typedef struct song_view {
     const sid_transport* tune;
     uint8_t away;
     uint8_t song_mutes;
+    uint8_t glo;
     uint8_t instr_from_lab;
     uint8_t swing, swing_sub, swing_known;
     uint32_t swing_at;
@@ -129,6 +130,8 @@ int song_view_record_knob(song_view* sv, screen* s, uint32_t knob, int32_t steps
 uint32_t song_view_rec_value(const song_view* sv, uint32_t knob);
 void song_view_rec_drain(song_view* sv);
 void song_view_glo(song_view* sv, uint32_t toggles);
+uint8_t song_view_glo_look(const song_view* sv);
+void song_view_glo_foot(song_view* sv, uint32_t row);
 int song_view_loading(const song_view* sv);
 uint32_t song_view_mute_mask(const song_view* sv);
 uint32_t song_view_keys(song_view* sv, uint32_t down, uint32_t pressed, uint32_t owned,

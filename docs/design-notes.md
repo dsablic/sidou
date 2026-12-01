@@ -3792,9 +3792,27 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The row drawing takes the cursor row, the voice's colour and a field to highlight
   (`TRACKER_VIEW_FIELD_*`): an edit cursor on a note, an instrument or a command is the same drawing
   with a field named.
-- TRACKER's row 0 is window row 4 (the page starts at row -4): its note and instrument are 2x from
-  cell row 11 (each character's top left piece, its character in the grid's `src`), the command
-  small on row 12.
+- TRACKER's row 0 is window row 4 (the page starts at row -4): its note, instrument and command
+  are 2x from cell row 11 (each character's top left piece, its character in the grid's `src`); an
+  empty command stays three small dots on row 12. Why: the quality pass (2.1) moved the command
+  column, the header's BPM and the footer's `ORD xx ROW xx` to 2x by the play-time readability rule
+  (the ergonomics harness's), and what sets the layout is the bound, not the grid: the playing
+  frame's instructions follow the cells sent (about 930 instructions per cell a frame, the main
+  loop spinning on the SPI), so SIDOU LOOP playing in BAR (bound 26,600, main 25,798) cost 30.7k
+  with every command at 2x and the ROW digits at 2x (+3 cells a row step), 27.0k with empty
+  commands small, 26.7k with the bar at 18 columns, 26.5k with the bar starting after the number
+  (the number's two cells then change colour only, not the bar's colour as well: 4 cells a step
+  less). The fields therefore touch (note 2-7, instrument 8-11, command 12-17); their colours part
+  them, and the chance mark (`%`) moved to the row's upper line, column 0. A bar step is 94 cells
+  (bound 104), 4 a step per bar column.
+- The header at 2x: `V1` (0-3), `P04` (5-10: `PAT 04` took the room the flag and BPM need; `SAVING`
+  takes the pattern's and the flag's place), the flag MUT, SOL or REC (12-17), the play mark (19),
+  the BPM as three digits (24-29; above 999 it reads 999, `---` without a player). The `BPM`
+  caption has no room; the swing's tag moved to row 2, column 20. The footer: the position at 2x
+  on rows 27-28 (`ORD`/`ROW` small beside it), the command's name on row 29, small because the
+  longest, SET SUSTAIN/RELEASE, is 19 characters (38 cells at 2x); the held key's instrument takes
+  that row from it (the command is the row's, the instrument the key's: neither is needed while
+  the other is).
 - `song_view_bpm10` is checked against the formula (sidou-tests `tests/app/song_view.rs`): the CIA
   period for multispeed N is `0x4cc7 / N + 1` on PAL (`0x42c6` on NTSC), 25 Hz is `2 × 0x4cc7 + 1`;
   funktempo's two speeds are summed, so 5 and 7 play as 6. The fake binding (`Fake` in that file)
@@ -3817,6 +3835,20 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   tune.
 - The keys' notes are live's MIDI notes: GoatTracker's C-0 is MIDI's 12 (`GT2_NOTE0`). A jam note
   that cannot go now is dropped, as a late note is worse than none.
+
+### GLO's boxes on the song views
+
+- LIVE's boxes (M1 M2 M3 S1 S2 S3 at 2x, `live_view_glo_box`, `live_view_glo_attr`) are drawn by
+  LIVE into the grid and by STEP, TRACKER and ORDER into the song views' canvas
+  (`song_view_glo_foot`): one set of names, colours and column step, two small loops, since the
+  two surfaces are not one type. `song_view.glo` is the panel's GLO held or latched, set each
+  frame whatever the top view is; each view puts it with the mutes in its look
+  (`song_view_glo_look`), so a press or a mute redraws only the foot (TRACKER's
+  `ROWS_GLO_BIT` lets the one-bar step do it).
+- The foot: rows 27-28 on STEP (the second row of pads: GLO + a key is a mute, no pad), rows 28-29
+  on TRACKER and ORDER (the position and the command line give way, as ORDER's line). INSTR and
+  TABLE do not show the mutes and are not changed; the layer works there as everywhere.
+- A latch's toast (`GLO LATCHED`) covers the boxes for its 1.5 s: the toast is the louder news.
 
 ### The song views' budgets
 
@@ -3858,6 +3890,9 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 
 ### PUNCH (2.0)
 
+- 2.1: FX is PUNCH wherever the song is in charge, so on LIVE too while a song plays
+  (`song_in_charge` in `views_buttons`); stopped, LIVE's FX is LAB's FX page as before, and PUNCH
+  opened over LIVE goes back to LIVE with HOME.
 - The design the owner agreed on 2026-11-18 (docs/plans/2026-11-18-punch-design.md, option A): a
   page whose note keys 1-6 are held pads, opened by FX on a song view, so no gesture needs two
   held buttons and the pads are the keys GLO's layer already names 1-6. FX is free on the song
@@ -5302,6 +5337,13 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The MASTER pot test models ADC noise with an LCG (`noisy_pot_reading` in sidou-tests' panel.rs)
   and turns at a count a tick and at 40 a tick, so slow and fast turns ask for the popup and the
   gain lands within `PANEL_MASTER_HYSTERESIS` (exactly at the ends).
+
+- SCL's change of the selected effect slot is a popup, not a toast (2.1: a reviewer read the
+  small `SLOT MOD` as a fault): `ask` `ASK_BASE | ASK_SLOT` (`views_popup.c`), on every view that
+  does not show the slot (LIVE's band and LAB's FX page do). The popup's name is the slot (`MOD
+  SLOT`) and its value the effect (`CHORUS`, `OFF`): the value is 12 characters at most and
+  `DIST: OVERDRIVE` is 15, so the slot and the word `SLOT` go in the name. Algorithm changes
+  (from MIDI or the page) keep their toast.
 
 ### The value popup's budgets
 

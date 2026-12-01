@@ -857,14 +857,22 @@ __attribute__((noinline, unused)) LIVE_COLD static void band(const live_view* lv
     }
 }
 
+const char* live_view_glo_box(uint32_t i) {
+    static const char* const BOX[LIVE_VIEW_GLO_BOXES] = {"M1", "M2", "M3", "S1", "S2", "S3"};
+    return BOX[i];
+}
+
+uint8_t live_view_glo_attr(const theme* th, uint32_t mutes, uint32_t i) {
+    uint8_t lit = i < LIVE_VIEW_GLO_BOXES / 2u ? th->alert : th->hot;
+    return mutes >> i & 1u ? GRID_ATTR(th->bg, lit) : THEME_ATTR(th, label);
+}
+
 __attribute__((noinline, unused)) LIVE_COLD static void band_big(const live_view* lv, grid* g, const theme* th, uint32_t hl) {
     const live* l = lv->l;
     if (lv->glo & 1u) {
-        static const char* const BOX[6] = {"M1", "M2", "M3", "S1", "S2", "S3"};
-        for (uint32_t i = 0; i < 6u; i++) {
-            uint8_t lit = i < 3u ? th->alert : th->hot;
-            grid_text_big(g, 5u * i, LIVE_VIEW_MODE_ROW, 2, BOX[i],
-                          lv->mutes >> i & 1u ? GRID_ATTR(th->bg, lit) : THEME_ATTR(th, label));
+        for (uint32_t i = 0; i < LIVE_VIEW_GLO_BOXES; i++) {
+            grid_text_big(g, LIVE_VIEW_GLO_STEP * i, LIVE_VIEW_MODE_ROW, 2, live_view_glo_box(i),
+                          live_view_glo_attr(th, lv->mutes, i));
         }
         return;
     }

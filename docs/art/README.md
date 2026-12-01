@@ -1014,19 +1014,23 @@ layout, drawn after the screen-readability prototype's `trkNew`: **one voice at 
 ![TRACKER, scrolling](../../tests/golden/lcd/tracker-scroll.png)
 ![TRACKER, voice 1 muted, REC](../../tests/golden/lcd/tracker-mute-rec.png)
 
-- **Rows 0-1, the header:** the shown voice **V1** at 2× in its colour (light red, cyan, light
-  green; grey while the song mutes it), its pattern **PAT 03** (hex) at 2× in white, **MUT** in
-  red, **SOL** in white or **REC** in red at 2× at columns 18 to 23 (REC small in yellow under
-  them on row 2 when MUT or SOL takes the place), a play mark (yellow) or a stop square at 2×
-  at columns 24 and 25, and the tempo in BPM small (BPM under it, in the hint role).
+- **Rows 0-1, the header**, all at 2×: the shown voice **V1** in its colour (light red, cyan,
+  light green; grey while the song mutes it) at column 0, its pattern **P03** (hex, white) at
+  column 5 (`SAVING` takes its place and the flag's while the song saves), **MUT** in red, **SOL**
+  in white or **REC** in red at columns 12 to 17 (REC small in yellow under them on row 2 when
+  MUT or SOL takes the place), a play mark (yellow) or a stop square at column 19, and the tempo
+  in BPM, three digits at columns 24 to 29 (no caption: the swing's tag, `SHUF`, takes row 2 at
+  column 20 while the song swings).
 - **Row 2:** all three voices' numbers: the shown one at column 24 and the other two over their
   strips; dark grey while the song silences the voice, reversed yellow while it is soloed.
 - **Rows 3-26, 12 pattern rows** of two cell rows: the row's number small at the left (hex; yellow
-  on the current row, grey otherwise), the note at 2× (`C-4`, white; `---` a rest in dark grey,
-  `===` a key off and `+++` a key on in grey; yellow on the current row), the instrument at 2× in
-  the voice's colour (white on the bar; `..` none, dark grey) and the command small (`308`: the command and its
-  data, grey; `...` none, dark grey). **The current row is a dark grey bar** across columns 0-17,
-  the rests and blanks on it in grey so that they stay visible. Muted rows keep their colours;
+  on the current row, grey otherwise), the note at 2× at column 2 (`C-4`, white; `---` a rest in
+  dark grey, `===` a key off and `+++` a key on in grey; yellow on the current row), the instrument
+  at 2× at column 8 in the voice's colour (white on the bar; `..` none, dark grey) and the command
+  at column 12 (`308`: the command and its data at 2×, grey; `...` none, dark grey and small: an
+  empty command at 2× is 108 more cells on a page turn). **The current row is a dark grey bar**
+  across columns 2-17, after its number, the rests and blanks on it in grey so that they stay
+  visible; the fields touch, the bar and the colours part them. Muted rows keep their colours;
   the header and strips show the mute. Each row's cells are the voice's own pattern's, from its orderlist entry.
 - **Columns 26 and 28, the other two voices as strips:** a bar a row, bottom-aligned in the row's 16
   pixels, **tall (12 px) where a note sounds on that row of that voice's own pattern, short (2 px)
@@ -1035,10 +1039,11 @@ layout, drawn after the screen-readability prototype's `trkNew`: **one voice at 
 - **Rows 27-29:** OL and the shown voice's orderlist from its entry (the entry in white on the bar's
   grey, the two after it in grey: a pattern in hex, `R2` a repeat, `+3` or `-1` a transpose, `RST00`
   the end and its restart position); the current row's first command, of the voices that sound,
-  spelled out in yellow (`V2 4 22 VIBRATO`); while a key auditions `I01 BASS`, the instrument and
-  its name (and the bar shows the key's note and the instrument ghosted at 2× in the label role),
-  and on the right
-  `ORD 03 ROW 1A` in hex (the position the old header said).
+  spelled out in yellow on row 29 (`V2 4 22 VIBRATO`); while a key auditions `I01 BASS` replaces
+  it, the instrument and its name (and the bar shows the key's note and the instrument ghosted
+  at 2× in the label role), and on the right, rows 27-28, `ORD 03 ROW 1A`: the two numbers at 2×
+  in hex (the position the old header said), their labels small. While GLO's layer is on, rows
+  28-29 are LIVE's boxes **M1 M2 M3 S1 S2 S3** at 2× and the position and the line give way.
 
 **The cursor.** The cursor is a voice and a row. **SELECT steps rows** (EDIT held: an 8-row page),
 **ALGORITHM steps the shown voice**, 1, 2, 3 and round, either way
@@ -1064,9 +1069,11 @@ does; **a step of the bar alone redraws only its two rows and the footer** (`bui
 checks the canvas against a whole build at every row of a page, with every voice shown and a
 voice muted), and only the rows built are compared with the grid, their changed cells going out
 top first within 200 cells a frame (`SONG_VIEW_FRAME_CELLS`) less what the screen's layers take.
-The bar's grey covers 18 columns, not the row: a step repaints two bars, so the width is what it
-costs (25 columns made the step 100 cells and the playing frame 36k instructions against its 28k
-bound). The canvas holds the characters of the large text's pieces (`grid_canvas`). Measured in
+The bar's grey covers columns 2-17, not the row and not the number: a step repaints two bars, so
+the width is what it costs (25 columns made the step 100 cells and the playing frame 36k
+instructions against its 28k bound; each column is 4 cells a step, the 2× ROW digits are 3 more,
+and the instruction bound followed the cells: 26.5k a frame of 26.6k with the bar starting at
+column 2, 26.7k with the number inside it). The canvas holds the characters of the large text's pieces (`grid_canvas`). Measured in
 fm1-emu over 30 s of each (`the_tracker_stays_within_its_budgets_while_a_song_plays`):
 
 | 30 s playing | Cells a frame (average, most) | SPI a frame (average, worst) | Main loop a frame (average, busiest `ui_poll`) | Frames at the cap |

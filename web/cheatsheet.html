@@ -92,7 +92,7 @@
         <table>
           <tr><td>Note keys</td><td>play the chip, F3–G5 at the current octave (always velocity 127)</td></tr>
           <tr><td>OCT− / OCT+</td><td>octave −3…+3; their LEDs show the direction</td></tr>
-          <tr><td>ENV · LFO · FX</td><td>open LAB at ENVELOPE · MOD · FX (FX lit for the 8580)</td></tr>
+          <tr><td>ENV · LFO · FX</td><td>open LAB at ENVELOPE · MOD · FX (FX lit for the 8580; FX with a song playing: PUNCH)</td></tr>
           <tr><td>K1 · K2</td><td>cutoff · resonance</td></tr>
           <tr><td>K3</td><td>the sound's own control: PULSE (pulse width), RATIO (SYNC LEAD's sync ratio) or DECAY</td></tr>
           <tr><td>K4</td><td>release, 0–15</td></tr>
@@ -103,9 +103,9 @@
           <tr><td>SELECT</td><td>pages the knob row: TONE, DIST, MOD, FX</td></tr>
           <tr><td>ALGORITHM</td><td>on TONE the chip profile; on a slot's page that slot's algorithm</td></tr>
           <tr><td>E+ K1–K4</td><td>the selected effect slot's Amount, A, B, Mix (any view); a popup names the effect, the control and its value</td></tr>
-          <tr><td>SCL</td><td>next effect slot (any view)</td></tr>
+          <tr><td>SCL</td><td>next effect slot (any view; a popup names the slot and its effect)</td></tr>
           <tr><td>ARP</td><td>chord arpeggio on/off; held + K1–K3 its rate, order, span</td></tr>
-          <tr><td>GLO + key 1–3 / 4–6</td><td>mute / solo song voice 1–3 (any view)</td></tr>
+          <tr><td>GLO + key 1–3 / 4–6</td><td>mute / solo song voice 1–3 (any view; LIVE, STEP, TRACKER and ORDER show boxes M1–M3 S1–S3 while GLO is held or latched)</td></tr>
           <tr><td>SEQ · PLAY · REC</td><td>song views · play/stop the song · record mode</td></tr>
           <tr><td>HOME · SAVE</td><td>tap: the menu · hold: help card · SAVE: saves the settings now</td></tr>
         </table>
@@ -192,7 +192,7 @@
         <tr><td>K1–K4 on CHIP</td><td>character: AGE, DAC, THUMP (note thump), BLEED</td></tr>
         <tr><td>E+ ALGORITHM, SAVE</td><td>pick USER 1–8 (<code>SAVE TO USER 3</code>), SAVE stores the profile (asks before overwriting)</td></tr>
       </table>
-      <p class="note">ENV, LFO, FX = LAB's pages (on LIVE they open LAB; on INSTR ENV and LFO pull its instrument into LAB; FX on a song view opens PUNCH; elsewhere they do nothing), LFO = clear (in STEP and TRACKER), GLO = mutes and solos.</p>
+      <p class="note">ENV, LFO, FX = LAB's pages (on LIVE they open LAB; on INSTR ENV and LFO pull its instrument into LAB; FX on a song view, or on LIVE while a song plays, opens PUNCH; elsewhere they do nothing), LFO = clear (in STEP and TRACKER), GLO = mutes and solos.</p>
     </section>
 
     <section>

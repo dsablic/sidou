@@ -375,7 +375,7 @@ which printed control did it.
 | ALGORITHM (encoder 1), in SETTINGS | changes the item under the selection (KEYS, SOUNDS, ROWS; STORE; THEME: counter-clockwise HIGH, the default, clockwise C64: every screen, SETTINGS included, changes colours at once; REC); HOME goes back to the menu | | [ ] | *Emulator:* `sidou-tests/tests/app/views.rs::settings_draws_its_seven_items_like_the_menu_and_home_goes_back`, `sidou-tests/tests/app/theme.rs::the_menu_item_turns_the_theme_and_the_menu_follows_it` (THEME), `emu-gate/tests/screen.rs::live_matches_its_golden_image_in_the_c64_theme_and_back`, `sidou-tests/tests/app/tracker_view.rs::scroll_keeps_the_bar_on_the_windows_row_5` (ROWS), `sidou-tests/tests/app/save_key.rs::reset_asks_on_save_only_save_again_resets_and_saves_at_once_and_cancels_write_nothing`; *emulator (no test yet):* KEYS, SOUNDS, STORE and REC stepping one value a detent in one test; *device-only:* the colours of the C64 theme on the real LCD |
 | ALGORITHM (encoder 1), in the menu | changes the item under the selection (PRESET; OCTAVE -3..+3); clockwise on CHIP opens the CHIP view at once, on STATUS the status screen (the numbers), on SCENE the generative pieces (below), on CHARSET the glyph sheet, on ABOUT the credits (the chrome lettering at the top, the credits pages fading over stars, raster bars behind a white sine scroller), and HOME goes back to the menu | | [ ] | *Emulator:* `sidou-tests/tests/app/views.rs::the_menu_changes_the_preset_and_octave`, `sidou-tests/tests/app/chip_view.rs::chip_opens_from_the_menu`, `emu-gate/tests/screen.rs::the_glyph_sheet_opens_from_the_menu_and_home_goes_back`, `emu-gate/tests/screen.rs::about_opens_from_the_menu_and_home_goes_back`, `emu-gate/tests/screen.rs::entering_scene_names_the_piece`, `sidou-tests/tests/app/views.rs::the_status_view_shows_the_instrument`; *device-only:* the About scroller and fades as seen on the LCD |
 | SELECT (encoder 0), on STATUS | turns its four pages, either way round (`1/4` to `4/4` in the title): 1 the knobs with their bars (the 6502's rows with a tune loaded), 2 the chip, preset, octave and notes, 3 the effect slots, 4 CORES (§42); all at 2×; a new opening starts on page 1; the help card (hold HOME) names SELECT | | [ ] | *Emulator:* `sidou-tests/tests/app/views.rs::the_status_view_shows_the_instrument`, `sidou-tests/tests/app/sid_view.rs::status_shows_the_6502s_rows_while_a_tune_is_loaded`, `emu-gate/tests/screen.rs::the_status_pages_match_their_goldens_and_select_goes_round_them_either_way`; *device-only:* the 2× text readable on the LCD |
-| SELECT (encoder 0), on CHIP | the focus (the yellow tab, or the yellow title on the A/B tabs) moves tabs, CHIP, DIST, MOD, FX, EXPERT and stops at either end; onto a slot that was not the selected one, the toast says SLOT DIST (or MOD, FX); onto the slot already selected (DIST at power-on), no toast | | [ ] | *Emulator:* `sidou-tests/tests/app/chip_view.rs::select_moves_the_focus_and_selects_the_slot` (CHIP, DIST, MOD, FX, EXPERT, clamped, the slot follows), `sidou-tests/tests/app/chip_view.rs::expert_is_one_more_select_stop_without_changing_the_selected_slot`; *emulator (no test yet):* the toast SLOT DIST, MOD, FX on a slot change and none for the slot already selected |
+| SELECT (encoder 0), on CHIP | the focus (the yellow tab, or the yellow title on the A/B tabs) moves tabs, CHIP, DIST, MOD, FX, EXPERT and stops at either end; onto a slot that was not the selected one, the popup says DIST SLOT (or MOD, FX); onto the slot already selected (DIST at power-on), no popup | | [ ] | *Emulator:* `sidou-tests/tests/app/chip_view.rs::select_moves_the_focus_and_selects_the_slot` (CHIP, DIST, MOD, FX, EXPERT, clamped, the slot follows), `sidou-tests/tests/app/chip_view.rs::expert_is_one_more_select_stop_without_changing_the_selected_slot`; *emulator (no test yet):* the popup DIST SLOT, MOD SLOT, FX SLOT on a slot change and none for the slot already selected |
 | ALGORITHM (encoder 1), on CHIP | on CHIP the PROFILE steps 6581 R2, 6581 R3, 6581 R4AR, 8580 R5, WORN 6581, then filled USER slots (7.2; MODEL follows; held notes attack again on the new chip, as at a model change); on a slot its algorithm, OFF to the last, at 3× under the tabs | | [ ] | *Emulator:* `sidou-tests/tests/app/chip_view.rs::algorithm_steps_the_profile_and_the_model_follows` (every profile in order, MODEL follows), `sidou-tests/tests/app/chip_view.rs::algorithm_steps_the_focused_slots_algorithm`, `sidou-tests/tests/app/live_instrument.rs::a_profile_change_reattacks_the_held_notes_on_the_new_chip`, `emu-gate/tests/screen.rs::chip_matches_its_golden_images`; *emulator (no test yet):* the filled USER slots after WORN 6581 in the same walk |
 | K1..K4, on CHIP | on CHIP AGE, DAC, THUMP, BLEED (values at 3× with bars, in the knob's colour; the sound darkens with AGE; DAC adds a worn chip's grit, heard on SAW LEAD, PWM BASS, NOISE PERC and soft notes alike from its first detents, rougher to the top, and a released note whispers with it); on a slot its four controls, named for the algorithm (OVERDRIVE: DRIVE, TONE, BIAS, MIX) | | [ ] | *Emulator:* `sidou-tests/tests/app/chip_view.rs::the_knobs_turn_the_character_on_the_chip`, `sidou-tests/tests/app/chip_view.rs::the_knobs_turn_the_focused_slot`, `emu-gate/tests/character.rs::the_chip_views_k1_turns_the_chips_age_and_matches_the_host_sample_exact`, `emu-gate/tests/screen.rs::chip_matches_its_golden_images`; *emulator (no test yet):* the sound darkening with AGE and DAC's grit on each preset as measured audio; *device-only:* how the worn chip sounds |
 
@@ -395,11 +395,12 @@ which printed control did it.
 - [ ] On the CHIP view, a character or slot CC from a controller (CC 86 for AGE,
   CC 102..116 for the slots) moves its bar or value on the page as it plays.
   *Emulator:* `emu-gate/tests/screen.rs::chip_follows_midi_and_the_knobs_there_and_back` (a CC takes the age to 0 and the page shows it), `sidou-tests/tests/app/chip_view.rs::midi_changes_show_on_the_page`; *device-only:* a real controller sending CCs (external gear).
-- [ ] Outside LIVE (on STATUS, say), OCT+, SCL and a slot's algorithm show a toast on the
-  bottom line ("OCTAVE +1", "SLOT MOD", "MOD CHORUS") that goes after about 1.5 s; a change
+- [ ] Outside LIVE (on STATUS, say), OCT+ and a slot's algorithm show a toast on the
+  bottom line ("OCTAVE +1", "MOD CHORUS") that goes after about 1.5 s, and SCL the large popup
+  `MOD SLOT` / `OFF`; a change
   to the 8580 (ALGORITHM on LIVE's TONE to R5) shows "CHIP 8580" and sweeps colour bands down
   the border for about half a second.
-  *Emulator:* `sidou-tests/tests/app/views.rs::a_change_of_octave_slot_or_algorithm_shows_a_toast` (OCTAVE +1, SLOT MOD, MOD CHORUS, gone after the toast time), `sidou-tests/tests/app/views.rs::a_chip_change_shows_a_toast_and_runs_the_raster` (CHIP 8580), `emu-gate/tests/screen.rs::a_chip_change_sweeps_the_raster_over_the_border`, `emu-gate/tests/screen.rs::a_button_change_shows_a_toast_that_goes_away`.
+  *Emulator:* `sidou-tests/tests/app/views.rs::a_change_of_octave_slot_or_algorithm_shows_a_toast` (OCTAVE +1, no toast for the slot, MOD CHORUS, gone after the toast time), `sidou-tests/tests/app/popup.rs::scl_names_the_slot_and_its_effect_in_the_large_popup_on_a_view_that_does_not_show_it`, `sidou-tests/tests/app/views.rs::a_chip_change_shows_a_toast_and_runs_the_raster` (CHIP 8580), `emu-gate/tests/screen.rs::a_chip_change_sweeps_the_raster_over_the_border`, `emu-gate/tests/screen.rs::a_button_change_shows_a_toast_that_goes_away`.
 - [ ] **The song views' button ids (M2d).** GLO 7, SEQ 11, PLAY 12 and REC 13 (and LFO 5,
   ARP 10: STEP's gate, LIVE's chord arpeggio) are Felucca's ids and were never confirmed on a SIDOU unit (M1 used
   only FX, SCL, ENV, EDIT, HOME and SAVE). The four rows above check them by what they do;
@@ -3630,6 +3631,32 @@ controller without power of its own, if at hand.
   package finishes. *Result:*
 - [ ] **A power-on after KEYBOARD:** set KEYBOARD, power off and on. Pass: the row says
   `COMPUTER` and the Mac sees the FM-1. *Result:*
+
+## 48. The quality pass: PUNCH from LIVE, the slot popup, GLO's boxes, TRACKER at 2x
+
+What it decides: what only the owner's eyes and hands at playing distance can say. The firmware's
+behaviour and every cell are proven in the emulator (`sidou-tests` `punch_view.rs`, `popup.rs`,
+`song_view.rs`, `tracker_view.rs`; `emu-gate` `screen.rs`
+`glo_shows_its_boxes_on_the_song_views_and_scl_names_the_slot_in_a_popup_as_goldens` and the
+TRACKER goldens). Whether the 2x text reads at arm's length on the unit's screen is the FM-1's.
+Every step waits for the owner's yes.
+
+Set up: a package from the branch (`tools/preflash` PASS), the recovery route ready
+([section 0](#0-before-you-start-recovery)); SIDOU LOOP loaded.
+
+- [ ] **FX on LIVE:** with the song stopped, FX on LIVE opens LAB's FX page; HOME; PLAY, FX again.
+  Pass: PUNCH opens over LIVE with the song playing on, the pads work, HOME comes back to LIVE.
+  *Result:*
+- [ ] **SCL's popup:** SETTINGS (or STATUS), then SCL three times. Pass: each press shows the large
+  popup `MOD SLOT` / `CHORUS`-style (the slot's name, then its effect or `OFF`), readable at arm's
+  length, and no small toast; on LIVE and on LAB's FX page SCL shows no popup. *Result:*
+- [ ] **GLO's boxes:** on STEP, TRACKER and ORDER hold GLO. Pass: the foot shows M1 M2 M3 S1 S2 S3
+  at 2x, readable without leaning in; GLO + key 2 lights M2 red, GLO + key 4 lights S1 yellow;
+  letting go of GLO clears them; two taps latch them. *Result:*
+- [ ] **TRACKER at 2x, playing:** PLAY on SIDOU LOOP in TRACKER, the unit at arm's length. Pass:
+  the note, instrument and command digits, the BPM (top right) and ORD and ROW (the foot) are
+  readable without leaning in; the screen does not tear or lag at the loop's tempo (BAR and SCROLL).
+  *Result:*
 
 ## Result
 

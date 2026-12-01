@@ -6,7 +6,7 @@ use std::ffi::c_void;
 use sidou_sys::*;
 
 use crate::drain;
-use crate::views::Ui;
+use crate::views::{Ui, FRAME_MS};
 
 const COLS: usize = GRID_COLS as usize;
 
@@ -224,6 +224,35 @@ impl Song {
     }
 }
 
+pub(crate) const NOTE_COL: usize = TRACKER_VIEW_NOTE_COL as usize;
+pub(crate) const INS_COL: usize = TRACKER_VIEW_INS_COL as usize;
+pub(crate) const CMD_COL: usize = TRACKER_VIEW_CMD_COL as usize;
+pub(crate) const PAT_COL: usize = TRACKER_VIEW_HEAD_PAT_COL as usize;
+pub(crate) const FLAG_COL: usize = TRACKER_VIEW_HEAD_FLAG_COL as usize;
+pub(crate) const MARK_COL: usize = TRACKER_VIEW_HEAD_MARK_COL as usize;
+pub(crate) const BPM_COL: usize = TRACKER_VIEW_HEAD_BPM_COL as usize;
+pub(crate) const SWING_COL: usize = TRACKER_VIEW_HEAD_SWING_COL as usize;
+pub(crate) const BAND_COL: usize = TRACKER_VIEW_BAND_COL as usize;
+pub(crate) const BAND_W: usize = TRACKER_VIEW_BAND_W as usize;
+pub(crate) const SAY_ROW: usize = TRACKER_VIEW_SAY_ROW as usize;
+pub(crate) const POSITION_ROW: usize = TRACKER_VIEW_ORDER_ROW as usize;
+
+pub(crate) fn pattern_tag(ui: &Ui) -> String {
+    ui.big(0, PAT_COL, 2, 3)
+}
+
+pub(crate) fn tempo(ui: &Ui) -> String {
+    ui.big(0, BPM_COL, 2, TRACKER_VIEW_BPM_DIGITS as usize)
+}
+
+pub(crate) fn position(ui: &Ui) -> String {
+    format!(
+        "ORD {} ROW {}",
+        ui.big(POSITION_ROW, TRACKER_VIEW_ORD_COL as usize, 2, 2),
+        ui.big(POSITION_ROW, TRACKER_VIEW_ROW_COL as usize, 2, 2)
+    )
+}
+
 pub(crate) fn settle(ui: &mut Ui) {
     for _ in 0..200 {
         ui.frame();
@@ -250,6 +279,17 @@ pub(crate) fn open_tracker(ui: &mut Ui) {
         }
     }
     assert_eq!(ui.top(), "TRACKER");
+}
+
+pub(crate) fn to_song_view(ui: &mut Ui, name: &str) {
+    for _ in 0..=SONG_VIEW_COUNT {
+        if ui.top() == name {
+            return;
+        }
+        ui.press(PANEL_BTN_SEQ);
+        settle(ui);
+    }
+    panic!("no song view {name}");
 }
 
 pub(crate) fn attr(ui: &Ui, col: usize, row: usize) -> u8 {
@@ -404,45 +444,51 @@ fn the_header_shows_the_transport_the_tempo_the_position_and_rec() {
     let mut ui = Ui::new();
     open_tracker(&mut ui);
     let alert = unsafe { (*theme_get(THEME_HIGH_CONTRAST)).alert };
-    assert_eq!(ui.small(0, 26, 4), " ---");
-    assert_eq!(ui.small(29, 17, 13), "ORD 00 ROW 00");
-    assert_eq!(ui.big(0, 24, 2, 1), (FONT_SQUARE as u8 as char).to_string());
-    assert_eq!(ui.small(1, 18, 6), "      ");
+    assert_eq!(tempo(&ui), "---");
+    assert_eq!(position(&ui), "ORD 00 ROW 00");
+    assert_eq!(
+        ui.big(0, MARK_COL, 2, 1),
+        (FONT_SQUARE as u8 as char).to_string()
+    );
+    assert_eq!(ui.small(1, FLAG_COL, 6), "      ");
     ui.press(PANEL_BTN_REC);
     settle(&mut ui);
-    assert_eq!(ui.big(0, 18, 2, 3), "REC");
-    for c in 18..24 {
+    assert_eq!(ui.big(0, FLAG_COL, 2, 3), "REC");
+    for c in FLAG_COL..FLAG_COL + 6 {
         assert_eq!(attr(&ui, c, 1) & 15, alert);
     }
     ui.press(PANEL_BTN_REC);
     settle(&mut ui);
-    assert_eq!(ui.small(1, 18, 6), "      ");
+    assert_eq!(ui.small(1, FLAG_COL, 6), "      ");
 
     let mut s = Song::new();
     open_tracker(&mut s.ui);
-    assert_eq!(s.ui.small(0, 26, 4), " 125");
-    assert_eq!(s.ui.small(29, 17, 13), "ORD 00 ROW 00");
+    assert_eq!(tempo(&s.ui), "125");
+    assert_eq!(position(&s.ui), "ORD 00 ROW 00");
     s.ui.press(PANEL_BTN_PLAY);
     s.f.st.order_pos = [3, 4, 5];
     s.f.st.row = [0x1a, 0x1b, 0x1c];
     settle(&mut s.ui);
-    assert_eq!(s.ui.small(0, 26, 4), " 125");
-    assert_eq!(s.ui.small(29, 17, 13), "ORD 03 ROW 1A");
-    assert_eq!(s.ui.big(0, 24, 2, 1), (FONT_PLAY as u8 as char).to_string());
+    assert_eq!(tempo(&s.ui), "125");
+    assert_eq!(position(&s.ui), "ORD 03 ROW 1A");
+    assert_eq!(
+        s.ui.big(0, MARK_COL, 2, 1),
+        (FONT_PLAY as u8 as char).to_string()
+    );
     s.ui.turn(PANEL_ENC_ALGORITHM, 1);
     settle(&mut s.ui);
-    assert_eq!(s.ui.small(29, 17, 13), "ORD 04 ROW 1B");
+    assert_eq!(position(&s.ui), "ORD 04 ROW 1B");
     s.ui.turn(PANEL_ENC_ALGORITHM, -1);
     settle(&mut s.ui);
     s.f.st.multispeed = 2;
     s.f.st.speed = [5, 7];
     settle(&mut s.ui);
-    assert_eq!(s.ui.small(0, 26, 4), " 251");
+    assert_eq!(tempo(&s.ui), "251");
     s.ui.press(PANEL_BTN_PLAY);
     settle(&mut s.ui);
-    assert_eq!(s.ui.small(29, 17, 13), "ORD 00 ROW 00");
+    assert_eq!(position(&s.ui), "ORD 00 ROW 00");
     assert_eq!(
-        s.ui.big(0, 24, 2, 1),
+        s.ui.big(0, MARK_COL, 2, 1),
         (FONT_SQUARE as u8 as char).to_string()
     );
 }
@@ -523,7 +569,7 @@ fn play_waits_for_the_keys_to_leave_chip_a_and_a_second_press_stops() {
     s.ui.frames(5);
     assert_eq!(s.ui.v.song.st.state, SONG_T_STARTING as u8);
     assert_eq!(
-        s.ui.big(0, 24, 2, 1),
+        s.ui.big(0, MARK_COL, 2, 1),
         (FONT_PLAY as u8 as char).to_string(),
         "starting shows as playing"
     );
@@ -632,7 +678,7 @@ fn the_mutes_show_in_the_header_the_strips_and_lives_header() {
     open_tracker(&mut s.ui);
     let t = unsafe { &*theme_get(THEME_HIGH_CONTRAST) };
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.voice[0]);
-    assert_eq!(s.ui.small(0, 18, 3), "   ");
+    assert_eq!(s.ui.small(0, FLAG_COL, 3), "   ");
     assert_eq!(attr(&s.ui, 26, 2) & 15, t.voice[1]);
     assert_eq!(attr(&s.ui, 28, 2) & 15, t.voice[2]);
     s.ui.hold(PANEL_BTN_GLO, true);
@@ -640,8 +686,8 @@ fn the_mutes_show_in_the_header_the_strips_and_lives_header() {
     s.ui.note_keys(0, 0);
     s.ui.hold(PANEL_BTN_GLO, false);
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(0, 18, 2, 3), "MUT");
-    assert_eq!(attr(&s.ui, 18, 0) & 15, t.alert);
+    assert_eq!(s.ui.big(0, FLAG_COL, 2, 3), "MUT");
+    assert_eq!(attr(&s.ui, FLAG_COL, 0) & 15, t.alert);
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.dim, "V1 grey");
     assert_eq!(
         attr(&s.ui, 26, 2) & 15,
@@ -655,8 +701,8 @@ fn the_mutes_show_in_the_header_the_strips_and_lives_header() {
     );
     s.ui.turn(PANEL_ENC_ALGORITHM, 2);
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(0, 18, 2, 3), "SOL");
-    assert_eq!(attr(&s.ui, 18, 0) & 15, t.value);
+    assert_eq!(s.ui.big(0, FLAG_COL, 2, 3), "SOL");
+    assert_eq!(attr(&s.ui, FLAG_COL, 0) & 15, t.value);
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.voice[2]);
     assert_eq!(
         s.calls(),
@@ -755,11 +801,11 @@ fn without_a_player_the_keys_play_the_instrument_in_a_song_view() {
     ui.note_keys(0, 0);
     ui.hold(PANEL_BTN_GLO, false);
     settle(&mut ui);
-    assert_eq!(ui.small(0, 18, 3), "   ");
+    assert_eq!(ui.small(0, FLAG_COL, 3), "   ");
     assert_eq!(attr(&ui, 26, 2) & 15, unsafe { (*theme_get(0)).dim });
     ui.turn(PANEL_ENC_ALGORITHM, 1);
     settle(&mut ui);
-    assert_eq!(ui.big(0, 18, 2, 3), "MUT");
+    assert_eq!(ui.big(0, FLAG_COL, 2, 3), "MUT");
 }
 
 const ROW_STEP_CELLS_MAX: usize = 80;
@@ -776,14 +822,15 @@ fn the_rows_show_the_page_of_the_row_and_the_bar_on_it() {
     assert_eq!(s.ui.small(top(4) + 1, 0, 2), "00");
     assert_eq!(
         attr(&s.ui, 0, top(4) + 1),
-        attr_of(u32::from(t.hot), u32::from(t.cursor))
+        attr_of(u32::from(t.hot), u32::from(t.bg)),
+        "the number, outside the bar"
     );
     assert_eq!(
-        attr(&s.ui, 17, top(4)) >> 4,
+        attr(&s.ui, BAND_W - 1, top(4)) >> 4,
         t.cursor,
         "the bar's last column"
     );
-    assert_eq!(attr(&s.ui, 18, top(4)) >> 4, t.bg, "and no further");
+    assert_eq!(attr(&s.ui, BAND_W, top(4)) >> 4, t.bg, "and no further");
     assert_eq!(
         attr(&s.ui, 0, top(5) + 1),
         attr_of(u32::from(t.label), u32::from(t.bg))
@@ -796,7 +843,7 @@ fn the_rows_show_the_page_of_the_row_and_the_bar_on_it() {
     assert_eq!(s.ui.small(top(0) + 1, 0, 2), "14");
     assert_eq!(s.ui.small(top(6) + 1, 0, 2), "1A");
     assert_eq!(attr(&s.ui, 0, top(6) + 1) & 15, t.hot);
-    assert_eq!(attr(&s.ui, 0, top(6) + 1) >> 4, t.cursor);
+    assert_eq!(attr(&s.ui, BAND_COL, top(6) + 1) >> 4, t.cursor);
     s.f.st.row = [0x1b, 0, 0];
     s.ui.frame();
     let sent = drain(&mut s.ui.g);
@@ -913,4 +960,64 @@ fn live_shows_the_song_and_the_mutes() {
     s.ui.press(PANEL_BTN_GLO);
     s.ui.settle();
     assert_eq!(s.ui.small(21, 0, 6), "FILTER");
+}
+
+const GLO_BOXES: [&str; 6] = ["M1", "M2", "M3", "S1", "S2", "S3"];
+
+fn glo_box(ui: &Ui, row: usize, i: usize) -> (String, u8) {
+    let col = LIVE_VIEW_GLO_STEP as usize * i;
+    (ui.big(row, col, 2, 2), attr(ui, col, row))
+}
+
+#[test]
+fn glo_held_or_latched_shows_the_mute_and_solo_boxes_at_2x_at_the_foot_of_step_tracker_and_order() {
+    let t = unsafe { &*theme_get(THEME_HIGH_CONTRAST) };
+    let unlit = attr_of(u32::from(t.label), u32::from(t.bg));
+    let lit = |color: u8| attr_of(u32::from(t.bg), u32::from(color));
+    for (view, row) in [
+        ("STEP", STEP_VIEW_GLO_ROW),
+        ("TRACKER", TRACKER_VIEW_GLO_ROW),
+        ("ORDER", SONG_PAGES_GLO_ROW),
+    ] {
+        let row = row as usize;
+        let mut s = Song::new();
+        to_song_view(&mut s.ui, view);
+        assert_ne!(s.ui.big(row, 0, 2, 2), "M1", "{view}: no boxes without GLO");
+        s.ui.hold(PANEL_BTN_GLO, true);
+        settle(&mut s.ui);
+        for (i, name) in GLO_BOXES.iter().enumerate() {
+            assert_eq!(
+                glo_box(&s.ui, row, i),
+                (name.to_string(), unlit),
+                "{view} {name}"
+            );
+        }
+        s.ui.note_keys(key(1) | key(3), key(1) | key(3));
+        s.ui.note_keys(0, 0);
+        settle(&mut s.ui);
+        assert_eq!(
+            glo_box(&s.ui, row, 1).1,
+            lit(t.alert),
+            "{view}: voice 2 muted"
+        );
+        assert_eq!(
+            glo_box(&s.ui, row, 3).1,
+            lit(t.hot),
+            "{view}: voice 1 soloed"
+        );
+        assert_eq!(glo_box(&s.ui, row, 0).1, unlit, "{view}: voice 1 not muted");
+        s.ui.hold(PANEL_BTN_GLO, false);
+        settle(&mut s.ui);
+        assert_ne!(s.ui.big(row, 0, 2, 2), "M1", "{view}: let go, the boxes go");
+        s.ui.press(PANEL_BTN_GLO);
+        s.ui.press(PANEL_BTN_GLO);
+        settle(&mut s.ui);
+        s.ui.frames(SCREEN_TOAST_MS.div_ceil(FRAME_MS));
+        settle(&mut s.ui);
+        assert_eq!(
+            glo_box(&s.ui, row, 3).0,
+            "S1",
+            "{view}: latched, the boxes stay"
+        );
+    }
 }

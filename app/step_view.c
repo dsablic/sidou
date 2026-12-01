@@ -20,7 +20,7 @@
 #define LANES_AT (HEAD_AT + HEAD_N)
 #define LANES_N 24u
 #define LOWER_AT (LANES_AT + LANES_N)
-#define LOWER_N (14u + SONG_GEN_LOOK)
+#define LOWER_N (15u + SONG_GEN_LOOK)
 _Static_assert(LOWER_AT + LOWER_N <= STEP_VIEW_LOOK, "the looks fit");
 #define HEAD_ROWS 0x0000001Fu
 #define LANES_ROWS 0x0001FFE0u
@@ -211,7 +211,8 @@ static void look(const step_view* st, uint8_t out[STEP_VIEW_LOOK]) {
     l[11] = (uint8_t)(st->groove | sv->swing << 1);
     l[12] = sv->gen.euclid_hits[v];
     l[13] = sv->gen.euclid_rotate[v];
-    (void)song_gen_look(sv, l + 14);
+    l[14] = song_view_glo_look(sv);
+    (void)song_gen_look(sv, l + 15);
 }
 
 typedef song_view_canvas canvas;
@@ -517,7 +518,7 @@ static void build_groove(step_view* st, const lane* ln) {
     }
 }
 
-static void build_lower(step_view* st, const lane lanes[SONG_T_VOICES], uint32_t page) {
+static void build_lower_body(step_view* st, const lane lanes[SONG_T_VOICES], uint32_t page) {
     song_view* sv = st->sv;
     canvas* c = &sv->cv;
     const gt2_song* s = sv->song;
@@ -568,6 +569,13 @@ static void build_lower(step_view* st, const lane lanes[SONG_T_VOICES], uint32_t
         knob_cell(st, ln, at, held, k);
     }
     build_pads(st, ln, page, st->held);
+}
+
+static void build_lower(step_view* st, const lane lanes[SONG_T_VOICES], uint32_t page) {
+    build_lower_body(st, lanes, page);
+    if (st->sv->glo) {
+        song_view_glo_foot(st->sv, STEP_VIEW_GLO_ROW);
+    }
 }
 
 __attribute__((noinline, unused)) static void feedback(screen* s, const song_view* sv) {

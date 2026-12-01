@@ -6,7 +6,7 @@ use std::ffi::CStr;
 use sidou_sys::*;
 use sidou_tests::song::{SngSpec, Song as Model, REST as R};
 
-use crate::song_view::{open_tracker, settle, Song};
+use crate::song_view::{open_tracker, pattern_tag, position, settle, Song, NOTE_COL};
 use crate::step_view::{locks, C3};
 use crate::PANEL_ENC_K2;
 
@@ -271,7 +271,7 @@ fn tracker_follows_the_playing_pattern_while_recording_and_the_cursor_comes_back
     s.ui.press(PANEL_BTN_REC);
     settle(&mut s.ui);
     assert_eq!(
-        s.ui.small(29, 17, 13),
+        position(&s.ui),
         "ORD 00 ROW 02",
         "REC on, stopped: the cursor"
     );
@@ -279,14 +279,14 @@ fn tracker_follows_the_playing_pattern_while_recording_and_the_cursor_comes_back
     s.f.st.order_pos = [1, 0, 0];
     s.ui.frame();
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(0, 5, 2, 6), "PAT 01", "the playing pattern");
-    assert_eq!(s.ui.small(29, 17, 13), "ORD 01 ROW 06");
+    assert_eq!(pattern_tag(&s.ui), "P01", "the playing pattern");
+    assert_eq!(position(&s.ui), "ORD 01 ROW 06");
     tap(&mut s, 16);
     assert_eq!(cell(&s, 1, 6), [KEY16, 1, 0, 0]);
     let j = (6 - unsafe { tracker_view_top(6, 0) }) as usize;
     let r = TRACKER_VIEW_TOP as usize + TRACKER_VIEW_ROW_CELLS as usize * j;
     assert_eq!(
-        s.ui.big(r, 3, 2, 3),
+        s.ui.big(r, NOTE_COL, 2, 3),
         "A-4",
         "the note landed where it shows"
     );
@@ -294,14 +294,14 @@ fn tracker_follows_the_playing_pattern_while_recording_and_the_cursor_comes_back
     s.f.st.order_pos = [1, 0, 0];
     s.ui.frame();
     settle(&mut s.ui);
-    assert_eq!(s.ui.small(29, 17, 13), "ORD 01 ROW 09");
+    assert_eq!(position(&s.ui), "ORD 01 ROW 09");
     assert_eq!(s.ui.v.song.row, 2, "the cursor kept");
     assert_eq!(s.ui.v.song.order_pos, 0);
     s.f.st.state = SONG_T_STOPPED as u8;
     s.ui.frame();
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(0, 5, 2, 6), "PAT 00");
-    assert_eq!(s.ui.small(29, 17, 13), "ORD 00 ROW 02");
+    assert_eq!(pattern_tag(&s.ui), "P00");
+    assert_eq!(position(&s.ui), "ORD 00 ROW 02");
 }
 
 #[test]

@@ -15,6 +15,7 @@ extern "C" {
 #define SONG_PAGES_OTHER_STEP 6u
 #define SONG_PAGES_BUILD_ROWS 3u
 #define SONG_PAGES_LOOK 56u
+#define SONG_PAGES_GLO_ROW 28u
 #define SONG_PAGES_ENC_K2 (PANEL_ENC_K1 + 1u)
 #define SONG_PAGES_ENC_PRESETS 6u
 enum {

@@ -1375,6 +1375,11 @@ static void build_footer(song_pages* p) {
     song_view* sv = p->sv;
     const theme* th = theme_get(sv->l->theme);
     blank(&sv->cv, 27u, 3u, THEME_ATTR(th, value));
+    if (sv->glo && p->page == SONG_VIEW_ORDER) {
+        song_view_glo_foot(sv, SONG_PAGES_GLO_ROW);
+        sv->dirty |= 7u << 27u;
+        return;
+    }
     char meaning[31];
     const char* say = song_pages_message(p);
     char kind[24];
@@ -1446,6 +1451,7 @@ static void look(const song_pages* p, uint8_t out[SONG_PAGES_LOOK]) {
     out[39] = p->arp_start;
     memcpy(out + 40u, p->arp_draft.off, SONG_PAGES_ARP_STEPS);
     out[48] = p->arp_draft.wave;
+    out[49] = song_view_glo_look(sv);
 }
 
 static int changed(screen* s, void* state) {

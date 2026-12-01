@@ -6,7 +6,10 @@ use std::ffi::CStr;
 use sidou_sys::*;
 use sidou_tests::song::{SngSpec, Song as Model, REST as R};
 
-use crate::song_view::{attr, attr_of, ch, open_tracker, settle, Call, Song};
+use crate::song_view::{
+    attr, attr_of, ch, open_tracker, pattern_tag, position, settle, tempo, Call, Song, CMD_COL,
+    FLAG_COL, INS_COL, MARK_COL, NOTE_COL, SAY_ROW, SWING_COL,
+};
 use crate::{drain, PANEL_ENC_K2, PANEL_ENC_K3};
 
 fn cell(c: [u8; 4]) -> String {
@@ -167,7 +170,7 @@ fn a_streaming_load_keeps_the_previous_canvas_until_the_model_is_complete() {
     s.ui.v.song.song = song;
     s.ui.v.song.built = 0;
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(0, 5, 2, 6), "PAT 00");
+    assert_eq!(pattern_tag(&s.ui), "P00");
     assert_eq!((s.ui.g.ch, s.ui.g.attr, s.ui.g.src), before);
 }
 
@@ -177,13 +180,13 @@ fn the_rows_show_the_shown_voices_pattern_from_the_cursors_entry() {
     let t = th();
     assert_eq!(s.ui.big(0, 0, 2, 2), "V1");
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.voice[0]);
-    assert_eq!(s.ui.big(0, 5, 2, 6), "PAT 00");
+    assert_eq!(pattern_tag(&s.ui), "P00");
     assert_eq!(
-        s.ui.big(0, 24, 2, 1),
+        s.ui.big(0, MARK_COL, 2, 1),
         (FONT_SQUARE as u8 as char).to_string()
     );
-    assert_eq!(s.ui.small(0, 26, 4), " 125");
-    assert_eq!(s.ui.small(1, 26, 3), "BPM");
+    assert_eq!(tempo(&s.ui), "125");
+    assert_eq!(s.ui.small(2, SWING_COL, 4), "    ", "no swing, no tag");
     assert_eq!(s.ui.small(2, 26, 1), "2");
     assert_eq!(attr(&s.ui, 26, 2) & 15, t.voice[1]);
     assert_eq!(s.ui.small(2, 28, 1), "3");
@@ -194,29 +197,29 @@ fn the_rows_show_the_shown_voices_pattern_from_the_cursors_entry() {
         }
     }
     assert_eq!(s.ui.small(upper_cell_row(4) + 1, 0, 2), "00");
-    assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "C-4");
-    assert_eq!(s.ui.big(upper_cell_row(4), 10, 2, 2), "01");
-    assert_eq!(s.ui.small(upper_cell_row(4) + 1, 15, 3), "308");
-    assert_eq!(s.ui.big(upper_cell_row(5), 3, 2, 3), "===");
-    assert_eq!(s.ui.big(upper_cell_row(5), 10, 2, 2), "..");
-    assert_eq!(s.ui.big(upper_cell_row(6), 3, 2, 3), "+++");
-    assert_eq!(s.ui.big(upper_cell_row(7), 3, 2, 3), "---");
-    assert_eq!(s.ui.big(upper_cell_row(8), 3, 2, 3), "G-4");
-    assert_eq!(s.ui.small(upper_cell_row(8) + 1, 15, 3), "422");
+    assert_eq!(s.ui.big(upper_cell_row(4), NOTE_COL, 2, 3), "C-4");
+    assert_eq!(s.ui.big(upper_cell_row(4), INS_COL, 2, 2), "01");
+    assert_eq!(s.ui.big(upper_cell_row(4), CMD_COL, 2, 3), "308");
+    assert_eq!(s.ui.big(upper_cell_row(5), NOTE_COL, 2, 3), "===");
+    assert_eq!(s.ui.big(upper_cell_row(5), INS_COL, 2, 2), "..");
+    assert_eq!(s.ui.big(upper_cell_row(6), NOTE_COL, 2, 3), "+++");
+    assert_eq!(s.ui.big(upper_cell_row(7), NOTE_COL, 2, 3), "---");
+    assert_eq!(s.ui.big(upper_cell_row(8), NOTE_COL, 2, 3), "G-4");
+    assert_eq!(s.ui.big(upper_cell_row(8), CMD_COL, 2, 3), "422");
     assert_eq!(
         s.ui.small(upper_cell_row(11) + 1, 0, 2),
         "07",
         "the 12th row"
     );
     for r in [upper_cell_row(4), upper_cell_row(4) + 1] {
-        for c in 0..TRACKER_VIEW_BAND_W as usize {
+        for c in TRACKER_VIEW_BAND_COL as usize..TRACKER_VIEW_BAND_W as usize {
             assert_eq!(
                 u32::from(attr(&s.ui, c, r) >> 4),
                 u32::from(t.cursor),
                 "({c}, {r})"
             );
         }
-        for c in TRACKER_VIEW_BAND_W as usize..30 {
+        for c in (0..TRACKER_VIEW_BAND_COL as usize).chain(TRACKER_VIEW_BAND_W as usize..30) {
             assert_eq!(
                 u32::from(attr(&s.ui, c, r) >> 4),
                 u32::from(t.bg),
@@ -230,33 +233,50 @@ fn the_rows_show_the_shown_voices_pattern_from_the_cursors_entry() {
         "the current number"
     );
     assert_eq!(
-        attr(&s.ui, 3, upper_cell_row(4)) & 15,
+        attr(&s.ui, NOTE_COL, upper_cell_row(4)) & 15,
         t.hot,
         "the current note"
     );
     assert_eq!(
-        attr(&s.ui, 10, upper_cell_row(4)) & 15,
+        attr(&s.ui, INS_COL, upper_cell_row(4)) & 15,
         t.value,
         "the instrument, white on the bar"
     );
     assert_eq!(
-        attr(&s.ui, 15, upper_cell_row(4) + 1) & 15,
+        attr(&s.ui, CMD_COL, upper_cell_row(4)) & 15,
         t.value,
         "the command, white on the bar"
     );
     assert_eq!(attr(&s.ui, 0, upper_cell_row(8) + 1) & 15, t.label);
-    assert_eq!(attr(&s.ui, 3, upper_cell_row(8)) & 15, t.value, "a note");
-    assert_eq!(attr(&s.ui, 3, upper_cell_row(5)) & 15, t.label, "a key off");
-    assert_eq!(attr(&s.ui, 3, upper_cell_row(7)) & 15, t.dim, "a rest");
     assert_eq!(
-        attr(&s.ui, 10, upper_cell_row(7)) & 15,
+        attr(&s.ui, NOTE_COL, upper_cell_row(8)) & 15,
+        t.value,
+        "a note"
+    );
+    assert_eq!(
+        attr(&s.ui, NOTE_COL, upper_cell_row(5)) & 15,
+        t.label,
+        "a key off"
+    );
+    assert_eq!(
+        attr(&s.ui, NOTE_COL, upper_cell_row(7)) & 15,
+        t.dim,
+        "a rest"
+    );
+    assert_eq!(
+        attr(&s.ui, INS_COL, upper_cell_row(7)) & 15,
         t.dim,
         "no instrument"
     );
     assert_eq!(
-        attr(&s.ui, 15, upper_cell_row(7) + 1) & 15,
+        attr(&s.ui, CMD_COL, upper_cell_row(7) + 1) & 15,
         t.dim,
         "no command"
+    );
+    assert_eq!(
+        s.ui.small(upper_cell_row(7) + 1, CMD_COL, 3),
+        "...",
+        "an empty command stays small: nothing to read, fewer cells to send"
     );
     let mut quiet = tracker();
     quiet.ui.v.song.row = 1;
@@ -303,13 +323,8 @@ fn the_rows_show_the_shown_voices_pattern_from_the_cursors_entry() {
         attr(&s.ui, 3, 27),
         attr_of(u32::from(t.value), u32::from(t.cursor))
     );
-    assert_eq!(s.ui.small(28, 0, 22), "V1 3 08 TONEPORTAMENTO");
-    assert_eq!(
-        s.ui.small(29, 0, 13).trim_end(),
-        "",
-        "no help line: the help card says what the controls do"
-    );
-    assert_eq!(s.ui.small(29, 17, 13), "ORD 00 ROW 00");
+    assert_eq!(s.ui.small(SAY_ROW, 0, 22), "V1 3 08 TONEPORTAMENTO");
+    assert_eq!(position(&s.ui), "ORD 00 ROW 00");
 }
 
 #[test]
@@ -322,11 +337,11 @@ fn algorithm_steps_the_shown_voice_and_round() {
     assert_eq!(s.ui.v.song.voice, 1);
     assert_eq!(s.ui.big(0, 0, 2, 2), "V2");
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.voice[1]);
-    assert_eq!(s.ui.big(0, 5, 2, 6), "PAT 02");
-    assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "C-3");
-    assert_eq!(s.ui.big(upper_cell_row(4), 10, 2, 2), "02");
+    assert_eq!(pattern_tag(&s.ui), "P02");
+    assert_eq!(s.ui.big(upper_cell_row(4), NOTE_COL, 2, 3), "C-3");
+    assert_eq!(s.ui.big(upper_cell_row(4), INS_COL, 2, 2), "02");
     assert_eq!(
-        attr(&s.ui, 10, upper_cell_row(4)) & 15,
+        attr(&s.ui, INS_COL, upper_cell_row(4)) & 15,
         t.value,
         "the instrument on the bar in white: voice 2's colour is 2.05:1 on the bar"
     );
@@ -339,8 +354,8 @@ fn algorithm_steps_the_shown_voice_and_round() {
     settle(&mut s.ui);
     assert_eq!(s.ui.big(0, 0, 2, 2), "V3");
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.voice[2]);
-    assert_eq!(s.ui.big(0, 5, 2, 6), "PAT 03");
-    assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "C-5");
+    assert_eq!(pattern_tag(&s.ui), "P03");
+    assert_eq!(s.ui.big(upper_cell_row(4), NOTE_COL, 2, 3), "C-5");
     s.ui.turn(PANEL_ENC_ALGORITHM, 1);
     settle(&mut s.ui);
     assert_eq!(s.ui.v.song.voice, 0);
@@ -382,25 +397,41 @@ fn the_keys_audition_on_the_shown_voice() {
 fn a_key_auditioning_shows_its_note_ghosted_on_the_bar_and_names_the_instrument() {
     let mut s = tracker();
     let t = th();
-    let hint = |s: &Song| s.ui.small(TRACKER_VIEW_HINT_ROW as usize, 0, 11);
-    assert_eq!(hint(&s).trim(), "", "no help line");
+    let hint = |s: &Song| s.ui.small(TRACKER_VIEW_SAY_ROW as usize, 0, 11);
+    assert!(
+        hint(&s).starts_with("V1 "),
+        "the command's line: {}",
+        hint(&s)
+    );
     s.ui.note_keys(KEY_A4, KEY_A4);
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "A-4");
-    assert_eq!(s.ui.big(upper_cell_row(4), 10, 2, 2), "01");
-    assert_eq!(attr(&s.ui, 3, upper_cell_row(4)) & 15, t.label, "ghosted");
-    assert_eq!(attr(&s.ui, 10, upper_cell_row(4)) & 15, t.label, "ghosted");
+    assert_eq!(s.ui.big(upper_cell_row(4), NOTE_COL, 2, 3), "A-4");
+    assert_eq!(s.ui.big(upper_cell_row(4), INS_COL, 2, 2), "01");
+    assert_eq!(
+        attr(&s.ui, NOTE_COL, upper_cell_row(4)) & 15,
+        t.label,
+        "ghosted"
+    );
+    assert_eq!(
+        attr(&s.ui, INS_COL, upper_cell_row(4)) & 15,
+        t.label,
+        "ghosted"
+    );
     assert!(hint(&s).starts_with("I01 "), "{}", hint(&s));
     s.ui.note_keys(0, 0);
     settle(&mut s.ui);
-    assert_ne!(s.ui.big(upper_cell_row(4), 3, 2, 3), "A-4");
-    assert_eq!(hint(&s).trim(), "");
+    assert_ne!(s.ui.big(upper_cell_row(4), NOTE_COL, 2, 3), "A-4");
+    assert!(
+        hint(&s).starts_with("V1 "),
+        "the command's line is back: {}",
+        hint(&s)
+    );
 }
 
 #[test]
 fn an_applied_edit_refreshes_the_stopped_trackers_rows() {
     let mut s = tracker();
-    assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "C-4");
+    assert_eq!(s.ui.big(upper_cell_row(4), NOTE_COL, 2, 3), "C-4");
     let song = s.ui.v.song.song.cast_mut();
     let mut edit = gt2_edit::default();
     let cell = [C4 + 2, 2, 4, 0x22];
@@ -410,10 +441,10 @@ fn an_applied_edit_refreshes_the_stopped_trackers_rows() {
     }
     s.f.st.applied = 1;
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "D-4");
-    assert_eq!(s.ui.big(upper_cell_row(4), 10, 2, 2), "02");
-    assert_eq!(s.ui.small(upper_cell_row(4) + 1, 15, 3), "422");
-    assert_eq!(s.ui.small(28, 0, 15), "V1 4 22 VIBRATO");
+    assert_eq!(s.ui.big(upper_cell_row(4), NOTE_COL, 2, 3), "D-4");
+    assert_eq!(s.ui.big(upper_cell_row(4), INS_COL, 2, 2), "02");
+    assert_eq!(s.ui.big(upper_cell_row(4), CMD_COL, 2, 3), "422");
+    assert_eq!(s.ui.small(SAY_ROW, 0, 15), "V1 4 22 VIBRATO");
 }
 
 #[test]
@@ -423,25 +454,25 @@ fn a_muted_voice_is_grey_in_the_header_and_its_strip_and_says_so() {
     glo_tap(&mut s.ui, &[MUTE_VOICE_1]);
     settle(&mut s.ui);
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.dim, "V1 grey");
-    assert_eq!(s.ui.big(0, 18, 2, 3), "MUT");
-    assert_eq!(attr(&s.ui, 18, 0) & 15, t.alert);
+    assert_eq!(s.ui.big(0, FLAG_COL, 2, 3), "MUT");
+    assert_eq!(attr(&s.ui, FLAG_COL, 0) & 15, t.alert);
     assert_eq!(
-        attr(&s.ui, 3, upper_cell_row(4)) & 15,
+        attr(&s.ui, NOTE_COL, upper_cell_row(4)) & 15,
         t.hot,
         "the bar's note"
     );
     assert_eq!(
-        attr(&s.ui, 10, upper_cell_row(4)) & 15,
+        attr(&s.ui, INS_COL, upper_cell_row(4)) & 15,
         t.value,
         "its instrument, white on the bar"
     );
     assert_eq!(
-        attr(&s.ui, 3, upper_cell_row(8)) & 15,
+        attr(&s.ui, NOTE_COL, upper_cell_row(8)) & 15,
         t.value,
         "another row's note"
     );
     assert_eq!(
-        s.ui.small(28, 0, 30).trim_end(),
+        s.ui.small(SAY_ROW, 0, 30).trim_end(),
         "",
         "voice 1's command is not said"
     );
@@ -461,8 +492,8 @@ fn a_muted_voice_is_grey_in_the_header_and_its_strip_and_says_so() {
     assert_eq!(attr(&s.ui, 28, 2) & 15, t.voice[2], "voice 3 sounds");
     glo_tap(&mut s.ui, &[MUTE_VOICE_1 | MUTE_VOICE_2, SOLO_VOICE_1]);
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(0, 18, 2, 3), "SOL");
-    assert_eq!(attr(&s.ui, 18, 0) & 15, t.value);
+    assert_eq!(s.ui.big(0, FLAG_COL, 2, 3), "SOL");
+    assert_eq!(attr(&s.ui, FLAG_COL, 0) & 15, t.value);
     assert_eq!(
         attr(&s.ui, 0, 0) & 15,
         t.voice[0],
@@ -477,10 +508,10 @@ fn the_command_line_says_the_first_command_of_a_voice_that_sounds() {
     let mut s = tracker();
     s.ui.v.song.row = 4;
     settle(&mut s.ui);
-    assert_eq!(s.ui.small(28, 0, 15), "V1 4 22 VIBRATO");
+    assert_eq!(s.ui.small(SAY_ROW, 0, 15), "V1 4 22 VIBRATO");
     glo_tap(&mut s.ui, &[MUTE_VOICE_1]);
     settle(&mut s.ui);
-    assert_eq!(s.ui.small(28, 0, 21), "V2 C 40 FILTER CUTOFF");
+    assert_eq!(s.ui.small(SAY_ROW, 0, 21), "V2 C 40 FILTER CUTOFF");
 }
 
 const BAR_STEP_CELLS_MAX: usize = 104;
@@ -502,7 +533,7 @@ fn the_bar_moves_down_the_page_and_turns_it() {
     println!("the bar's step: at most {most} cells");
     assert_eq!(s.ui.small(upper_cell_row(4 + 6) + 1, 0, 2), "06");
     assert_eq!(attr(&s.ui, 0, upper_cell_row(4 + 6) + 1) & 15, t.hot);
-    assert_eq!(s.ui.small(29, 17, 13), "ORD 00 ROW 06");
+    assert_eq!(position(&s.ui), "ORD 00 ROW 06");
     s.f.st.row = [8, 8, 8];
     let mut frames = Vec::new();
     for _ in 0..8 {
@@ -524,7 +555,7 @@ fn the_bar_moves_down_the_page_and_turns_it() {
         "the bar on row 8"
     );
     assert_eq!(
-        s.ui.big(upper_cell_row(5), 3, 2, 3),
+        s.ui.big(upper_cell_row(5), NOTE_COL, 2, 3),
         "---",
         "pattern 0's row 9"
     );
@@ -532,7 +563,7 @@ fn the_bar_moves_down_the_page_and_turns_it() {
     settle(&mut s.ui);
     assert_eq!(s.ui.small(upper_cell_row(5) + 1, 0, 2), "11");
     assert_eq!(
-        s.ui.big(upper_cell_row(5), 3, 2, 3),
+        s.ui.big(upper_cell_row(5), NOTE_COL, 2, 3),
         "D-4",
         "pattern 0's row $11"
     );
@@ -566,7 +597,7 @@ fn scroll_keeps_the_bar_on_the_windows_row_5() {
     s.ui.choose_menu_item(VIEWS_MENU_TRACKER);
     settle(&mut s.ui);
     assert_eq!(s.ui.top(), "TRACKER");
-    assert_eq!(s.ui.big(upper_cell_row(5), 3, 2, 3), "C-4");
+    assert_eq!(s.ui.big(upper_cell_row(5), NOTE_COL, 2, 3), "C-4");
     assert_eq!(s.ui.small(upper_cell_row(5) + 1, 0, 2), "00");
     assert_eq!(attr(&s.ui, 0, upper_cell_row(5) + 1) & 15, th().hot);
     for j in 0..5 {
@@ -581,9 +612,13 @@ fn scroll_keeps_the_bar_on_the_windows_row_5() {
     s.f.st.row = [5, 5, 5];
     settle(&mut s.ui);
     assert_eq!(s.ui.small(upper_cell_row(5) + 1, 0, 2), "05");
-    assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "G-4", "row 4 above");
     assert_eq!(
-        s.ui.big(upper_cell_row(0), 3, 2, 3),
+        s.ui.big(upper_cell_row(4), NOTE_COL, 2, 3),
+        "G-4",
+        "row 4 above"
+    );
+    assert_eq!(
+        s.ui.big(upper_cell_row(0), NOTE_COL, 2, 3),
         "C-4",
         "row 0 at the top"
     );
@@ -595,9 +630,9 @@ fn without_a_song_the_rows_are_numbers_alone() {
     let mut s = Song::playing(None);
     open_tracker(&mut s.ui);
     assert_eq!(s.ui.small(upper_cell_row(4) + 1, 0, 2), "00");
-    assert_eq!(s.ui.small(upper_cell_row(4), 3, 22).trim_end(), "");
+    assert_eq!(s.ui.small(upper_cell_row(4), NOTE_COL, 22).trim_end(), "");
     assert_eq!(s.ui.small(27, 0, 14).trim_end(), "OL");
-    assert_eq!(s.ui.small(28, 0, 30).trim_end(), "");
+    assert_eq!(s.ui.small(SAY_ROW, 0, 30).trim_end(), "");
 }
 
 #[test]
@@ -617,7 +652,11 @@ fn a_theme_change_redraws_the_tracker_in_the_new_colours() {
         u32::from(c64.bg)
     );
     assert_eq!(attr(&s.ui, 0, upper_cell_row(8) + 1) & 15, c64.label);
-    assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "C-4", "the same rows");
+    assert_eq!(
+        s.ui.big(upper_cell_row(4), NOTE_COL, 2, 3),
+        "C-4",
+        "the same rows"
+    );
 }
 
 fn canvas(s: &Song) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
@@ -913,23 +952,23 @@ fn the_edit_cursor_and_each_edited_field_are_visible_at_two_times() {
         attr_of(th().bg.into(), th().hot.into())
     );
     assert_eq!(
-        attr(&s.ui, 3, upper_cell_row(4)),
+        attr(&s.ui, NOTE_COL, upper_cell_row(4)),
         attr_of(th().bg.into(), th().hot.into())
     );
     s.ui.turn(PANEL_ENC_K1, 1);
     s.ui.frame();
     s.ui.now += 1500;
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(upper_cell_row(4), 10, 2, 2), "02");
+    assert_eq!(s.ui.big(upper_cell_row(4), INS_COL, 2, 2), "02");
     assert_eq!(
-        attr(&s.ui, 10, upper_cell_row(4)),
+        attr(&s.ui, INS_COL, upper_cell_row(4)),
         attr_of(th().bg.into(), th().hot.into())
     );
     s.ui.turn(PANEL_ENC_K2, 1);
     s.ui.frame();
     s.ui.now += 1500;
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(upper_cell_row(4), 15, 2, 3), "408");
+    assert_eq!(s.ui.big(upper_cell_row(4), CMD_COL, 2, 3), "408");
     assert_eq!(
         attr(&s.ui, 15, upper_cell_row(4)),
         attr_of(th().bg.into(), th().hot.into())

@@ -73,7 +73,7 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   spread a number of hits evenly over it (Bjorklund's rhythms) as real steps, and RATCHET plays a
   picked step two to four times in its row (a shared copy of its instrument that GoatTracker
   plays too).
-- **Punch a playing song.** FX on any song view opens PUNCH, whose first six note keys are held
+- **Punch a playing song.** FX on any song view, or on LIVE while a song plays, opens PUNCH, whose first six note keys are held
   pads, several at once: MUTE, FILTER SLAM (the filter shut at full resonance), PITCH DIVE (a
   tape stop, an octave down in half a second), STUTTER (the beat repeats; let go, the song is
   where it would have been), ECHO THROW (sent into a delay whose echoes ring on after) and CHIP
@@ -217,8 +217,8 @@ On LIVE:
 | PRESETS | the preset (DICE after the fourth) |
 | SELECT / ALGORITHM | the knob page (TONE, DIST, MOD, FX) / the chip profile (the 6581s and the 8580) or the effect's algorithm |
 | EDIT held + K1 to K4 | the selected effect slot's amount, A, B and mix |
-| SCL | the next effect slot |
-| ENV / LFO / FX | open LAB at its envelope, modulation or effects page (FX on a song view: PUNCH, six held effect pads on the first six keys) |
+| SCL | the next effect slot (a popup names it and its effect where the slot is not on screen) |
+| ENV / LFO / FX | open LAB at its envelope, modulation or effects page (FX on a song view, or on LIVE while a song plays: PUNCH, six held effect pads on the first six keys) |
 | MASTER | volume |
 | SEQ | the song views, back to the one you used last; again: STEP, TRACKER, ORDER, INSTR, TABLE |
 | PLAY / REC | play and stop the song (with a `.sid` tune loaded, the tune; EDIT held pauses it) / record mode |

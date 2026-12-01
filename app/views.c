@@ -267,6 +267,10 @@ static void song_step(views* v) {
     screen_push(&v->s, next, song_state(v, next), SCREEN_WIPE_DOWN);
 }
 
+static uint32_t glo_on(const panel* p) {
+    return ((p->held >> PANEL_BTN_GLO) | p->glo_latch) & 1u;
+}
+
 #define GLO_TAP_MS 400u
 __attribute__((noinline, unused)) LIVE_COLD static void glo_tap(views* v) {
     panel* p = v->p;
@@ -1087,6 +1091,11 @@ __attribute__((noinline, unused)) LIVE_COLD static void live_lab(views* v, uint3
     }
 }
 
+static int song_in_charge(const views* v) {
+    const view* top = screen_top(&v->s);
+    return song_view_is(top) || (top == &live_view_view && song_view_playing(&v->song));
+}
+
 static void punch_open(views* v) {
     if (screen_push(&v->s, &punch_view_view, &punch_view_state, SCREEN_WIPE_DOWN) != 0) {
         (void)screen_push_over(&v->s, &punch_view_view, &punch_view_state, SCREEN_WIPE_DOWN);
@@ -1125,7 +1134,7 @@ void views_buttons(views* v, panel* p, uint32_t pressed, uint32_t held) {
         }
     }
     if (rest & LAB_BUTTONS) {
-        if ((rest >> PANEL_BTN_FX & 1u) && song_view_is(screen_top(&v->s))) {
+        if ((rest >> PANEL_BTN_FX & 1u) && song_in_charge(v)) {
             punch_open(v);
             rest &= ~(1u << PANEL_BTN_FX);
         }
@@ -1164,7 +1173,7 @@ void views_note_keys(views* v, panel* p, uint32_t down, uint32_t pressed) {
         if (top == &help_view_view && v->s.depth >= 2u) {
             top = v->s.stack[v->s.depth - 2u].v;
         }
-        int glo = (int)(((p->held >> PANEL_BTN_GLO) | p->glo_latch) & 1u);
+        int glo = (int)glo_on(p);
         int take = !glo && sv->t && song_view_is(top);
         uint32_t steps = 0u, jam_down = down, jam_pressed = pressed;
         if ((top == &step_view_view || top == &tracker_view_view) &&
@@ -1247,8 +1256,7 @@ static void tell(views* v) {
     }
     if (l->fx_select != v->fx_select) {
         if (says) {
-            views_join(buf, sizeof buf, "SLOT ", SLOT_NAMES[l->fx_select % LIVE_SLOTS]);
-            toast = 1;
+            screen_popup_ask(&v->s, ASK_BASE | ASK_SLOT);
         }
         changed = 1;
     }
@@ -1419,8 +1427,7 @@ __attribute__((noinline, unused)) LIVE_COLD static void live_frame(views* v, con
         const panel* p = v->p;
         v->live.edit = p ? (uint8_t)(p->held >> PANEL_BTN_EDIT & 1u) : 0u;
         v->live.arp = p ? (uint8_t)(p->held >> PANEL_BTN_ARP & v->live.arp_down) : 0u;
-        v->live.glo = p ? (uint8_t)(((p->held >> PANEL_BTN_GLO | p->glo_latch) & 1u) | p->glo_latch << 1)
-                        : 0u;
+        v->live.glo = p ? (uint8_t)(glo_on(p) | p->glo_latch << 1) : 0u;
         const song_transport* t = v->song.t;
         if (t && !v->song.want) {
             t->status(t->ctx, &v->song.st);
@@ -1527,6 +1534,7 @@ void views_frame(views* v, uint32_t now_ms) {
         lab_lift(v);
     }
     v->live.mutes = (uint8_t)song_view_mutes(&v->song);
+    v->song.glo = v->p ? (uint8_t)glo_on(v->p) : 0u;
     live_view_tap(&v->live, top == &live_view_view);
     scene_view_tap(&v->scene, top == &scene_view_view);
     if (v->sc) {

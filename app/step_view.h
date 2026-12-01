@@ -20,6 +20,7 @@ extern "C" {
 #define STEP_VIEW_LANE_ROWS 4u
 #define STEP_VIEW_HELD_ROW 17u
 #define STEP_VIEW_PADS_ROW 24u
+#define STEP_VIEW_GLO_ROW 27u
 #define STEP_VIEW_PAD_COL 2u
 #define STEP_VIEW_STEP_COL 5u
 #define STEP_VIEW_LANES 3u

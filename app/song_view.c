@@ -54,6 +54,7 @@ const view* song_view_next(const view* top) {
 void song_view_init(song_view* sv, live* l) {
     sv->t = NULL;
     sv->io = NULL;
+    sv->glo = 0;
     sv->l = l;
     sv->st.state = SONG_T_IDLE;
     sv->st.multispeed = 1;
@@ -258,6 +259,27 @@ void song_view_glo(song_view* sv, uint32_t toggles) {
     sv->mute ^= (uint8_t)(toggles & ALL_VOICES);
     sv->solo ^= (uint8_t)(toggles >> SONG_T_VOICES & ALL_VOICES);
     send_mutes(sv);
+}
+
+#define GLO_LOOK_ON 0x40u
+
+uint8_t song_view_glo_look(const song_view* sv) {
+    return sv->glo ? (uint8_t)(GLO_LOOK_ON | song_view_mutes(sv)) : 0u;
+}
+
+void song_view_glo_foot(song_view* sv, uint32_t row) {
+    song_view_canvas* c = &sv->cv;
+    const theme* th = theme_get(sv->l->theme);
+    for (uint32_t r = row; r < row + 2u; r++) {
+        memset(c->ch[r], ' ', GRID_COLS);
+        memset(c->attr[r], THEME_ATTR(th, value), GRID_COLS);
+    }
+    uint32_t mutes = song_view_mutes(sv);
+    for (uint32_t i = 0; i < LIVE_VIEW_GLO_BOXES; i++) {
+        (void)grid_canvas_text_big(c, LIVE_VIEW_GLO_STEP * i, row, 2, live_view_glo_box(i),
+                                   live_view_glo_attr(th, mutes, i));
+    }
+    sv->dirty |= 3u << row;
 }
 
 uint32_t song_view_keys(song_view* sv, uint32_t down, uint32_t pressed, uint32_t owned,

@@ -18,6 +18,8 @@ _Static_assert(HEAD_LOOK + ROWS_LOOK <= SONG_VIEW_LOOK, "the looks fit");
 #define ROWS_POS_BIT (1u << ROWS_POS)
 #define ROWS_JAM (ROWS_LOOK - 2u)
 #define ROWS_JAM_BITS (3u << ROWS_JAM)
+#define ROWS_REC_GLO 21u
+#define ROWS_GLO_BIT (1u << ROWS_REC_GLO)
 
 #define JAM_NOTE0 12u
 #define JAM_NOTES 96u
@@ -186,7 +188,7 @@ static void rows_look(const song_view* sv, uint8_t out[ROWS_LOOK]) {
     for (uint32_t i = 0; i < 4u; i++) {
         out[n++] = (uint8_t)(sv->song_edits >> (8u * i));
     }
-    out[n++] = sv->rec;
+    out[n++] = (uint8_t)(sv->rec | song_view_glo_look(sv) << 1);
     out[n++] = sv->field;
     out[n++] = (uint8_t)subtune_of(sv, sv->voice, at_cursor(sv));
     (void)song_gen_look(sv, out + n);
@@ -229,6 +231,23 @@ static uint8_t voice_color(const song_view* sv, const theme* th, uint32_t v) {
     return (song_view_mute_mask(sv) >> v & 1u) ? th->dim : th->voice[v];
 }
 
+static void build_tempo(const song_view* sv, canvas* c, const theme* th) {
+    uint32_t bpm = song_view_shown_bpm(sv);
+    char t[TRACKER_VIEW_BPM_DIGITS + 1u] = "---";
+    if (bpm != SONG_VIEW_NO_BPM) {
+        bpm = bpm > 999u ? 999u : bpm;
+        for (int i = TRACKER_VIEW_BPM_DIGITS - 1; i >= 0; i--) {
+            t[i] = (char)(bpm || i == TRACKER_VIEW_BPM_DIGITS - 1 ? '0' + bpm % 10u : ' ');
+            bpm /= 10u;
+        }
+    }
+    big(c, TRACKER_VIEW_HEAD_BPM_COL, 0, t, THEME_ATTR(th, label));
+    if (sv->swing) {
+        grid_canvas_text(c, TRACKER_VIEW_HEAD_SWING_COL, TRACKER_VIEW_TAG_ROW,
+                         song_view_swing_tag(sv->swing), THEME_ATTR(th, hot));
+    }
+}
+
 static void build_head(song_view* sv) {
     canvas* c = &sv->cv;
     const theme* th = theme_get(sv->l->theme);
@@ -238,28 +257,32 @@ static void build_head(song_view* sv) {
     char vn[3] = {'V', (char)('1' + v), 0};
     big(c, 0, 0, vn, GRID_ATTR(voice_color(sv, th, v), th->bg));
     lane ln = lane_of(sv, v);
-    char pat[7] = "PAT --";
+    char pat[4] = "P--";
     if (ln.pattern != 0xffu) {
-        pat[4] = HEX[ln.pattern >> 4 & 15u];
-        pat[5] = HEX[ln.pattern & 15u];
+        pat[1] = HEX[ln.pattern >> 4 & 15u];
+        pat[2] = HEX[ln.pattern & 15u];
     }
-    big(c, 5, 0, sv->io && song_io_saving(sv->io) ? "SAVING" : pat, base);
+    int saving = sv->io && song_io_saving(sv->io);
+    big(c, TRACKER_VIEW_HEAD_PAT_COL, 0, saving ? "SAVING" : pat, base);
     int rec_big = sv->rec;
-    if (sv->solo >> v & 1u) {
-        big(c, 18, 0, "SOL", THEME_ATTR(th, value));
+    if (saving) {
+        rec_big = 0;
+    } else if (sv->solo >> v & 1u) {
+        big(c, TRACKER_VIEW_HEAD_FLAG_COL, 0, "SOL", THEME_ATTR(th, value));
         rec_big = 0;
     } else if (sv->mute >> v & 1u) {
-        big(c, 18, 0, "MUT", THEME_ATTR(th, alert));
+        big(c, TRACKER_VIEW_HEAD_FLAG_COL, 0, "MUT", THEME_ATTR(th, alert));
         rec_big = 0;
     }
     if (rec_big) {
-        big(c, 18, 0, "REC", THEME_ATTR(th, alert));
+        big(c, TRACKER_VIEW_HEAD_FLAG_COL, 0, "REC", THEME_ATTR(th, alert));
     } else if (sv->rec) {
-        grid_canvas_text(c, 18, 2, "REC", THEME_ATTR(th, hot));
+        grid_canvas_text(c, TRACKER_VIEW_HEAD_FLAG_COL, 2, "REC", THEME_ATTR(th, hot));
     }
     const char mark[2] = {(char)(song_view_playing(sv) ? FONT_PLAY : FONT_SQUARE), 0};
-    big(c, 24, 0, mark, song_view_playing(sv) ? THEME_ATTR(th, hot) : THEME_ATTR(th, label));
-    song_view_tempo(sv, c);
+    big(c, TRACKER_VIEW_HEAD_MARK_COL, 0, mark,
+        song_view_playing(sv) ? THEME_ATTR(th, hot) : THEME_ATTR(th, label));
+    build_tempo(sv, c, th);
     uint32_t col = TRACKER_VIEW_STRIP_COL;
     for (uint32_t w = 0, at = TRACKER_VIEW_STRIP_COL - TRACKER_VIEW_STRIP_STEP; w < SONG_T_VOICES; w++) {
         uint8_t a = sv->solo >> w & 1u ? GRID_ATTR(th->bg, th->hot)
@@ -275,12 +298,14 @@ static void build_head(song_view* sv) {
 static void draw_row(canvas* c, const theme* th, uint32_t r, uint32_t voice, uint32_t u,
                      const uint8_t* cell, int on, uint32_t field, const char* ghost) {
     uint8_t bg = on ? th->cursor : th->bg;
-    blank(c, 0, r, TRACKER_VIEW_BAND_W, TRACKER_VIEW_ROW_CELLS, GRID_ATTR(th->value, bg));
+    blank(c, 0, r, TRACKER_VIEW_BAND_COL, TRACKER_VIEW_ROW_CELLS, THEME_ATTR(th, value));
+    blank(c, TRACKER_VIEW_BAND_COL, r, TRACKER_VIEW_BAND_W - TRACKER_VIEW_BAND_COL, TRACKER_VIEW_ROW_CELLS,
+          GRID_ATTR(th->value, bg));
     blank(c, TRACKER_VIEW_BAND_W, r, GRID_COLS - TRACKER_VIEW_BAND_W, TRACKER_VIEW_ROW_CELLS,
           THEME_ATTR(th, value));
     char num[3] = {HEX[u >> 4 & 15u], HEX[u & 15u], 0};
     grid_canvas_text(c, TRACKER_VIEW_NUM_COL, r + 1u, num,
-                     field ? GRID_ATTR(th->bg, th->hot) : GRID_ATTR(on ? th->hot : th->label, bg));
+                     field ? GRID_ATTR(th->bg, th->hot) : GRID_ATTR(on ? th->hot : th->label, th->bg));
     if (!cell) {
         return;
     }
@@ -310,7 +335,7 @@ static void draw_row(canvas* c, const theme* th, uint32_t r, uint32_t voice, uin
     big(c, TRACKER_VIEW_NOTE_COL, r, note3, na);
     char cmd3[4] = {t[5], t[6], t[7], 0};
     big(c, TRACKER_VIEW_INS_COL, r, ins2, ia);
-    if (field == TRACKER_VIEW_FIELD_COMMAND) {
+    if (cell[2] || field == TRACKER_VIEW_FIELD_COMMAND) {
         big(c, TRACKER_VIEW_CMD_COL, r, cmd3, ca);
     } else {
         grid_canvas_text(c, TRACKER_VIEW_CMD_COL, r + 1u, cmd3, ca);
@@ -389,8 +414,8 @@ static void draw_window_row(song_view* sv, const theme* th, const lane lanes[SON
         draw_row(c, th, r, shown_v, u, cell, on, on && at_cursor(sv) ? sv->field : TRACKER_VIEW_FIELD_NONE,
                  on && cell && ghost_of(sv, ghost) ? ghost : NULL);
         if (cell && chance_below(s, bar.pattern, u)) {
-            c->ch[r + 1u][TRACKER_VIEW_CHANCE_COL] = '%';
-            c->attr[r + 1u][TRACKER_VIEW_CHANCE_COL] = GRID_ATTR(th->hot, on ? th->cursor : th->bg);
+            c->ch[r][TRACKER_VIEW_CHANCE_COL] = '%';
+            c->attr[r][TRACKER_VIEW_CHANCE_COL] = GRID_ATTR(th->hot, on ? th->cursor : th->bg);
         }
     } else {
         blank(c, 0, r, GRID_COLS, TRACKER_VIEW_ROW_CELLS, THEME_ATTR(th, value));
@@ -404,6 +429,75 @@ static void draw_window_row(song_view* sv, const theme* th, const lane lanes[SON
                    lanes[w].silent ? th->dim : th->voice[w]);
         col += TRACKER_VIEW_STRIP_STEP;
     }
+}
+
+static void build_command_say(song_view* sv, const theme* th, const lane lanes[SONG_T_VOICES]) {
+    canvas* c = &sv->cv;
+    const gt2_song* s = sv->song;
+    lane bar = lanes[sv->voice];
+    for (uint32_t v = 0; s && v < SONG_T_VOICES; v++) {
+        const uint8_t* d = gt2_pattern_data(s, lanes[v].pattern);
+        if (lanes[v].silent || !d || bar.row >= rows_of(s, lanes[v].pattern)) {
+            continue;
+        }
+        const uint8_t* cell = d + (uint32_t)bar.row * GT2_ROW_BYTES;
+        if (!cell[2]) {
+            continue;
+        }
+        char say[9] = "V1 4 22 ";
+        say[1] = (char)('1' + v);
+        say[3] = HEX[cell[2] & 15u];
+        say[5] = HEX[cell[3] >> 4];
+        say[6] = HEX[cell[3] & 15u];
+        uint8_t a = THEME_ATTR(th, hot);
+        grid_canvas_text(c, 0, TRACKER_VIEW_SAY_ROW, say, a);
+        uint32_t chord = (cell[2] & 15u) == 8u ? song_gen_chord_at(s, cell[3]) : SONG_GEN_CHORDS;
+        char name[16] = "CHORD ";
+        uint32_t k = 6u;
+        if (chord < SONG_GEN_CHORDS && cell[0] >= GT2_FIRSTNOTE && cell[0] <= GT2_LASTNOTE) {
+            const char* nn = screen_note_names[(cell[0] - GT2_FIRSTNOTE) % 12u];
+            name[k++] = nn[0];
+            if (nn[1] == '#') {
+                name[k++] = '#';
+            }
+            name[k++] = ' ';
+        }
+        if (chord < SONG_GEN_CHORDS) {
+            memcpy(name + k, song_gen_chord_name(chord), 5u);
+        }
+        grid_canvas_text(c, 8, TRACKER_VIEW_SAY_ROW,
+                         chord < SONG_GEN_CHORDS ? name : tracker_view_command_name(cell[2]), a);
+        break;
+    }
+}
+
+static void build_ghost_say(song_view* sv, const theme* th) {
+    canvas* c = &sv->cv;
+    const gt2_song* s = sv->song;
+    char say[24] = "I00 ";
+    say[1] = HEX[sv->instr >> 4 & 15u];
+    say[2] = HEX[sv->instr & 15u];
+    uint32_t len = 4u;
+    for (uint32_t k = 0; s && sv->instr && sv->instr <= GT2_MAX_INSTR && k < 16u; k++) {
+        uint8_t ch = s->instr[sv->instr - 1u][GT2_INS_NAME + k];
+        say[len++] = ch >= 32u && ch <= 126u ? (char)ch : ' ';
+    }
+    say[len] = 0;
+    grid_canvas_text(c, 0, TRACKER_VIEW_SAY_ROW, say, THEME_ATTR(th, label));
+}
+
+static void build_position(song_view* sv, const theme* th, uint32_t shown_v) {
+    canvas* c = &sv->cv;
+    uint32_t pos, row;
+    song_view_position(sv, shown_v, &pos, &row);
+    if (at_cursor(sv)) {
+        pos = sv->order_pos;
+        row = sv->row;
+    }
+    char numbers[2][3] = {{HEX[pos >> 4 & 15u], HEX[pos & 15u], 0}, {HEX[row >> 4 & 15u], HEX[row & 15u], 0}};
+    grid_canvas_text(c, TRACKER_VIEW_POSITION_COL, TRACKER_VIEW_GLO_ROW, "ORD    ROW", THEME_ATTR(th, hint));
+    big(c, TRACKER_VIEW_ORD_COL, TRACKER_VIEW_ORDER_ROW, numbers[0], THEME_ATTR(th, label));
+    big(c, TRACKER_VIEW_ROW_COL, TRACKER_VIEW_ORDER_ROW, numbers[1], THEME_ATTR(th, label));
 }
 
 static void build_footer(song_view* sv, const theme* th, const lane lanes[SONG_T_VOICES]) {
@@ -439,65 +533,17 @@ static void build_footer(song_view* sv, const theme* th, const lane lanes[SONG_T
             col += e[2] ? 4u : 3u;
         }
     }
-    for (uint32_t v = 0; s && v < SONG_T_VOICES; v++) {
-        const uint8_t* d = gt2_pattern_data(s, lanes[v].pattern);
-        if (lanes[v].silent || !d || bar.row >= rows_of(s, lanes[v].pattern)) {
-            continue;
-        }
-        const uint8_t* cell = d + (uint32_t)bar.row * GT2_ROW_BYTES;
-        if (!cell[2]) {
-            continue;
-        }
-        char say[9] = "V1 4 22 ";
-        say[1] = (char)('1' + v);
-        say[3] = HEX[cell[2] & 15u];
-        say[5] = HEX[cell[3] >> 4];
-        say[6] = HEX[cell[3] & 15u];
-        uint8_t a = THEME_ATTR(th, hot);
-        grid_canvas_text(c, 0, TRACKER_VIEW_SAY_ROW, say, a);
-        uint32_t chord = (cell[2] & 15u) == 8u ? song_gen_chord_at(s, cell[3]) : SONG_GEN_CHORDS;
-        char name[16] = "CHORD ";
-        uint32_t k = 6u;
-        if (chord < SONG_GEN_CHORDS && cell[0] >= GT2_FIRSTNOTE && cell[0] <= GT2_LASTNOTE) {
-            const char* nn = screen_note_names[(cell[0] - GT2_FIRSTNOTE) % 12u];
-            name[k++] = nn[0];
-            if (nn[1] == '#') {
-                name[k++] = '#';
-            }
-            name[k++] = ' ';
-        }
-        if (chord < SONG_GEN_CHORDS) {
-            memcpy(name + k, song_gen_chord_name(chord), 5u);
-        }
-        grid_canvas_text(c, 8, TRACKER_VIEW_SAY_ROW,
-                         chord < SONG_GEN_CHORDS ? name : tracker_view_command_name(cell[2]), a);
-        break;
+    if (sv->glo) {
+        song_view_glo_foot(sv, TRACKER_VIEW_GLO_ROW);
+        return;
     }
     char ghost[6];
     if (ghost_of(sv, ghost)) {
-        char say[24] = "I00 ";
-        say[1] = HEX[sv->instr >> 4 & 15u];
-        say[2] = HEX[sv->instr & 15u];
-        uint32_t len = 4u;
-        for (uint32_t k = 0; s && sv->instr && sv->instr <= GT2_MAX_INSTR && k < 16u; k++) {
-            uint8_t ch = s->instr[sv->instr - 1u][GT2_INS_NAME + k];
-            say[len++] = ch >= 32u && ch <= 126u ? (char)ch : ' ';
-        }
-        say[len] = 0;
-        grid_canvas_text(c, 0, TRACKER_VIEW_HINT_ROW, say, grey);
+        build_ghost_say(sv, th);
+    } else {
+        build_command_say(sv, th, lanes);
     }
-    uint32_t pos, row;
-    song_view_position(sv, shown_v, &pos, &row);
-    if (at_cursor(sv)) {
-        pos = sv->order_pos;
-        row = sv->row;
-    }
-    char at[14] = "ORD 00 ROW 00";
-    at[4] = HEX[pos >> 4 & 15u];
-    at[5] = HEX[pos & 15u];
-    at[11] = HEX[row >> 4 & 15u];
-    at[12] = HEX[row & 15u];
-    grid_canvas_text(c, GRID_COLS - 13u, TRACKER_VIEW_HINT_ROW, at, grey);
+    build_position(sv, th, shown_v);
 }
 
 static void build_window(song_view* sv, uint32_t from, uint32_t n) {
@@ -944,7 +990,7 @@ static void compose(screen* s, void* state, grid* g) {
             changed |= (uint32_t)(rows[i] != sv->drawn[HEAD_LOOK + i]) << i;
         }
         if (!fresh && !head_new && !sv->unbuilt && !sv->gen.scl_down &&
-            !(changed & ~(ROWS_BAR_BIT | ROWS_POS_BIT | ROWS_JAM_BITS))) {
+            !(changed & ~(ROWS_BAR_BIT | ROWS_POS_BIT | ROWS_JAM_BITS | ROWS_GLO_BIT))) {
             sv->dirty |= build_step(sv, sv->drawn[HEAD_LOOK + ROWS_BAR]);
         } else {
             build_rows(sv);
