@@ -9,7 +9,7 @@
 #include "live_view.h"
 #include "song/gt2_song.h"
 
-#define HEAD_LOOK 8u
+#define HEAD_LOOK 9u
 #define ROWS_LOOK (8u + 3u * SONG_T_VOICES + 4u + 3u + SONG_GEN_LOOK + 2u)
 _Static_assert(HEAD_LOOK + ROWS_LOOK <= SONG_VIEW_LOOK, "the looks fit");
 #define ROWS_BAR 3u
@@ -161,6 +161,7 @@ static void head_look(const song_view* sv, uint8_t out[HEAD_LOOK]) {
     out[5] = (uint8_t)(sv->mute | sv->solo << 3);
     out[6] = lane_of(sv, sv->voice).pattern;
     out[7] = sv->l->theme;
+    out[8] = (uint8_t)song_view_queued(sv);
 }
 
 static void rows_look(const song_view* sv, uint8_t out[ROWS_LOOK]) {
@@ -238,12 +239,9 @@ static void build_head(song_view* sv) {
     char vn[3] = {'V', (char)('1' + v), 0};
     big(c, 0, 0, vn, GRID_ATTR(voice_color(sv, th, v), th->bg));
     lane ln = lane_of(sv, v);
-    char pat[7] = "PAT --";
-    if (ln.pattern != 0xffu) {
-        pat[4] = HEX[ln.pattern >> 4 & 15u];
-        pat[5] = HEX[ln.pattern & 15u];
-    }
-    big(c, 5, 0, sv->io && song_io_saving(sv->io) ? "SAVING" : pat, base);
+    char title[SONG_VIEW_TITLE];
+    uint8_t ta = song_view_title(sv, ln.pattern, title) ? THEME_ATTR(th, hot) : base;
+    big(c, 5, 0, sv->io && song_io_saving(sv->io) ? "SAVING" : title, ta);
     int rec_big = sv->rec;
     if (sv->solo >> v & 1u) {
         big(c, 18, 0, "SOL", THEME_ATTR(th, value));

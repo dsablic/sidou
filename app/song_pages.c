@@ -1251,6 +1251,23 @@ static void envelope_line(uint32_t field, uint8_t byte, char out[GRID_COLS / 2u 
     (void)put(out, n, RELEASE_TIMES[byte & 15u]);
 }
 
+static uint32_t playing_entry(const song_pages* p) {
+    const song_view* sv = p->sv;
+    return song_view_playing(sv) && sv->st.subtune == p->subtune ? sv->st.order_pos[sv->voice]
+                                                                  : SONG_T_NOWHERE;
+}
+
+static void order_mark(const song_pages* p, song_view_canvas* c, uint32_t u, uint32_t r,
+                       uint8_t bg) {
+    const theme* th = theme_get(p->sv->l->theme);
+    if (u == song_view_queued(p->sv)) {
+        grid_canvas_text(c, SONG_PAGES_MARK_COL, r + 1u, "NEXT", GRID_ATTR(th->hot, bg));
+    } else if (u == playing_entry(p)) {
+        const char play[2] = {(char)FONT_PLAY, 0};
+        big(c, SONG_PAGES_MARK_COL, r, play, GRID_ATTR(th->hot, bg));
+    }
+}
+
 static void build_row(song_pages* p, uint32_t j) {
     if (p->arp && p->page == SONG_VIEW_TABLE) {
         arp_row(p, j);
@@ -1283,6 +1300,7 @@ static void build_row(song_pages* p, uint32_t j) {
             tracker_view_order_entry(o[u], text);
         }
         big(c, 5u, r, text, on ? GRID_ATTR(th->bg, th->hot) : base);
+        order_mark(p, c, u, r, bg);
         uint32_t col = SONG_PAGES_OTHER_COL;
         for (uint32_t v = 0u; v < SONG_T_VOICES; v++) {
             if (v == sv->voice)
@@ -1446,6 +1464,8 @@ static void look(const song_pages* p, uint8_t out[SONG_PAGES_LOOK]) {
     out[39] = p->arp_start;
     memcpy(out + 40u, p->arp_draft.off, SONG_PAGES_ARP_STEPS);
     out[48] = p->arp_draft.wave;
+    out[49] = (uint8_t)playing_entry(p);
+    out[50] = (uint8_t)song_view_queued(sv);
 }
 
 static int changed(screen* s, void* state) {

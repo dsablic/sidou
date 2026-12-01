@@ -79,6 +79,10 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   where it would have been), ECHO THROW (sent into a delay whose echoes ring on after) and CHIP
   SWAP (the song on the other SID model). Each is undone the moment its key is let go, and
   nothing is written into the song ([punch a playing song](docs/manual/punch.md)).
+- **Queue the next part on the bar.** On ORDER, while the song plays, PLAY on another entry
+  queues it: every voice goes there at the end of the bar (or of the pattern, if sooner), on the
+  beat, with an external clock too. ORDER marks it NEXT and STEP and TRACKER say `NEXT 05` until
+  it starts; PLAY on it again, or on the playing entry, stops.
 - **Keep GoatTracker 2 songs.** SAVE writes a `.sng` to the device's flash. Power loss does not
   corrupt it.
 - **Play `.sid` tunes.** SIDOU's own 6502 plays PSID tunes (one or two SIDs, PAL or NTSC) from
@@ -221,7 +225,7 @@ On LIVE:
 | ENV / LFO / FX | open LAB at its envelope, modulation or effects page (FX on a song view: PUNCH, six held effect pads on the first six keys) |
 | MASTER | volume |
 | SEQ | the song views, back to the one you used last; again: STEP, TRACKER, ORDER, INSTR, TABLE |
-| PLAY / REC | play and stop the song (with a `.sid` tune loaded, the tune; EDIT held pauses it) / record mode |
+| PLAY / REC | play and stop the song (with a `.sid` tune loaded, the tune; EDIT held pauses it; on ORDER while it plays, another entry is queued for the bar's end) / record mode |
 | SAVE | in the menu: opens the highlighted item; in a song view: saves the song |
 | HOME | the menu from LIVE, back one view elsewhere (settings are under SETTINGS in the menu) |
 

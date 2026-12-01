@@ -2309,3 +2309,211 @@ fn the_arp_helper_on_an_empty_row_of_the_built_in_loop_does_not_crash() {
         assert_eq!(top_view(&mut m, &fw), fw.symbol("song_pages_table_view"));
     }
 }
+
+const QUEUE_VOICE: usize = 0;
+const QUEUE_BAR_ROWS: u8 = 16;
+const QUEUE_PRESS_ROW: u8 = 4;
+const QUEUE_WATCH_MS: u64 = 12_000;
+const QUEUE_COMPARED_CALLS: u32 = 200;
+const QUEUE_CHANNEL_BYTES: usize = 3 * ilp32::gt2_channel::SIZE;
+const ORDER_PAGES: usize = 3;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct RowStart {
+    call: u32,
+    order_pos: u8,
+    row: u8,
+}
+
+struct EventTail {
+    tail: u32,
+    rows: Vec<RowStart>,
+}
+
+impl EventTail {
+    fn new(m: &mut Machine, fw: &Firmware) -> Self {
+        let tail = field32(m, fw, ilp32::song_ctl::ev_head);
+        EventTail {
+            tail,
+            rows: Vec::new(),
+        }
+    }
+
+    fn read(&mut self, m: &mut Machine, fw: &Firmware) {
+        let head = field32(m, fw, ilp32::song_ctl::ev_head);
+        assert!(
+            head.wrapping_sub(self.tail) <= SONG_EVENT_RING,
+            "the event ring wrapped before the test read it"
+        );
+        let ring = transport(fw) + ilp32::song_ctl::ev as u32;
+        while self.tail != head {
+            let e = ring + (self.tail % SONG_EVENT_RING) * ilp32::song_event::SIZE as u32;
+            let flags = m.soc.read8(e + ilp32::song_event::flags as u32);
+            if u32::from(flags) & GT2_EV_ROW != 0 && usize::from(flags >> 5) == QUEUE_VOICE {
+                self.rows.push(RowStart {
+                    call: u32::from(m.soc.read16(e + ilp32::song_event::frame as u32)),
+                    order_pos: m.soc.read8(e + ilp32::song_event::order_pos as u32),
+                    row: m.soc.read8(e + ilp32::song_event::row as u32),
+                });
+            }
+            self.tail = self.tail.wrapping_add(1);
+        }
+    }
+
+    fn run_until(&mut self, m: &mut Machine, fw: &Firmware, done: impl Fn(&[RowStart]) -> bool) {
+        for _ in 0..QUEUE_WATCH_MS / 20 {
+            self.read(m, fw);
+            if done(&self.rows) {
+                return;
+            }
+            m.run_ms(20);
+        }
+        panic!("the song never got there");
+    }
+}
+
+struct HostPlay {
+    t: sidou_tests::transport::Transport,
+    rows: Vec<RowStart>,
+    channels: std::collections::BTreeMap<u32, Vec<u8>>,
+}
+
+fn host_play(song: &mut Song, pos: u32, calls: u32) -> HostPlay {
+    let mut h = HostPlay {
+        t: sidou_tests::transport::Transport::new(song),
+        rows: Vec::new(),
+        channels: std::collections::BTreeMap::new(),
+    };
+    assert!(h.t.play(0, pos));
+    while h.t.calls() < calls {
+        h.t.pass();
+        let before = h.t.calls();
+        h.t.block_silent();
+        if h.t.calls() != before {
+            let raw = &h.t.sc.player.chn as *const _ as *const u8;
+            h.channels.insert(
+                before,
+                unsafe { std::slice::from_raw_parts(raw, QUEUE_CHANNEL_BYTES) }.to_vec(),
+            );
+        }
+        for e in h.t.events() {
+            if u32::from(e.flags) & GT2_EV_ROW != 0 && usize::from(e.flags >> 5) == QUEUE_VOICE {
+                h.rows.push(RowStart {
+                    call: u32::from(e.frame),
+                    order_pos: e.order_pos,
+                    row: e.row,
+                });
+            }
+        }
+    }
+    h
+}
+
+fn device_channels_at(m: &mut Machine, fw: &Firmware, call: u32) -> Vec<u8> {
+    let at = transport(fw) + (ilp32::song_ctl::player + ilp32::gt2_player::chn) as u32;
+    let calls = transport(fw) + ilp32::song_ctl::calls as u32;
+    while m.soc.read32(calls) <= call {
+        m.run_cycles(2_000);
+    }
+    assert_eq!(m.soc.read32(calls), call + 1, "read right after the call");
+    (0..QUEUE_CHANNEL_BYTES as u32)
+        .map(|i| m.soc.read8(at + i))
+        .collect()
+}
+
+#[test]
+fn play_on_order_queues_an_entry_that_starts_on_the_exact_call_of_the_bar_end() {
+    let Some((_, fw)) = build_and_firmware("the ORDER queue test") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    open_song_pages(&mut m, ORDER_PAGES, UI_WAIT_MS / 4);
+    assert_eq!(top_view(&mut m, &fw), fw.symbol("song_pages_order_view"));
+    let mut song = song_in_device(&mut m, &fw);
+    let entries = unsafe { gt2_order_entries(song.ptr(), 0, QUEUE_VOICE as u32) };
+    assert!(
+        entries >= 2,
+        "the first song's voice 1 has {entries} entries"
+    );
+    let mut ev = EventTail::new(&mut m, &fw);
+    press_up_at_once(&mut m, PLAY);
+    ev.run_until(&mut m, &fw, |r| {
+        r.last()
+            .is_some_and(|s| s.row % QUEUE_BAR_ROWS == QUEUE_PRESS_ROW)
+    });
+    let playing = ev.rows.last().unwrap().order_pos;
+    let queued = (u32::from(playing) + 1) % entries;
+    m.turn(SELECT, queued as i32 - i32::from(playing));
+    m.run_ms(DURING_STEP_MS);
+    press_up_at_once(&mut m, PLAY);
+    m.run_ms(DURING_STEP_MS);
+    let pressed = field32(&mut m, &fw, ilp32::song_ctl::calls);
+    assert_eq!(
+        m.soc
+            .read8(transport(&fw) + ilp32::song_ctl::queue_pos as u32),
+        queued as u8,
+        "PLAY on another entry queues it"
+    );
+    ev.run_until(&mut m, &fw, |r| {
+        r.iter()
+            .any(|s| s.call > pressed && u32::from(s.order_pos) == queued && s.row == 0)
+    });
+    let landed = *ev
+        .rows
+        .iter()
+        .find(|s| s.call > pressed && u32::from(s.order_pos) == queued && s.row == 0)
+        .unwrap();
+    let plain = host_play(&mut song, 0, landed.call + QUEUE_COMPARED_CALLS);
+    let bar_end = *plain
+        .rows
+        .iter()
+        .find(|s| s.call > pressed && s.row % QUEUE_BAR_ROWS == 0)
+        .expect("the plain song reaches the bar's end");
+    assert_eq!(
+        landed.call, bar_end.call,
+        "entry {queued:02X}'s row 0 starts on the call the bar would have ended on"
+    );
+    let before: Vec<RowStart> = ev
+        .rows
+        .iter()
+        .copied()
+        .filter(|s| s.call < landed.call)
+        .collect();
+    let plain_before: Vec<RowStart> = plain
+        .rows
+        .iter()
+        .copied()
+        .filter(|s| s.call < landed.call && s.call >= before[0].call)
+        .collect();
+    assert_eq!(
+        before, plain_before,
+        "the song plays as ever until the bar's end"
+    );
+    let reference = host_play(&mut song, queued, 2 * QUEUE_COMPARED_CALLS);
+    let first = reference.rows[0];
+    assert_eq!((first.order_pos, first.row), (queued as u8, 0));
+    let later = field32(&mut m, &fw, ilp32::song_ctl::calls) + 2;
+    for call in later..later + 3 {
+        assert_eq!(
+            device_channels_at(&mut m, &fw, call),
+            reference.channels[&(first.call + call - landed.call)],
+            "call {call}: every voice plays entry {queued:02X} as PLAY from it would"
+        );
+    }
+    assert!(later - landed.call < QUEUE_COMPARED_CALLS);
+    assert_eq!(
+        m.soc
+            .read8(transport(&fw) + ilp32::song_ctl::queue_pos as u32),
+        SONG_QUEUE_NONE as u8,
+        "the queue is spent"
+    );
+    press_up_at_once(&mut m, PLAY);
+    m.run_ms(100);
+    assert_eq!(
+        m.soc
+            .read8(transport(&fw) + ilp32::song_ctl::isr_playing as u32),
+        0,
+        "PLAY on the playing entry stops"
+    );
+}

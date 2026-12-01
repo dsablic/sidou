@@ -17,7 +17,7 @@
 #include "song/song_ext.h"
 
 #define HEAD_AT 0u
-#define HEAD_N 11u
+#define HEAD_N 12u
 #define LANES_AT (HEAD_AT + HEAD_N)
 #define LANES_N 24u
 #define LOWER_AT (LANES_AT + LANES_N)
@@ -183,6 +183,7 @@ static void look(const step_view* st, uint8_t out[STEP_VIEW_LOOK]) {
     h[8] = (uint8_t)(page | (uint32_t)st->groove << 7);
     h[9] = (uint8_t)pages_of(lanes[v].rows);
     h[10] = lanes[v].rows;
+    h[11] = (uint8_t)song_view_queued(sv);
     uint8_t* a = out + LANES_AT;
     put32(a, sv->song_edits);
     a[4] = sv->editor ? (uint8_t)sv->editor->revision : 0u;
@@ -246,12 +247,9 @@ static void build_head(step_view* st, const lane lanes[SONG_T_VOICES], uint32_t 
     blank(c, 0, 5u, base);
     char vn[3] = {'V', (char)('1' + v), 0};
     big(c, 0, 0, vn, GRID_ATTR(lanes[v].silent ? th->dim : th->voice[v], th->bg));
-    char pat[7] = "PAT --";
-    if (lanes[v].pattern != 0xffu) {
-        pat[4] = HEX[lanes[v].pattern >> 4 & 15u];
-        pat[5] = HEX[lanes[v].pattern & 15u];
-    }
-    big(c, 5, 0, sv->io && song_io_saving(sv->io) ? "SAVING" : pat, base);
+    char title[SONG_VIEW_TITLE];
+    uint8_t ta = song_view_title(sv, lanes[v].pattern, title) ? THEME_ATTR(th, hot) : base;
+    big(c, 5, 0, sv->io && song_io_saving(sv->io) ? "SAVING" : title, ta);
     if (sv->solo >> v & 1u) {
         grid_canvas_text(c, 18, 0, "SOL", base);
     } else if (sv->mute >> v & 1u) {

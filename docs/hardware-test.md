@@ -3646,6 +3646,22 @@ the feel of ENV: a tap against the 0.6 s hold. Every step waits for the owner's 
   page back, locks too. Copy a whole pattern and paste it onto a shorter lane: the lane takes
   the copy's length. *Result:*
 
+## 50. 2.1: the next entry queued on the bar
+
+Everything here is proven in the emulator and the host tests (the entry starts on the exact call
+the bar ends on, every voice from its row 0); what only the device shows is the jump by ear.
+Every step waits for the owner's yes.
+
+- [ ] **On time with a drum pattern:** a song whose ORDER has a drum pattern on every entry (a
+  NEW song's kit on STEP, two or three entries with different beats). PLAY, SEQ to ORDER, SELECT
+  another entry and PLAY in the middle of a bar. Pass: ORDER says NEXT on it and STEP and TRACKER
+  say `NEXT 05` (its number); the new beat comes in on the next bar's downbeat with no gap, no
+  doubled hit and no stumble, every voice at once, and the marks go. PLAY on another entry while
+  one waits takes its place; PLAY on the waiting entry stops the song. *Result:*
+- [ ] **With an external clock:** the same with SIDOU following a DAW's MIDI clock over USB.
+  Pass: the jump lands on the DAW's bar line as above, and the song stays on the DAW's grid after
+  it. *Result:*
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3700,3 +3716,4 @@ the feel of ENV: a tap against the 0.6 s hold. Every step waits for the owner's 
 | 46 The update loader's screen | | |
 | 47 USB host for keyboards | | |
 | 48 2.1: copy and paste in STEP | | |
+| 50 2.1: the next entry queued on the bar | | |

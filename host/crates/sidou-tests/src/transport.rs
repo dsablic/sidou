@@ -122,6 +122,18 @@ impl Transport {
         unsafe { song_ctl_punch(&mut *self.sc, pads, beat_calls) != 0 }
     }
 
+    pub fn queue(&mut self, pos: u32, voice: u32, bar_rows: u32) -> bool {
+        unsafe { song_ctl_queue(&mut *self.sc, pos, voice, bar_rows) != 0 }
+    }
+
+    pub fn queued(&self) -> u32 {
+        unsafe { song_ctl_queued(&*self.sc) }
+    }
+
+    pub fn period(&mut self, p: song_period) -> bool {
+        unsafe { song_ctl_set_period(&mut *self.sc, p) != 0 }
+    }
+
     pub fn seek(&mut self, call: u32) -> bool {
         unsafe { song_ctl_seek(&mut *self.sc, call) != 0 }
     }
