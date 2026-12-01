@@ -3705,8 +3705,9 @@ the owner's yes.
 Set up: `build/fm1rel/sidou-2.1.0.fwsc` from the release branch, from a fresh build, SHA-256
 0bbd1de6…, `tools/preflash --stock` PASS.
 
-- [ ] **The release package** installed over the test build with Felucca 1.6.1's installer;
-  ABOUT says 2.1.0. *Result:*
+- [x] **The release package** installed over the test build with Felucca 1.6.1's installer;
+  ABOUT says 2.1.0. *Result:* Passed 2026-12-01: "done: the FM-1 runs FM-1_964"; ABOUT 2.1.0
+  (the owner).
 
 ## Result
 
@@ -3763,4 +3764,4 @@ Set up: `build/fm1rel/sidou-2.1.0.fwsc` from the release branch, from a fresh bu
 | 47 USB host for keyboards | | |
 | 48 2.1: copy and paste in STEP | | |
 | 50 2.1: the next entry queued on the bar | | |
-| 51 2.1.0: the release package | | |
+| 51 2.1.0: the release package | pass | 2026-12-01 |
