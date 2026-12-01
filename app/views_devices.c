@@ -87,6 +87,20 @@ void views_keyboard_event(views* v, uint32_t event, const char* name) {
     screen_toast(&v->s, text, passkey ? VIEWS_PASSKEY_MS : SCREEN_TOAST_MS);
 }
 
+void views_usb_event(views* v, uint32_t event, const char* name) {
+    static const char* const SAYS[] = {[VIEWS_USB_MIDI] = "USB ",
+                                       [VIEWS_USB_NO_MIDI] = "NO MIDI DEVICE",
+                                       [VIEWS_USB_LOW_SPEED] = "LOW SPEED USB",
+                                       [VIEWS_USB_LOST] = "USB LOST"};
+    if (event >= sizeof SAYS / sizeof SAYS[0] || !SAYS[event]) {
+        return;
+    }
+    char text[SCREEN_TOAST_CHARS + 1u];
+    int named = event == VIEWS_USB_MIDI;
+    views_join(text, sizeof text, SAYS[event], !named ? "" : *name ? name : "MIDI DEVICE");
+    screen_toast(&v->s, text, SCREEN_TOAST_MS);
+}
+
 static int devices_input(screen* s, void* state, const screen_event* e) {
     (void)s;
     views* v = state;

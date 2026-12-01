@@ -17,13 +17,6 @@ What the grooveboxes on the FM-1 have for playing live and SIDOU still lacks (th
   JIANT have it. S-M.
 - **Copy and paste in STEP:** a lane's steps or a whole pattern, with their locks and ratchets.
   JIANT has it. S.
-- **USB host for keyboards:** SETTINGS' USB, COMPUTER or KEYBOARD (every power-on starts as
-  COMPUTER, so installs always work): a class-compliant USB-MIDI keyboard, controller or synth,
-  alone or behind a hub, into the same MIDI queue as USB, TRS and Bluetooth. felucca-bsp's
-  `usb_host.c` (Melodee's, already vendored, off) does the hosting; SIDOU adds the row, the main
-  loop's task, its buffers in NOINIT. The FM-1 does not power the port (a powered hub or a
-  powered OTG adapter); while a host, no computer over USB. Melodee and JIANT have it. About 3-5 KB
-  of flash. S-M.
 
 Watched, not planned: C64 speech (SAM, as EVILGENIUS has it; its licence is unclear) and a microSD
 card (felucca-bsp has one on the LCD's SPI; it would need a card fitted).

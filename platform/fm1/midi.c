@@ -21,6 +21,7 @@ _Static_assert(FL_DATA_LO == STORE_LO && FL_DATA_HI == STORE_HI,
 #include "ui.h"
 #include "update.h"
 #include "store_fm1.h"
+#include "views.h"
 #if defined(SIDOU_BLE)
 #include "ble_radio.h"
 #endif
@@ -45,7 +46,7 @@ static midi_rx rx;
 static midi_learn learned __attribute__((used, section(".pool")));
 static midi_route routing __attribute__((used, section(".pool")));
 static multi parts __attribute__((used, section(".pool")));
-static midi_sync syncing __attribute__((used));
+static midi_sync syncing __attribute__((used, section(".noinit.midi_sync")));
 static midi_out midi_tx __attribute__((used));
 static uint32_t poll_stamp;
 
@@ -103,6 +104,8 @@ static void usb_reset_wait(uint32_t ms) {
 
 static void usb_raw_in(uint32_t pkt);
 #define FELUCCA_MIDI_IN_RAW usb_raw_in
+#define FELUCCA_USB_HOST 1
+#define FELUCCA_USB_HOST_NAME 1
 
 /* clang-format off */
 #define sysex_byte ota_sysex_byte
@@ -142,31 +145,58 @@ __attribute__((noinline)) static int usb_probe(void) {
     return n != 0;
 }
 
+static void usb_session_lost(void) {
+    uint32_t f = irq_save();
+    midi_usb_lost = 0;
+    mi_r = mi_w;
+    midi_in_overflow = 0;
+    midi_ring_break(&in_ring, MIDI_SRC_USB);
+    irq_restore(f);
+}
+
+__attribute__((noinline)) static void usb_host_service(uint32_t now_ms) {
+    usb_host_task(now_ms);
+    if (midi_usb_lost) {
+        usb_session_lost();
+    }
+    uint32_t news = usb_host_message();
+    if (news != UH_MSG_NONE) {
+        ui_usb_tell(news, usb_host_name());
+    }
+}
+
+enum { USB_IDLE, USB_PROBE, USB_ATTACH, USB_HOSTING };
+static uint8_t usb_step;
+
 static void usb_retry_quiet(uint32_t now_ms) {
     static uint32_t t;
-    static uint8_t step;
+    uint8_t step = usb_step;
     if (usb.up || usb.detached) {
-        step = 0;
+        usb_step = USB_IDLE;
         return;
     }
-    if (step == 0) {
+    if (step == USB_IDLE) {
         if (now_ms - t < 1000u) {
             return;
         }
         t = now_ms;
         fm1_usb_reset();
-        step = 1;
+        usb_step = USB_PROBE;
+        return;
+    }
+    if (step == USB_HOSTING) {
+        usb_host_service(now_ms);
         return;
     }
     if (now_ms - t <= 25u) {
         return;
     }
     t = now_ms;
-    if (step == 1) {
-        step = usb_probe() ? 2 : 0;
+    if (step == USB_PROBE) {
+        usb_step = usb_probe() ? USB_ATTACH : USB_IDLE;
         return;
     }
-    step = 0;
+    usb_step = USB_IDLE;
     usb_reset_waited = 1;
     usb_retry(now_ms);
     usb_reset_waited = 0;
@@ -190,18 +220,30 @@ static void trs_lost(uint32_t n) {
 /* clang-format on */
 
 _Static_assert(MIDI_SRC_USB == 1u && MIDI_SRC_TRS == 2u, "USB packets are 1, TRS bytes 2");
+_Static_assert(UH_MSG_NONE == VIEWS_USB_NONE && UH_MSG_ON == VIEWS_USB_ON &&
+                   UH_MSG_OFF == VIEWS_USB_OFF && UH_MSG_MIDI == VIEWS_USB_MIDI &&
+                   UH_MSG_NOMIDI == VIEWS_USB_NO_MIDI && UH_MSG_LOW == VIEWS_USB_LOW_SPEED &&
+                   UH_MSG_LOST == VIEWS_USB_LOST,
+               "the host's messages are the views' USB events");
+
+static void host_in_pour(void) {
+    if (uh.run && !midi_usb_lost) {
+        mi_r = midi_ring_pour(&in_ring, MIDI_SRC_USB, midi_in_q, MQ, mi_r, mi_w, EP1_ROOM,
+                              poll_stamp);
+    }
+}
 
 static void usb_in_pump(void) {
     uint32_t room = in_room();
     if (mi_r == mi_w && !midi_in_overflow) {
-        if (room < EP1_ROOM) {
+        if (room < EP1_ROOM && !uh.on) {
             uint32_t f = irq_save();
             ep1_hold();
             irq_restore(f);
         }
         return;
     }
-    if (room >= EP1_ROOM) {
+    if (room >= EP1_ROOM && !uh.on) {
         uint32_t f = irq_save();
         mi_r = mi_w;
         midi_in_overflow = 0;
@@ -363,12 +405,14 @@ void midi_clock_held(uint32_t from, uint32_t to) {
     midi_sync_held(&syncing, from, to);
 }
 
-void midi_usb_isr(void) {
+void midi_usb_isr(uint32_t now_ms) {
     poll_stamp = fm1_ticks();
+    fm1_ms = now_ms;
     if (usb.up) {
         midi_stats.usb_polls++;
     }
     usb_poll();
+    host_in_pour();
 }
 
 void midi_uart_isr(void) {
@@ -482,6 +526,18 @@ void midi_send(void) {
 
 void midi_service(uint32_t now_ms) {
     usb_retry_quiet(now_ms);
+}
+
+int midi_usb_host_mode(void* ctx) {
+    (void)ctx;
+    return uh.want ? VIEWS_USB_KEYBOARD : VIEWS_USB_COMPUTER;
+}
+
+void midi_usb_host_set(void* ctx, int mode) {
+    (void)ctx;
+    usb_host_switch(mode == VIEWS_USB_KEYBOARD);
+    usb_host_service(fm1_ms);
+    usb_step = usb_host_active() ? USB_HOSTING : USB_IDLE;
 }
 
 int midi_usb_recording(void) {

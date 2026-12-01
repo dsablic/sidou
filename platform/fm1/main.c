@@ -127,7 +127,7 @@ void fm1_timer5_irq(void) {
     }
     if (usb_owed && !in_audio) {
         usb_owed = 0;
-        midi_usb_isr();
+        midi_usb_isr(uptime_ms);
     } else if (sub == 0u && in_audio) {
         usb_audio_isr();
     }

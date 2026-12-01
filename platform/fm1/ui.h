@@ -34,6 +34,7 @@ void ui_song(const song_ctl* sc, const song_event* ev, uint32_t n);
 void ui_buttons(panel* p, uint32_t pressed, uint32_t held);
 void ui_encoder(panel* p, uint32_t enc, int32_t steps);
 void ui_toast(const char* text, uint32_t ms);
+void ui_usb_tell(uint32_t news, const char* name);
 void ui_note_keys(panel* p, uint32_t down, uint32_t pressed);
 void ui_leds(uint32_t now_ms, panel_led_in* out);
 void ui_update(uint32_t step, int32_t code);

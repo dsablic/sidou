@@ -43,7 +43,7 @@ static inline void views_octave_text(char* buf, int32_t octave) {
 }
 
 extern const char* const SLOT_NAMES[LIVE_SLOTS];
-extern const menu_item SETTINGS_ITEMS[VIEWS_SETTINGS_ITEMS + 1u];
+extern const menu_item SETTINGS_ITEMS[VIEWS_SETTINGS_USB + 1u];
 extern const menu_item MIDI_ITEMS[VIEWS_MIDI_ITEMS];
 extern const menu_item MIDI_MULTI_ITEMS[VIEWS_MIDI_ITEMS];
 

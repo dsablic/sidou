@@ -2243,3 +2243,64 @@ fn get_of_the_user_sounds_without_a_file_is_not_found() {
         Err(SYSEX_NOT_FOUND)
     );
 }
+
+const MENU_WIPE_MS: u64 = 700;
+const HOST_SWITCH_MS: u64 = 100;
+const SETTINGS_SAVE_MS: u64 = 5_500;
+
+fn usb_row_to(m: &mut Machine, fw: &Firmware, clicks: i32) {
+    press(m, HOME);
+    m.run_ms(MENU_WIPE_MS);
+    common::settings_item(m, sidou_sys::VIEWS_SETTINGS_USB);
+    m.turn(ALGORITHM, clicks);
+    m.usb_frames(HOST_SWITCH_MS);
+    let want = u8::from(clicks > 0);
+    assert_eq!(
+        m.soc.read8(fw.symbol("uh") + 1),
+        want,
+        "the port a host: {want}"
+    );
+}
+
+fn to_keyboard(m: &mut Machine, fw: &Firmware) {
+    m.soc.usb.events.clear();
+    usb_row_to(m, fw, 1);
+    assert_eq!(up_and_config(m, fw), (0, 0), "no computer while a host");
+    assert!(!UsbHost::configured(&m.soc), "the computer lost SIDOU");
+    assert!(
+        m.soc.usb.events.contains(&UsbEvent::Detached),
+        "{:?}",
+        m.soc.usb.events
+    );
+}
+
+#[test]
+fn keyboard_lets_go_of_the_computer_and_computer_brings_it_back_for_an_install() {
+    let Some(fw) = firmware("USB KEYBOARD and back") else {
+        return;
+    };
+    let mut m = usb_machine(&fw);
+    to_keyboard(&mut m, &fw);
+    usb_row_to(&mut m, &fw, -1);
+    enumerate(&mut m, &fw);
+    assert!(
+        updater_identity_answered(&mut m),
+        "the updater answers again"
+    );
+}
+
+#[test]
+fn a_power_on_after_keyboard_is_a_computers_device_again() {
+    let Some(fw) = firmware("USB KEYBOARD is not saved") else {
+        return;
+    };
+    let mut m = usb_machine(&fw);
+    to_keyboard(&mut m, &fw);
+    m.usb_frames(SETTINGS_SAVE_MS);
+    let flash = m.soc.flash.mem.clone();
+    let mut m = Machine::boot_blank(&fw.image);
+    m.soc.flash.mem.copy_from_slice(&flash);
+    m.usb = Some(UsbHost::plug(&mut m.soc));
+    run_past_boot(&mut m, &fw);
+    enumerate(&mut m, &fw);
+}

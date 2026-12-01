@@ -5876,6 +5876,68 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The EP4 IN buffer (184 bytes, 46 frames) and the uac struct (72 bytes) live in the RAM region. Since 1.8
   there is no resampler (44.1 kHz only), so neither its history nor its table.
 
+### USB host for keyboards (2.1)
+
+- SETTINGS' last row, **USB**, is COMPUTER or KEYBOARD. KEYBOARD makes the port the host of a
+  class-compliant USB-MIDI keyboard, controller or synth, alone or behind one hub; felucca-bsp's
+  `usb_host.c` does the hosting, byte for byte (`FELUCCA_USB_HOST` 1 and `FELUCCA_USB_HOST_NAME`
+  1, set in `midi.c` before it includes `usb.c`, so sidou-pack's descriptor harness, which
+  includes `usb_config.h`, is not a host). Decision 0014.
+- **Not saved**: the row is the BSP's `uh.want`, zero at every power-on, so every boot is the
+  computer's device and an install always finds the FM-1. The settings record has no field for it.
+- **`fm1_ms`**: the host's waits (`uh_wait`, EP0's 500 ms timeouts, the OUT ACK timeout) spin on
+  it in the main loop, and SIDOU never advanced it (its clock is `uptime_ms`, TIMER5's). The USB
+  poll (`midi_usb_isr`, TIMER5 at 2 kHz) now copies `uptime_ms` into it, so the waits and
+  `usb_host_task`'s `now_ms` read the same clock, as `docs/USB_HOST.md` asks. One store a poll.
+- **The pump**: `usb_host.c` puts a device's channel and clock messages into the BSP's own ring
+  (`midi_in_q`, `midi_enqueue`, source 1), which SIDOU used to throw away (its device input comes
+  through `FELUCCA_MIDI_IN_RAW`). While a device is connected, the USB poll pours that ring into
+  SIDOU's (`midi_ring_pour`, `MIDI_SRC_USB`, stamped at the poll like the device path's packets),
+  keeping the 24 entries the device path keeps for TRS; what does not fit waits in the BSP's ring,
+  whose fill holds the device's packet back (`uh_poll` leaves it, the device is NAKed). So a USB
+  keyboard plays, learns and clocks as USB input does from a computer, through the same parser.
+- **`midi_usb_lost`** (a session ending, by unplugging, a fault or the row going back to
+  COMPUTER) is consumed right after `usb_host_task`, which sets it: the BSP's ring is emptied and
+  SIDOU's ring breaks for USB, so its parser restarts and every note is released, as a lost
+  Bluetooth link does. The pour waits for the flag to be consumed, so stale entries never cross.
+- **The main loop pays nothing for it while the port is the computer's.** `midi.c`'s MIDI budgets
+  (`midi.rs`: the floods' main-loop instructions a second) had a few instructions a pass to
+  spare; a test of the host's state in `midi_service` and `midi_drain` broke four of them. So the
+  quiet retry (`usb_retry_quiet`) has a fourth step, HOSTING, which the row's setter enters after
+  running `usb_host_task` itself (the switch happens there, at once); in that step each pass runs
+  the host's service (`usb_host_task`, the lost flag, the message), and the retry's probe, which
+  would reset the SIE the host uses, never runs. Leaving it, the retry starts over. The device
+  path's drain tests the host only where it would hold or drop the BSP's ring, which never
+  happens on its fast path. The idle main loop costs 10,000 instructions a second more than
+  before (2.376M against 2.366M).
+- The host's message
+  (`usb_host_message`, one latest) goes to the views as a toast: `USB <name>` (or `USB MIDI
+  DEVICE` for a device without a product string), `NO MIDI DEVICE`, `LOW SPEED USB` (`UH_MSG_LOW`
+  is a low-speed device, which the host does not support, not low power), `USB LOST`. The row's
+  own popup says the mode; `UH_MSG_ON`/`OFF` add nothing.
+- **Enumeration blocks the main loop** for up to seconds (a hub, a device slow to answer: the
+  root port is reset up to five times, 100 to 1,600 ms apart). The interrupts go on: audio, the
+  song player, TRS and the USB poll; the screen, the panel, the live tick and Bluetooth's poll
+  wait. It happens on a plug-in only; an idle hub costs one short control transfer a 100 ms.
+- While a host, there is no computer: USB audio, USB-MIDI to a computer, Live Link and SysEx over
+  USB stop (`usb.up` 0), and nothing is sent to the device (`midi_send` sends only to a
+  configured computer). Back to COMPUTER, the quiet retry attaches within about a second.
+- The row is a platform hook (`views_usb`, as BLUETOOTH's `views_radio`): host builds without
+  the BSP have no row. The platform rows follow RESET in a fixed order, BLUETOOTH then USB; a
+  platform with a USB port binds the radio too (every FM-1 build does).
+- Cost: 4,496 bytes of flash (566,068 to 570,564), no RAMTEXT. RAM: 736 bytes more in the RAM
+  region (`uh_cfg`'s 320, `uh_rx`, the name, the host's state, and the BSP's input ring, which the
+  linker dropped while nothing read it), merged by the compiler with the BSP's other statics, so
+  the linker script cannot pick them out. The region had 148 bytes over its 5,120-byte floor, so
+  `midi.c`'s `syncing` (the clock follower's 928 bytes, zeroed whole by `midi_sync_init` before
+  the interrupts start) moved to NOINIT: the region keeps 5,460 free (5,268 before), POOL 5,264.
+- Tests: sidou-tests `midi_ring.rs` (the pour: order, source, stamp, the queue's wrap, the room it
+  keeps) and `views_usb.rs` (the row, its popup, the toasts); emu-gate `usb.rs` (KEYBOARD lets go
+  of the computer and COMPUTER brings it back with the updater answering; a power-on after
+  KEYBOARD enumerates). fm1-emu has no host-mode model, so a device on the port is proven on the
+  FM-1 ([hardware-test.md section 47](hardware-test.md#47-usb-host-for-keyboards)); felucca-bsp's
+  `tests/run_usb_host_tests.sh` covers the host against its SIE model.
+
 ### OTA flash and update
 
 - Flash hooks implement step 1 of the update protocol for platform/fm1/bsp/chip/ota.c.

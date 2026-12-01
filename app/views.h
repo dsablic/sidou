@@ -65,7 +65,8 @@ extern "C" {
 #define VIEWS_SETTINGS_SID_MODEL 7u
 #define VIEWS_SETTINGS_RESET 8u
 #define VIEWS_SETTINGS_BLUETOOTH 9u
-#define VIEWS_SETTINGS_LOOK 13u
+#define VIEWS_SETTINGS_USB 10u
+#define VIEWS_SETTINGS_LOOK 14u
 #define VIEWS_DEVICES 8u
 #define VIEWS_DEVICE_LINE 14u
 
@@ -90,6 +91,23 @@ typedef struct {
     uint32_t (*devices)(void* ctx, int fresh, const char** names, uint8_t* bars);
     void (*pick)(void* ctx, uint32_t i);
 } views_radio;
+
+enum { VIEWS_USB_COMPUTER, VIEWS_USB_KEYBOARD, VIEWS_USB_MODES };
+enum {
+    VIEWS_USB_NONE,
+    VIEWS_USB_ON,
+    VIEWS_USB_OFF,
+    VIEWS_USB_MIDI,
+    VIEWS_USB_NO_MIDI,
+    VIEWS_USB_LOW_SPEED,
+    VIEWS_USB_LOST
+};
+
+typedef struct {
+    void* ctx;
+    int (*mode)(void* ctx);
+    void (*set)(void* ctx, int mode);
+} views_usb;
 #if defined(SIDOU_CPU2)
 #define VIEWS_CORES_WORD 10u
 #define VIEWS_CORES_DETAIL 29u
@@ -155,6 +173,7 @@ typedef struct {
     ui_sound* snd;
     settings* set;
     const views_radio* radio;
+    const views_usb* usb;
     uint8_t formatting;
     user_profiles users;
     uint16_t watched[4];
@@ -230,12 +249,14 @@ void views_song_io(views* v, song_io* io);
 void views_note_keys(views* v, panel* p, uint32_t down, uint32_t pressed);
 void views_settings(views* v, settings* set);
 void views_radio_bind(views* v, const views_radio* radio);
+void views_usb_bind(views* v, const views_usb* usb);
 #if defined(SIDOU_CPU2)
 void views_cores_bind(views* v, const views_cores* cores);
 #endif
 void views_devices_open(views* v);
 void views_devices_save(views* v);
 void views_keyboard_event(views* v, uint32_t event, const char* name);
+void views_usb_event(views* v, uint32_t event, const char* name);
 void views_sounds(views* v, store* st);
 void views_buttons(views* v, panel* p, uint32_t pressed, uint32_t held);
 void views_encoder(views* v, panel* p, uint32_t enc, int32_t steps);
