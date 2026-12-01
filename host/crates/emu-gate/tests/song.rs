@@ -811,7 +811,7 @@ fn a_page_copied_on_step_pastes_with_its_locks_over_power_on_garbage_and_plays_b
     const NOINIT: std::ops::Range<u32> = 0x01C7_C000..0x01C7_FD50;
     const POWER_ON_GARBAGE: u32 = 0xA5C3_5A3C;
     let clip = fw.symbol("step_clip_state");
-    let size = std::mem::size_of::<step_clip>() as u32;
+    let size = size_of::<step_clip>() as u32;
     assert!(
         NOINIT.contains(&clip) && NOINIT.contains(&(clip + size - 1)),
         "the clipboard at {clip:#x}, outside NOINIT"
