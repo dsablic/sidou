@@ -4,8 +4,8 @@
 mod common;
 
 use common::panel::{
-    chord, holding, press, select_menu_item, A4_KEY, ALGORITHM, ARP, GLO, HOME, K1, K2, K4, KEY0,
-    PLAY, REC, SELECT, SEQ, UI_WAIT_MS,
+    chord, holding, press, select_menu_item, A4_KEY, ALGORITHM, ARP, ENV, GLO, HOME, K1, K2, K4,
+    KEY0, LFO, PLAY, REC, SELECT, SEQ, UI_WAIT_MS,
 };
 use common::*;
 use fm1_core::Bus;
@@ -800,6 +800,77 @@ fn a_ratchet_set_on_step_is_a_copy_of_the_steps_instrument_and_plays_bit_exact_w
         );
     }
     check_song("ratcheted step", &fw, Some(&actual));
+}
+
+#[test]
+fn a_page_copied_on_step_pastes_with_its_locks_over_power_on_garbage_and_plays_bit_exact_with_the_host(
+) {
+    let Some((_, fw)) = build_and_firmware("the STEP copy and paste test") else {
+        return;
+    };
+    const NOINIT: std::ops::Range<u32> = 0x01C7_C000..0x01C7_FD50;
+    const POWER_ON_GARBAGE: u32 = 0xA5C3_5A3C;
+    let clip = fw.symbol("step_clip_state");
+    let size = size_of::<step_clip>() as u32;
+    assert!(
+        NOINIT.contains(&clip) && NOINIT.contains(&(clip + size - 1)),
+        "the clipboard at {clip:#x}, outside NOINIT"
+    );
+    let mut m = Machine::boot(&fw.image);
+    for a in (clip..clip + size).step_by(4) {
+        m.soc.write32(a, POWER_ON_GARBAGE);
+    }
+    run_past_boot(&mut m, &fw);
+    press(&mut m, SEQ);
+    m.run_ms(500);
+    let (from, to) = {
+        let song = region_song(&mut m, &fw);
+        let (from, to) = (
+            first_pattern_of_voice(&song, 0),
+            first_pattern_of_voice(&song, 1),
+        );
+        let page = |p| {
+            (0..BAR_ROWS)
+                .map(|r| cell_of(&song, p, r))
+                .collect::<Vec<_>>()
+        };
+        assert_ne!(page(from), page(to), "the lanes differ before the paste");
+        (from, to)
+    };
+    holding(&mut m, KEY0, |m| {
+        m.turn(K1, CUTOFF_DOWN_TO_64);
+        m.run_ms(300);
+    });
+    m.run_ms(100);
+    press(&mut m, ENV);
+    m.run_ms(UI_WAIT_MS);
+    m.turn(SELECT, 1);
+    m.run_ms(UI_WAIT_MS);
+    press(&mut m, LFO);
+    m.run_ms(2000);
+    let actual = region_song(&mut m, &fw);
+    let page = |p| {
+        (0..BAR_ROWS)
+            .map(|r| cell_of(&actual, p, r))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(page(to), page(from), "the page is on voice 2's lane");
+    let mut got = vec![song_lock::default(); SONG_LOCKS_MAX as usize];
+    let n = unsafe { song_ext_get_locks(actual.ptr(), got.as_mut_ptr(), SONG_LOCKS_MAX) } as usize;
+    let at_row_0: Vec<_> = got[..n]
+        .iter()
+        .filter(|l| l.row == 0 && l.param == SONG_LOCK_CUTOFF as u8)
+        .map(|l| (u32::from(l.pattern), l.value))
+        .collect();
+    assert_eq!(
+        at_row_0
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>(),
+        [(from, CUTOFF_64), (to, CUTOFF_64)].into(),
+        "the lock came with the row"
+    );
+    check_song("pasted page", &fw, Some(&actual));
 }
 
 #[test]

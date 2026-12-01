@@ -9,6 +9,12 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **Copy and paste in STEP.** With no step held, ENV copies the shown lane's page of 16 steps
+  (`COPIED 16 STEPS`); held past 0.6 s it copies the whole pattern (`COPIED PAT 0A`). LFO pastes:
+  a page onto the shown lane and page, a pattern over the shown lane's pattern, its length
+  included (`PASTED`, `PASTED 8 STEPS` where a shorter pattern ends, `NOTHING COPIED` with
+  nothing copied). A step comes with its locks, its ratchet and its SET. EDIT+LFO right after a
+  paste undoes all of it, rows, locks and length. One copy is kept until power-off.
 - **A USB keyboard on the FM-1's own port.** SETTINGS' new last row, USB, is COMPUTER or
   KEYBOARD. KEYBOARD hosts a class-compliant USB-MIDI keyboard, controller or synth, plugged in
   directly or behind one hub (a powered hub or a powered OTG adapter: the FM-1 does not power the

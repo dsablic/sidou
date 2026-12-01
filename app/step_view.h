@@ -7,6 +7,7 @@
 
 #include "screen.h"
 #include "song_view.h"
+#include "step_clip.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -51,6 +52,8 @@ typedef struct {
     uint8_t follow;
     uint8_t follow_pattern, follow_row;
     uint8_t follow_cell[4];
+    uint32_t lone_at;
+    step_clip_job job;
     uint8_t qn;
     step_act q[STEP_VIEW_QUEUE];
     uint8_t drawn[STEP_VIEW_LOOK];
@@ -60,6 +63,8 @@ extern const view step_view_view;
 
 void step_view_init(step_view* st, song_view* sv);
 void step_view_buttons(step_view* st, screen* s, uint32_t held);
+void step_view_run(step_view* st, screen* s);
+void step_view_hold(step_view* st, screen* s, uint32_t held, uint32_t long_enough);
 uint32_t step_view_keys(step_view* st, screen* s, uint32_t down, uint32_t pressed, int take);
 void step_view_leds(const step_view* st, uint32_t* set, uint32_t* rows, uint32_t* head);
 int step_view_popup(const step_view* st, uint32_t encoder, int edit, char name[SCREEN_POPUP_TEXT],

@@ -12,6 +12,7 @@
 #include "lab_song.h"
 #include "song_pages.h"
 #include "song_tempo.h"
+#include "step_clip.h"
 #include "song/gt2_song.h"
 #include "song/song_ext.h"
 
@@ -854,6 +855,10 @@ __attribute__((noinline, unused)) static void drain_with(screen* s, step_view* s
         ratchet_apply(s, st);
         return;
     }
+    if (st->job.active) {
+        step_clip_step(s, &st->job, sv);
+        return;
+    }
     if (!st->qn) {
         if (gen) {
             song_gen_drain(sv, s);
@@ -1076,24 +1081,67 @@ static void gen_start(screen* s, step_view* st, uint32_t kind) {
     drain(s, st);
 }
 
-static void lone_due(step_view* st, uint32_t button) {
+static void clip_copy(screen* s, step_view* st, int whole) {
+    target t;
+    if (!st->sv->editor || !target_of(st, 0u, &t)) {
+        feedback(s, st->sv);
+        return;
+    }
+    uint32_t left = t.rows - t.row;
+    step_clip_copy(s, st->sv, t.pattern, whole ? 0u : t.row,
+                   whole ? t.rows : left < STEP_VIEW_STEPS ? left : STEP_VIEW_STEPS, whole);
+}
+
+static void clip_paste(screen* s, step_view* st) {
+    target t;
+    if (!st->sv->editor || !target_of(st, 0u, &t)) {
+        feedback(s, st->sv);
+        return;
+    }
+    step_clip_paste(s, &st->job, st->sv, t.pattern, t.rows, t.row);
+    drain(s, st);
+}
+
+static void lone_due(screen* s, step_view* st, uint32_t button) {
     if (button == PANEL_BTN_SCL) {
         live_fx_select_next(st->sv->l);
     } else if (button == PANEL_BTN_ARP) {
         st->gate ^= (uint8_t)(1u << st->sv->voice);
+    } else if (button == PANEL_BTN_ENV) {
+        clip_copy(s, st, 0);
+    } else if (button == PANEL_BTN_LFO) {
+        clip_paste(s, st);
     }
 }
 
-static void undo(screen* s, song_view* sv) {
-    if (sv->editor) {
+static void undo(screen* s, step_view* st) {
+    song_view* sv = st->sv;
+    if (sv->editor && step_clip_undo(&st->job, sv)) {
+        drain(s, st);
+    } else if (sv->editor) {
         (void)song_edit_undo(sv->editor);
         sv->edit_pending = sv->editor->pending;
     }
     feedback(s, sv);
 }
 
+void step_view_run(step_view* st, screen* s) {
+    if (st->job.active) {
+        drain_with(s, st, 0);
+    }
+}
+
+void step_view_hold(step_view* st, screen* s, uint32_t held, uint32_t long_enough) {
+    screen_lone* l = &st->sv->gen.lone;
+    if (long_enough && l->waiting == SCREEN_LONE_HELD_BACK && l->button == PANEL_BTN_ENV &&
+        (held >> PANEL_BTN_ENV & 1u)) {
+        (void)screen_lone_take(l);
+        clip_copy(s, st, 1);
+    }
+}
+
 void step_view_buttons(step_view* st, screen* s, uint32_t held) {
-    lone_due(st, screen_lone_released(&st->sv->gen.lone, held));
+    lone_due(s, st, screen_lone_released(&st->sv->gen.lone, held));
     if (song_gen_release(st->sv, held) && screen_top(s) == &step_view_view) {
         gen_start(s, st, SONG_GEN_DICE);
     }
@@ -1171,16 +1219,17 @@ static int input(screen* s, void* state, const screen_event* e) {
     target t;
     if (e->kind == SCREEN_PRESS) {
         int free = st->held == STEP_VIEW_NONE && !song_view_recording(sv) && sv->editor;
+        int pages = free && !st->groove;
         uint32_t chord = song_gen_lone_chord(sv, e);
         if (chord == PANEL_BTN_ARP && free) {
             gen_start(s, st, SONG_GEN_MUTATE);
         } else if (chord == PANEL_BTN_LFO) {
-            undo(s, sv);
+            undo(s, st);
         }
         if (chord != SCREEN_LONE_NO_BUTTON) {
             return 1;
         }
-        lone_due(st, screen_lone_take(&sv->gen.lone));
+        lone_due(s, st, screen_lone_take(&sv->gen.lone));
         if (song_gen_press(sv, e->id, edit, free)) {
             return 1;
         }
@@ -1189,7 +1238,7 @@ static int input(screen* s, void* state, const screen_event* e) {
             return 1;
         }
         if (e->id == PANEL_BTN_LFO && edit) {
-            undo(s, sv);
+            undo(s, st);
             return 1;
         }
         if (edit && st->held == STEP_VIEW_NONE && !song_view_recording(sv) &&
@@ -1215,15 +1264,20 @@ static int input(screen* s, void* state, const screen_event* e) {
             screen_lone_wait(&sv->gen.lone, PANEL_BTN_ARP, SCREEN_LONE_HELD_BACK);
             return 1;
         }
+        if (e->id == PANEL_BTN_ENV && !edit && pages) {
+            st->lone_at = s->now;
+            screen_lone_wait(&sv->gen.lone, PANEL_BTN_ENV, SCREEN_LONE_HELD_BACK);
+        }
         if (e->id == PANEL_BTN_LFO && !edit) {
-            screen_lone_wait(&sv->gen.lone, PANEL_BTN_LFO, SCREEN_LONE_DONE);
+            screen_lone_wait(&sv->gen.lone, PANEL_BTN_LFO,
+                             pages ? SCREEN_LONE_HELD_BACK : SCREEN_LONE_DONE);
         }
         return 0;
     }
     if (e->kind != SCREEN_TURN) {
         return 0;
     }
-    lone_due(st, screen_lone_take(&sv->gen.lone));
+    lone_due(s, st, screen_lone_take(&sv->gen.lone));
     if (song_gen_turn(sv, s, e->id, e->steps)) {
         return 1;
     }
@@ -1441,7 +1495,7 @@ static void enter(screen* s, void* state) {
 
 static void leave(screen* s, void* state) {
     step_view* st = state;
-    lone_due(st, screen_lone_take(&st->sv->gen.lone));
+    lone_due(s, st, screen_lone_take(&st->sv->gen.lone));
     if (st->follow | st->qn | st->sv->gen.follow) {
         drain(s, st);
     }
@@ -1463,7 +1517,7 @@ static int changed(screen* s, void* state) {
     if (sv->away) {
         return song_view_away_changed(sv);
     }
-    if (st->follow | st->qn | st->ratchet_due | song_gen_busy(sv)) {
+    if (st->follow | st->qn | st->ratchet_due | st->job.active | song_gen_busy(sv)) {
         drain(s, st);
     }
     if (song_view_loading(sv)) {
