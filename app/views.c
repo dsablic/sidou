@@ -584,6 +584,7 @@ void views_init(views* v, grid* g, live* l, scope* sc, const char* version) {
     v->route = NULL;
     v->sync = NULL;
     v->radio = NULL;
+    v->usb = NULL;
 #if defined(SIDOU_CPU2)
     v->cores = NULL;
     v->cores_armed = 0;
@@ -622,9 +623,19 @@ void views_learn(views* v, midi_learn* ml) {
     learn_view_init(&v->learn, v->l, ml);
 }
 
+static void settings_rows(views* v) {
+    v->setup.count = (uint8_t)(v->usb ? VIEWS_SETTINGS_USB + 1u
+                                      : VIEWS_SETTINGS_ITEMS + (v->radio != NULL));
+}
+
 void views_radio_bind(views* v, const views_radio* radio) {
     v->radio = radio;
-    v->setup.count = (uint8_t)(VIEWS_SETTINGS_ITEMS + (radio != NULL));
+    settings_rows(v);
+}
+
+void views_usb_bind(views* v, const views_usb* usb) {
+    v->usb = usb;
+    settings_rows(v);
 }
 
 void views_settings(views* v, settings* set) {

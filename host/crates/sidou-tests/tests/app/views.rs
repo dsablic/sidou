@@ -834,7 +834,7 @@ pub(crate) fn open_setting(ui: &mut Ui, item: u32) {
         ui.settle();
         assert_eq!(ui.top(), "SETTINGS");
     }
-    ui.turn(PANEL_ENC_SELECT, -(VIEWS_SETTINGS_ITEMS as i32));
+    ui.turn(PANEL_ENC_SELECT, -i32::from(ui.v.setup.count));
     ui.turn(PANEL_ENC_SELECT, item as i32);
     ui.settle();
     settings_settle(ui);

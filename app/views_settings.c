@@ -192,7 +192,24 @@ static void bluetooth_turn(void* ctx, int32_t steps) {
     v->radio->set(v->radio->ctx, mode < 0 ? VIEWS_RADIO_OFF : mode > last ? last : mode);
 }
 
-const menu_item SETTINGS_ITEMS[VIEWS_SETTINGS_ITEMS + 1u] = {
+static const char* const USB_MODES[VIEWS_USB_MODES] = {"COMPUTER", "KEYBOARD"};
+
+static int usb_mode(const views* v) {
+    return v->usb ? v->usb->mode(v->usb->ctx) : VIEWS_USB_COMPUTER;
+}
+
+static void usb_value(void* ctx, char* buf) {
+    views_join(buf, MENU_VALUE_CHARS, USB_MODES[usb_mode(ctx)], "");
+}
+
+static void usb_turn(void* ctx, int32_t steps) {
+    views* v = ctx;
+    if (steps != 0 && v->usb) {
+        v->usb->set(v->usb->ctx, steps > 0 ? VIEWS_USB_KEYBOARD : VIEWS_USB_COMPUTER);
+    }
+}
+
+const menu_item SETTINGS_ITEMS[VIEWS_SETTINGS_USB + 1u] = {
     {"KEYS", keys_value, keys_turn},       {"SOUNDS", sounds_value, sounds_turn},
     {"ROWS", rows_value, rows_turn},       {"STORE", store_value, NULL},
     {"THEME", theme_value, theme_turn},
@@ -200,13 +217,15 @@ const menu_item SETTINGS_ITEMS[VIEWS_SETTINGS_ITEMS + 1u] = {
     {"SID MODEL", sid_model_value, sid_model_turn},
     {"RESET", reset_value, NULL},
     {bluetooth_row, bluetooth_value, bluetooth_turn},
+    {"USB", usb_value, usb_turn},
 };
 _Static_assert(VIEWS_SETTINGS_KEYS == 0u && VIEWS_SETTINGS_SOUNDS == 1u &&
                    VIEWS_SETTINGS_ROWS == 2u && VIEWS_SETTINGS_STORE == 3u &&
                    VIEWS_SETTINGS_THEME == 4u && VIEWS_SETTINGS_REC == 5u &&
                    VIEWS_SETTINGS_SPREAD == 6u && VIEWS_SETTINGS_SID_MODEL == 7u &&
-                   VIEWS_SETTINGS_RESET == 8u && VIEWS_SETTINGS_BLUETOOTH == VIEWS_SETTINGS_ITEMS,
-               "the settings' items, BLUETOOTH last and only with a radio");
+                   VIEWS_SETTINGS_RESET == 8u && VIEWS_SETTINGS_BLUETOOTH == VIEWS_SETTINGS_ITEMS &&
+                   VIEWS_SETTINGS_USB == VIEWS_SETTINGS_BLUETOOTH + 1u,
+               "the settings' items, then BLUETOOTH with a radio and USB with a port");
 _Static_assert(LIVE_THEMES == THEME_COUNT, "live.theme holds a theme's id");
 
 static void settings_look(const views* v, uint8_t out[VIEWS_SETTINGS_LOOK]) {
@@ -225,6 +244,7 @@ static void settings_look(const views* v, uint8_t out[VIEWS_SETTINGS_LOOK]) {
     out[10] = v->format_arm;
     out[11] = v->set ? v->set->sid_model : 0xffu;
     out[12] = (uint8_t)bluetooth_look(v);
+    out[13] = (uint8_t)usb_mode(v);
 }
 
 static int settings_input(screen* s, void* state, const screen_event* e) {

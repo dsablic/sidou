@@ -100,6 +100,7 @@ mod user_profile;
 mod user_sound;
 mod views;
 mod views_bluetooth;
+mod views_usb;
 mod widget;
 
 use std::ffi::{c_char, c_void, CStr};
