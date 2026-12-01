@@ -18,6 +18,8 @@ _Static_assert(HEAD_LOOK + ROWS_LOOK <= SONG_VIEW_LOOK, "the looks fit");
 #define ROWS_POS_BIT (1u << ROWS_POS)
 #define ROWS_JAM (ROWS_LOOK - 2u)
 #define ROWS_JAM_BITS (3u << ROWS_JAM)
+#define ROWS_REC_GLO 21u
+#define ROWS_GLO_BIT (1u << ROWS_REC_GLO)
 
 #define JAM_NOTE0 12u
 #define JAM_NOTES 96u
@@ -187,7 +189,7 @@ static void rows_look(const song_view* sv, uint8_t out[ROWS_LOOK]) {
     for (uint32_t i = 0; i < 4u; i++) {
         out[n++] = (uint8_t)(sv->song_edits >> (8u * i));
     }
-    out[n++] = sv->rec;
+    out[n++] = (uint8_t)(sv->rec | sv->glo << 1);
     out[n++] = sv->field;
     out[n++] = (uint8_t)subtune_of(sv, sv->voice, at_cursor(sv));
     (void)song_gen_look(sv, out + n);
@@ -273,9 +275,10 @@ static void build_head(song_view* sv) {
 static void draw_row(canvas* c, const theme* th, uint32_t r, uint32_t voice, uint32_t u,
                      const uint8_t* cell, int on, uint32_t field, const char* ghost) {
     uint8_t bg = on ? th->cursor : th->bg;
-    blank(c, 0, r, TRACKER_VIEW_BAND_W, TRACKER_VIEW_ROW_CELLS, GRID_ATTR(th->value, bg));
-    blank(c, TRACKER_VIEW_BAND_W, r, GRID_COLS - TRACKER_VIEW_BAND_W, TRACKER_VIEW_ROW_CELLS,
-          THEME_ATTR(th, value));
+    int cmd_big = field == TRACKER_VIEW_FIELD_COMMAND || (on && cell && cell[2]);
+    uint32_t band = cmd_big ? TRACKER_VIEW_BAND_BIG_W : TRACKER_VIEW_BAND_W;
+    blank(c, 0, r, band, TRACKER_VIEW_ROW_CELLS, GRID_ATTR(th->value, bg));
+    blank(c, band, r, GRID_COLS - band, TRACKER_VIEW_ROW_CELLS, THEME_ATTR(th, value));
     char num[3] = {HEX[u >> 4 & 15u], HEX[u & 15u], 0};
     grid_canvas_text(c, TRACKER_VIEW_NUM_COL, r + 1u, num,
                      field ? GRID_ATTR(th->bg, th->hot) : GRID_ATTR(on ? th->hot : th->label, bg));
@@ -308,7 +311,7 @@ static void draw_row(canvas* c, const theme* th, uint32_t r, uint32_t voice, uin
     big(c, TRACKER_VIEW_NOTE_COL, r, note3, na);
     char cmd3[4] = {t[5], t[6], t[7], 0};
     big(c, TRACKER_VIEW_INS_COL, r, ins2, ia);
-    if (field == TRACKER_VIEW_FIELD_COMMAND) {
+    if (cmd_big) {
         big(c, TRACKER_VIEW_CMD_COL, r, cmd3, ca);
     } else {
         grid_canvas_text(c, TRACKER_VIEW_CMD_COL, r + 1u, cmd3, ca);
@@ -436,6 +439,10 @@ static void build_footer(song_view* sv, const theme* th, const lane lanes[SONG_T
                              t == 0u ? GRID_ATTR(th->value, th->cursor) : grey);
             col += e[2] ? 4u : 3u;
         }
+    }
+    if (sv->glo) {
+        song_view_glo_foot(sv, TRACKER_VIEW_SAY_ROW);
+        return;
     }
     for (uint32_t v = 0; s && v < SONG_T_VOICES; v++) {
         const uint8_t* d = gt2_pattern_data(s, lanes[v].pattern);
@@ -942,7 +949,7 @@ static void compose(screen* s, void* state, grid* g) {
             changed |= (uint32_t)(rows[i] != sv->drawn[HEAD_LOOK + i]) << i;
         }
         if (!fresh && !head_new && !sv->unbuilt && !sv->gen.scl_down &&
-            !(changed & ~(ROWS_BAR_BIT | ROWS_POS_BIT | ROWS_JAM_BITS))) {
+            !(changed & ~(ROWS_BAR_BIT | ROWS_POS_BIT | ROWS_JAM_BITS | ROWS_GLO_BIT))) {
             sv->dirty |= build_step(sv, sv->drawn[HEAD_LOOK + ROWS_BAR]);
         } else {
             build_rows(sv);

@@ -21,13 +21,15 @@ All notable changes are documented here. The format follows
   lane and page (`PASTED`, `PASTED 8 STEPS` where the target pattern ends early, `NOTHING COPIED`
   with nothing copied). A step comes with its locks, its ratchet and its SET. EDIT+LFO right
   after a paste undoes it, rows and locks. One copy is kept until power-off.
-- **A USB keyboard on the FM-1's own port.** SETTINGS' new last row, USB, is COMPUTER or
+- **A USB keyboard on the FM-1's own port (experimental).** SETTINGS' new last row, USB, is COMPUTER or
   KEYBOARD. KEYBOARD hosts a class-compliant USB-MIDI keyboard, controller or synth, plugged in
-  directly or behind one hub (a powered hub or a powered OTG adapter: the FM-1 does not power the
-  port); it plays as any MIDI input, with MIDI learn and its clock. Toasts name the device when it
+  through a USB-C OTG adapter (USB-C plug, USB-A socket; one with a charging socket powers the
+  keyboard, as the FM-1 does not); it plays as any MIDI input, with MIDI learn and its clock. Toasts name the device when it
   connects and say NO MIDI DEVICE, LOW SPEED USB or USB LOST. While a host there is no computer
   over USB; the row is not saved, so every power-on starts as COMPUTER and installs always find
-  the FM-1. felucca-bsp's host, byte for byte (decision 0014); 4,496 bytes of flash.
+  the FM-1. Not yet proven with a keyboard on a real FM-1: a USB-C dock or hub over a USB-C to
+  USB-C cable does not work (it expects a laptop's USB-C negotiation; hardware-test §47).
+  felucca-bsp's host, byte for byte (decision 0014); 4,496 bytes of flash.
 - **A progress bar on the FM-1 during an update.** The update loader now draws SIDOU's own
   screen: UPDATE MODE while it waits for the installer (also at power-on after an install was
   cut off: run the installer again and it finishes), CHECKING while it reads and checks the
@@ -38,6 +40,22 @@ All notable changes are documented here. The format follows
   decision 0013).
 
 ### Changed
+- **FX on LIVE is PUNCH while a song plays.** FX is PUNCH wherever the song is in charge: on a
+  song view, and now on LIVE while a song plays; with the song stopped it opens LAB's FX page as
+  before.
+- **SCL's change of effect slot is a large popup.** On every view that does not show the slot
+  itself, SCL brings up the popup with the slot and its effect (`MOD SLOT` over `CHORUS`), not the
+  small `SLOT MOD` toast that read as a fault. LIVE's band and LAB's FX page already show the
+  slot, so they stay quiet; EDIT + SCL (DICE) is unchanged.
+- **GLO shows its layer on STEP, TRACKER and ORDER.** While GLO is held or latched, the foot of
+  those views shows LIVE's boxes at 2x, **M1 M2 M3 S1 S2 S3**, lit red for a mute and yellow for a
+  solo (LIVE's drawing, shared).
+- **TRACKER's command is 2x on the bar.** The current row's command (`422`) is drawn at 2x like
+  its note and instrument, the bar growing to hold it (three columns wider on a row that has one);
+  the other rows keep it small. The row layout, `PAT 04` and the BPM caption are as before. The
+  footer's `ORD xx ROW xx` stays at 1x: at 2x its row digits are one more screen window a bar
+  step, which took SIDOU LOOP's playing frame to 26.9k instructions against its 26.6k bound
+  (design notes); SIDOU LOOP playing is 25.9k (main 25.8k).
 - **felucca-bsp `fdd709fd`** (from `18eadadb`): a computer that stops reading SIDOU's USB MIDI
   (no app has the port open) no longer gets a stale burst of notes, clock and frames when an app
   opens it again: what waits is dropped after 50 ms, as Felucca does (`4649f1e`, `7f86288`); a

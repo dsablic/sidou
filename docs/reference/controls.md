@@ -127,7 +127,7 @@ the sound. Off, they write nothing and chip B stays out of use.
 |---|---|
 | Note keys (14..40) | play F3..G5 at the current octave, at velocity 127: they sound as velocity off does, whatever the preset's velocity target |
 | OCT- / OCT+ (buttons 0, 1) | octave -1 / +1 (-3..+3); their LEDs show the direction |
-| **ENV / LFO / FX (buttons 4, 5, 2)**, on LIVE | open [LAB](#lab) at its ENVELOPE, MOD and FX page (in LAB they step to those pages; STEP takes them with a step held; FX on a song view opens [PUNCH](#punch); in the other views they do nothing). FX is lit while the 8580 plays; the chip model is ALGORITHM on TONE (below) or CC 25 |
+| **ENV / LFO / FX (buttons 4, 5, 2)**, on LIVE | open [LAB](#lab) at its ENVELOPE, MOD and FX page (in LAB they step to those pages; STEP takes them with a step held; FX on a song view, or on LIVE while a song plays, opens [PUNCH](#punch); in the other views they do nothing). FX is lit while the 8580 plays; the chip model is ALGORITHM on TONE (below) or CC 25 |
 | K1 (encoder 2) | cutoff: 64 detents from a semitone above the chip's lowest cutoff to its highest, even in pitch (on the CHIP view: its focused section's first value, [below](#chip)) |
 | K2 (encoder 3) | resonance (CHIP: the second) |
 | K3 (encoder 4) | **the sound's own control**: RATIO on a sync sound (SYNC LEAD: the sync ratio, -12..+12 semitones from the preset's, a semitone a detent; the panel's alone, with no CC), PULSE on a sound with the pulse waveform (PWM BASS: the pulse width, 31 positions from 3 % to 50 %, 1.6 % a detent, clockwise wider; its modulation sweeps around that width, shallower near 3 % so it never goes thinner than 3 %), DECAY on the others (SAW LEAD, NOISE PERC: 0-15) (CHIP: the third) |
@@ -135,7 +135,7 @@ the sound. Off, they write nothing and chip B stays out of use.
 | **PRESETS (encoder 6)** | the preset: clockwise the next (DICE after NOISE PERC, then the USER sounds [LAB kept](#lab), the empty slots skipped), clamped at both ends; with EDIT held it puts the current preset back to its factory settings (a USER sound, to the sound as kept); in every view but where the view takes the encoder: TRACKER with REC on, STEP and INSTR always (the lane's or the song's instrument), ORDER with EDIT held (inserts or deletes an entry), TABLE's ARP helper (the waveform) |
 | MASTER (pot) | volume: a digital gain on the final output, for everything that plays (the keys, a song on either chip, UI sounds), on an audio taper from -60 dB to full in even steps of dB, shown in percent of the pot's travel |
 | **EDIT (button 6) held** + K1 / K2 / K3 / K4 | the selected effect slot's **Amount / A / B / Mix** (32 detents end to end, along each control's [curve](#knob-curves)), in every view but TRACKER with REC on, STEP with a step held or on its GROOVE page, and K1 and K2 on ORDER, INSTR and TABLE (the view's own, [below](#song-views)); K1-K4 are the knobs above again once EDIT is let go. EDIT is lit while the selected slot has an algorithm |
-| **SCL (button 3)** | selects the next effect slot: Distortion, Modulation, FX |
+| **SCL (button 3)** | selects the next effect slot: Distortion, Modulation, FX; a large popup names the slot and its effect (`MOD SLOT`, `CHORUS`) on every view that does not show it |
 | **HOME (button 8)** | acts when it is let go: the menu, from LIVE; back one view from any other (the menu, SETTINGS, CHIP, the song views, the status screen, SCENE, the glyph sheet, About); from the menu back to LIVE (a wipe). **Held 600 ms** it opens the [help card](#help) of the view that shows instead, and letting go then does nothing; a toast raised meanwhile waits and shows once the card closes |
 | **SAVE (button 9)** | clean press and release: on every list its **OK**, opening or choosing the highlighted item: the menu's item (nothing on a value item; on SETTINGS it only asks, then does, STORE's format or RESET), [SONG](#song)'s action, the file LOAD or DELETE lists, a confirmation's yes (SAVE AGAIN; HOME is the no); save a USER profile on CHIP's chip focus, the song in a song view, settings elsewhere; hold and turn K1..K4: MIDI learn for that knob ([SAVE](#save)) |
 | **SEQ (button 11)** | opens the song views, and steps through them ([below](#song-views)) |
@@ -226,7 +226,8 @@ Every turn that opens none is listed, with where the value shows instead, in one
 (`NO_POPUP`, [design notes](../design-notes.md#ergonomics)).
 
 SELECT never opens it (it moves a cursor or a focus, which the screen shows); the buttons
-(OCT-, OCT+, SCL) say what they changed in a toast, as before, and a control's popup
+OCT- and OCT+ say what they changed in a toast, as before, and SCL, which changes the selected
+effect slot, in the popup (the slot's name and its effect: `MOD SLOT`, `CHORUS`), and a control's popup
 replaces its toast; **a toast closes a popup that is open** (the two would stack over the same
 rows). LIVE does not toast the selected slot or a slot's algorithm: its bottom band shows both
 at 2x. Nothing opens under the boot or MIDI learn's frame (a knob there
@@ -268,7 +269,7 @@ GoatTracker does). TRACKER ROWS is saved with the settings.
 | **GLO held + note key 4, 5, 6** | solos voice 1, 2, 3, or unsolos it: while any voice is soloed the soloed ones sound and the rest are silent; with none, the muted ones are silent |
 | **Note keys**, in a song view | audition the song's current instrument on the cursor's voice through the player, on chip A with the song's setup, at the panel's octave, one note at a time (the last key wins). With the song stopped the audition takes chip A for the song (the keys elsewhere move to chip B, as for PLAY; the first note sounds a few tens of milliseconds late) and gives it back two seconds after the last note is let go; no row of the song plays |
 | **SAVE** | a clean release saves the song; an unnamed song opens SAVE AS. Held + K1..K4 opens MIDI learn |
-| **FX** | opens [PUNCH](#punch) over the song view, the song playing on (STEP with a step held keeps FX for the step's SLIDE) |
+| **FX** | opens [PUNCH](#punch) over the song view (and over LIVE while a song plays; stopped, LIVE's FX opens LAB), the song playing on (STEP with a step held keeps FX for the step's SLIDE) |
 
 GLO's layer works in every view and comes before the panel: one of the leftmost six keys
 pressed while GLO is held (or latched) sounds nothing until it is let go, even if GLO is let go
@@ -281,7 +282,9 @@ says the tempo (`125 BPM`) and the voices' **badges** `1 2 3` (dark grey while a
 reversed yellow while it is soloed), shown while a song plays or a voice is muted or soloed; and
 while GLO's layer is on (held or latched) the bottom band becomes the layer: `GLO  MUTE SOLO` (or
 `GLO LATCHED`) and six boxes at 2×, **M1 M2 M3 S1 S2 S3**, red when a mute is on and yellow when a
-solo is.
+solo is. **STEP, TRACKER and ORDER show the same boxes** at their foot while GLO's layer is on
+(rows 27-28 on STEP, replacing the second row of pads; rows 28-29 on TRACKER and ORDER, replacing
+the foot's lines, the position included), drawn by the same code; they go when GLO does.
 
 TRACKER's header (rows 0-1): the shown voice **V1** at 2× in its colour (light red, cyan, light
 green), its pattern **PAT 03** at 2× (hex; **NEXT 05** in yellow while ORDER has an entry
@@ -290,10 +293,11 @@ frame rate times the play routine's calls a frame, over the calls a row and the 
 funktempo's two speeds averaged: tempo 6 on PAL is 125.3 BPM, shown 125), under it the song's
 [swing](#the-groove-page) (`BPM` while straight) and REC in red. Row 2
 numbers the strips. The rows: 12 pattern rows of two cell rows, each its number small (yellow on
-the current row), the note at 2×, the instrument at 2× in the voice's colour and the command
-small; the current row a dark grey bar. At the foot: the orderlist from the shown voice's entry,
-the current row's first command spelled out, and **ORD 03 ROW 1A** (hex: the player's while the
-song plays, the cursor's while it is stopped). The other two voices are the **strips** on the
+the current row), the note at 2× and the instrument at 2× in the voice's colour, the command
+small, **except on the current row, where it is 2× too** (when it has one: the dark grey bar
+grows three columns to hold it); the current row a dark grey bar. At the foot: the orderlist from
+the shown voice's entry, the current row's first command spelled out, and **ORD 03 ROW 1A** (hex:
+the player's while the song plays, the cursor's while it is stopped). The other two voices are the **strips** on the
 right: a tall bar where a note sounds on that row of that voice's own pattern, a short one where
 none does, in the voice's colour (dark grey while the song mutes it).
 
@@ -704,11 +708,11 @@ the song stopped, only the voices you jam sound; the song's own notes never play
 
 ### PUNCH
 
-**FX on any song view** (STEP, TRACKER, ORDER, INSTR, TABLE) opens **PUNCH**: a page of six
+**FX on any song view** (STEP, TRACKER, ORDER, INSTR, TABLE), **or on LIVE while a song plays**, opens **PUNCH**: a page of six
 momentary effects for a playing song, played on the **note keys 1-6** (the leftmost six, the keys
 GLO's layer uses) as **held pads**. A pad works while its key is held and is undone exactly when
 it is let go; several can be held at once. Nothing is written into the song, the sound or the
-settings, and the song plays on under the page: **HOME** goes back to the song view, **SEQ** opens the song view used last over it (as from any view; HOME comes back to PUNCH), **PLAY** stops or plays the song as everywhere.
+settings, and the song plays on under the page: **HOME** goes back to the song view (or to LIVE, where PUNCH opened over it), **SEQ** opens the song view used last over it (as from any view; HOME comes back to PUNCH), **PLAY** stops or plays the song as everywhere.
 
 | Key | Pad | While held | Let go |
 |---|---|---|---|
@@ -842,7 +846,7 @@ The focus is on the tabs, the chip, a slot or EXPERT; the yellow tab (or title) 
 | K1 / K2 / K3 / K4 | as on the chip | age / DAC sloppiness / output thump / filter bleed (32 detents end to end) | the slot's Amount / A / B / Mix (32 detents end to end, [curved](#knob-curves)) |
 
 The slot in focus is the selected slot, the one SCL selects and the EDIT shortcut turns:
-SELECT onto a slot selects it (and the toast says so, SLOT MOD), and SCL on a slot moves the
+SELECT onto a slot selects it (and the popup says so), and SCL on a slot moves the
 focus with it. A profile changes from the next 10 ms tick, as its CC does (a chip reset, once
 the new chip is prepared, 70 to 110 ms later, the first 8580 after power-on about 150 ms:
 held notes attack again on the new chip); the
@@ -1581,8 +1585,10 @@ power-on starts as COMPUTER, so the installer always finds the FM-1.
 - **COMPUTER**: the FM-1 is a computer's USB device: USB-MIDI, the USB audio input, the
   Library, Live Link and installs.
 - **KEYBOARD**: the USB port hosts a class-compliant USB-MIDI keyboard, controller or synth,
-  plugged in directly or behind one hub. The FM-1 does not power the port: use a powered hub or a
-  powered OTG adapter. There is no computer meanwhile (no USB audio, USB-MIDI, Library or install
+  through a USB-C OTG adapter (USB-C plug, USB-A socket), directly or behind one USB-A hub. The
+  FM-1 does not power the port: an adapter with a charging socket, or a keyboard on batteries. A
+  USB-C dock or hub on a USB-C to USB-C cable does not work (it waits for a laptop's USB-C
+  negotiation). Experimental: not yet proven with a keyboard on a real FM-1 (hardware-test §47). There is no computer meanwhile (no USB audio, USB-MIDI, Library or install
   over USB); turn back to COMPUTER and the computer finds the FM-1 within about two seconds.
 - **Playing**: the device is one more MIDI input, through the same parser and routing as USB from
   a computer, TRS and Bluetooth (channels, MIDI learn, the clock). Its SysEx is ignored; nothing is
@@ -1939,6 +1945,9 @@ the font's own size. A view opens with a wipe from the top and
 closes with one from the bottom; CHIP, SCENE, and LIVE back from the menu, open behind a title
 card instead, and cut in under it in bands. M2's STEP view will be the default then; for M1 LIVE is.
 
-A change of octave, selected slot or algorithm shows a toast on the bottom line for
-1.5 s ("OCTAVE +1", "SLOT MOD", "MOD CHORUS"), whatever made it: a button, the menu or
-MIDI. A chip change shows "CHIP 8580" and sweeps raster colours down the border.
+A change of octave or algorithm shows a toast on the bottom line for
+1.5 s ("OCTAVE +1", "MOD CHORUS"), whatever made it: a button, the menu or MIDI. A change of the
+selected effect slot (SCL, or SELECT on CHIP) shows the large [popup](#value-popup) naming the slot
+and its effect (`MOD SLOT` over `CHORUS`, `FX SLOT` over `PING-PONG`; a slot with no effect says
+`OFF`) on every view that does not show the slot itself; LIVE's band and LAB's FX page do, and say
+nothing more. A chip change shows "CHIP 8580" and sweeps raster colours down the border.

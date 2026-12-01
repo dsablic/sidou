@@ -29,7 +29,11 @@ host of a class-compliant device, alone or behind one hub; while it hosts, there
 
 - While KEYBOARD, no USB audio, no USB-MIDI to a computer, no Live Link, no Library or install
   over USB. The row's name says which side the port is on.
-- The port is not powered by the FM-1: a powered hub or a powered OTG adapter.
+- The port is not powered by the FM-1, and its USB-C port only ever says it is a device: a USB-C
+  OTG adapter (ideally with a charging socket) makes the FM-1's side the host. A USB-C dock or hub
+  on a USB-C to USB-C cable stays silent even powered (it is the source, so the host side, until a
+  laptop's PD swaps roles; owner's FM-1, 2026-12-01). Shipped as experimental in 2.1 until a
+  keyboard is proven on a unit.
 - Enumeration blocks the main loop for up to seconds on a plug-in: the screen and the panel
   pause, the sound and the song player (interrupts) do not.
 - 4,496 bytes of flash, of the 13,448 bytes 2.1 started with; 736 bytes of RAM, made up by

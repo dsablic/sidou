@@ -23,6 +23,7 @@
 #define ASK_EDIT 8u
 #define ASK_MASTER 7u
 #define ASK_PARAM 0x40u
+#define ASK_SLOT 0x10u
 #define MENU_PART_BLANK 1u
 #define MENU_PART_TITLE 2u
 #define MENU_PART_HELP 4u

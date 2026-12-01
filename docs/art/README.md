@@ -1025,8 +1025,9 @@ layout, drawn after the screen-readability prototype's `trkNew`: **one voice at 
   on the current row, grey otherwise), the note at 2× (`C-4`, white; `---` a rest in dark grey,
   `===` a key off and `+++` a key on in grey; yellow on the current row), the instrument at 2× in
   the voice's colour (white on the bar; `..` none, dark grey) and the command small (`308`: the command and its
-  data, grey; `...` none, dark grey). **The current row is a dark grey bar** across columns 0-17,
-  the rests and blanks on it in grey so that they stay visible. Muted rows keep their colours;
+  data, grey; `...` none, dark grey), **except on the current row, where a command is at 2×** (white).
+  **The current row is a dark grey bar** across columns 0-17, three columns wider (to 20) when it
+  holds a command at 2×, the rests and blanks on it in grey so that they stay visible. Muted rows keep their colours;
   the header and strips show the mute. Each row's cells are the voice's own pattern's, from its orderlist entry.
 - **Columns 26 and 28, the other two voices as strips:** a bar a row, bottom-aligned in the row's 16
   pixels, **tall (12 px) where a note sounds on that row of that voice's own pattern, short (2 px)
@@ -1038,7 +1039,9 @@ layout, drawn after the screen-readability prototype's `trkNew`: **one voice at 
   spelled out in yellow (`V2 4 22 VIBRATO`); while a key auditions `I01 BASS`, the instrument and
   its name (and the bar shows the key's note and the instrument ghosted at 2× in the label role),
   and on the right
-  `ORD 03 ROW 1A` in hex (the position the old header said).
+  `ORD 03 ROW 1A` in hex (the position the old header said). While GLO's layer is on, rows 28-29
+  are LIVE's boxes **M1 M2 M3 S1 S2 S3** at 2× (see [LIVE](#live)) and the line and the position
+  give way.
 
 **The cursor.** The cursor is a voice and a row. **SELECT steps rows** (EDIT held: an 8-row page),
 **ALGORITHM steps the shown voice**, 1, 2, 3 and round, either way
@@ -1064,7 +1067,7 @@ does; **a step of the bar alone redraws only its two rows and the footer** (`bui
 checks the canvas against a whole build at every row of a page, with every voice shown and a
 voice muted), and only the rows built are compared with the grid, their changed cells going out
 top first within 200 cells a frame (`SONG_VIEW_FRAME_CELLS`) less what the screen's layers take.
-The bar's grey covers 18 columns, not the row: a step repaints two bars, so the width is what it
+The bar's grey covers 18 columns (21 with a 2× command), not the row: a step repaints two bars, so the width is what it
 costs (25 columns made the step 100 cells and the playing frame 36k instructions against its 28k
 bound). The canvas holds the characters of the large text's pieces (`grid_canvas`). Measured in
 fm1-emu over 30 s of each (`the_tracker_stays_within_its_budgets_while_a_song_plays`):

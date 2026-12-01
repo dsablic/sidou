@@ -89,7 +89,12 @@ typedef struct {
     uint32_t beat_until;
 } live_view;
 
+#define LIVE_VIEW_GLO_BOXES 6u
+#define LIVE_VIEW_GLO_STEP 5u
+
 extern const view live_view_view;
+const char* live_view_glo_box(uint32_t i);
+uint8_t live_view_glo_attr(const theme* th, uint32_t mutes, uint32_t i);
 void live_view_buttons(live_view* lv, uint32_t held);
 void live_view_arp_text(const live* l, uint32_t k, char* buf);
 

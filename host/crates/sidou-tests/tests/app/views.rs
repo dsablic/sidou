@@ -1268,7 +1268,7 @@ fn a_change_of_octave_slot_or_algorithm_shows_a_toast() {
     open_once_the_menu_settles(&mut ui, VIEWS_MENU_STATUS);
     ui.press(PANEL_BTN_SCL);
     ui.frame();
-    assert_eq!(ui.toast().as_deref(), Some("SLOT MOD"));
+    assert_eq!(ui.toast(), None, "the slot is a popup, not a toast");
     ui.rig.cc(mod_algorithm_cc, mod_chorus);
     ui.frame();
     assert_eq!(ui.toast().as_deref(), Some("MOD CHORUS"));

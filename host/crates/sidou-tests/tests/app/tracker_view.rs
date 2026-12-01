@@ -196,27 +196,35 @@ fn the_rows_show_the_shown_voices_pattern_from_the_cursors_entry() {
     assert_eq!(s.ui.small(upper_cell_row(4) + 1, 0, 2), "00");
     assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "C-4");
     assert_eq!(s.ui.big(upper_cell_row(4), 10, 2, 2), "01");
-    assert_eq!(s.ui.small(upper_cell_row(4) + 1, 15, 3), "308");
+    assert_eq!(
+        s.ui.big(upper_cell_row(4), 15, 2, 3),
+        "308",
+        "the bar's command is at 2x"
+    );
     assert_eq!(s.ui.big(upper_cell_row(5), 3, 2, 3), "===");
     assert_eq!(s.ui.big(upper_cell_row(5), 10, 2, 2), "..");
     assert_eq!(s.ui.big(upper_cell_row(6), 3, 2, 3), "+++");
     assert_eq!(s.ui.big(upper_cell_row(7), 3, 2, 3), "---");
     assert_eq!(s.ui.big(upper_cell_row(8), 3, 2, 3), "G-4");
-    assert_eq!(s.ui.small(upper_cell_row(8) + 1, 15, 3), "422");
+    assert_eq!(
+        s.ui.small(upper_cell_row(8) + 1, 15, 3),
+        "422",
+        "off the bar it is small"
+    );
     assert_eq!(
         s.ui.small(upper_cell_row(11) + 1, 0, 2),
         "07",
         "the 12th row"
     );
     for r in [upper_cell_row(4), upper_cell_row(4) + 1] {
-        for c in 0..TRACKER_VIEW_BAND_W as usize {
+        for c in 0..TRACKER_VIEW_BAND_BIG_W as usize {
             assert_eq!(
                 u32::from(attr(&s.ui, c, r) >> 4),
                 u32::from(t.cursor),
                 "({c}, {r})"
             );
         }
-        for c in TRACKER_VIEW_BAND_W as usize..30 {
+        for c in TRACKER_VIEW_BAND_BIG_W as usize..30 {
             assert_eq!(
                 u32::from(attr(&s.ui, c, r) >> 4),
                 u32::from(t.bg),
@@ -412,7 +420,7 @@ fn an_applied_edit_refreshes_the_stopped_trackers_rows() {
     settle(&mut s.ui);
     assert_eq!(s.ui.big(upper_cell_row(4), 3, 2, 3), "D-4");
     assert_eq!(s.ui.big(upper_cell_row(4), 10, 2, 2), "02");
-    assert_eq!(s.ui.small(upper_cell_row(4) + 1, 15, 3), "422");
+    assert_eq!(s.ui.big(upper_cell_row(4), 15, 2, 3), "422");
     assert_eq!(s.ui.small(28, 0, 15), "V1 4 22 VIBRATO");
 }
 

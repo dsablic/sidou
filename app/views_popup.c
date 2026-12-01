@@ -171,6 +171,12 @@ int popup_text(void* ctx, uint32_t ask, char* name, char* value, uint32_t* fill,
     if (curtain(v) || learn_view_is_open(&v->learn)) {
         return 0;
     }
+    if ((ask & (ASK_BASE | ASK_PARAM | ASK_SLOT)) == (ASK_BASE | ASK_SLOT)) {
+        uint32_t k = l->fx_select % LIVE_SLOTS;
+        views_join(name, SCREEN_POPUP_TEXT, SLOT_NAMES[k], " SLOT");
+        views_join(value, SCREEN_POPUP_TEXT, views_algorithm_name(k, l->slot[k][LIVE_SLOT_ALGORITHM]), "");
+        return 1;
+    }
     if (ask & ASK_PARAM) {
         return param_text(v, ask & (ASK_PARAM - 1u), name, value, fill, max);
     }

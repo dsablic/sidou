@@ -4287,6 +4287,48 @@ fn the_step_view_held_locked_dice_and_playing_match_their_goldens() {
 }
 
 #[test]
+fn glo_shows_its_boxes_on_the_song_views_and_scl_names_the_slot_in_a_popup_as_goldens() {
+    let Some((build, fw)) = common::build_and_firmware("the GLO foot and SCL popup test") else {
+        return;
+    };
+    for (view, symbol, name) in [
+        (0, "step_view_view", "step-glo"),
+        (1, "tracker_view_view", "tracker-glo"),
+        (2, "song_pages_order_view", "order-glo"),
+    ] {
+        let mut m = booted(&fw);
+        for _ in 0..=view {
+            press(&mut m, SEQ);
+            settle(&mut m, &fw);
+        }
+        assert_eq!(top_view(&mut m, &fw), fw.symbol(symbol));
+        m.key(GLO, true);
+        m.run_ms(30);
+        m.key(KEY0 + 1, true);
+        m.run_ms(30);
+        m.key(KEY0 + 1, false);
+        m.key(KEY0 + 3, true);
+        m.run_ms(30);
+        m.key(KEY0 + 3, false);
+        m.run_ms(200);
+        to_mid_frame(&mut m, &fw);
+        compare_golden(&build, name, &m.soc.lcd.fb, &[]);
+        m.key(GLO, false);
+    }
+    let mut m = booted(&fw);
+    open_status(&mut m, &fw);
+    press(&mut m, SCL);
+    m.run_ms(300);
+    to_mid_frame(&mut m, &fw);
+    compare_golden(
+        &build,
+        "status-slot",
+        &m.soc.lcd.fb,
+        &[STATUS_VERSION_CELLS],
+    );
+}
+
+#[test]
 fn the_tracker_dice_frame_matches_its_golden_and_a_turn_without_a_roll_leaves_the_rows() {
     let Some((build, fw)) = common::build_and_firmware("the TRACKER DICE golden test") else {
         return;
@@ -4614,21 +4656,17 @@ fn applied_song_edits_refresh_the_tracker_before_and_after_playback() {
         m.run_ms(200);
         assert_eq!(m.soc.read32(hook + HOOK_GO), 0, "the edit was taken");
         let grid = fw.symbol("cells");
-        let ch = grid + sidou_sys::ilp32::grid::ch as u32;
         let src = grid + sidou_sys::ilp32::grid::src as u32;
         const ROW0_BIG_CELL_ROW: u32 = 11;
-        const ROW0_COMMAND_CELL_ROW: u32 = 12;
         let cols = GRID_COLS as u32;
         let mut big = |col: u32, n: u32| -> Vec<u8> {
             (0..n)
                 .map(|i| m.soc.read8(src + ROW0_BIG_CELL_ROW * cols + col + 2 * i))
                 .collect()
         };
-        let note = big(3, 3);
-        let instrument = big(10, 2);
-        let cmd: Vec<u8> = (0..3)
-            .map(|i| m.soc.read8(ch + ROW0_COMMAND_CELL_ROW * cols + 15 + i))
-            .collect();
+        let note = big(sidou_sys::TRACKER_VIEW_NOTE_COL, 3);
+        let instrument = big(sidou_sys::TRACKER_VIEW_INS_COL, 2);
+        let cmd = big(sidou_sys::TRACKER_VIEW_CMD_COL, 3);
         assert_eq!(note, b"D-4", "played first: {played}");
         assert_eq!(instrument, b"01", "played first: {played}");
         assert_eq!(cmd, b"422", "played first: {played}");
@@ -4668,8 +4706,11 @@ fn tracker_edits_from_the_panel_are_readable_and_bounded() {
     const EDITED_ROW_BIG_CELL_ROW: u32 = 13;
     let command: Vec<_> = (0..3)
         .map(|i| {
-            m.soc
-                .read8(src + EDITED_ROW_BIG_CELL_ROW * GRID_COLS as u32 + 15 + 2 * i)
+            m.soc.read8(
+                src + EDITED_ROW_BIG_CELL_ROW * GRID_COLS as u32
+                    + sidou_sys::TRACKER_VIEW_CMD_COL
+                    + 2 * i,
+            )
         })
         .collect();
     assert_eq!(command, b"423", "every encoder detent must reach the model");

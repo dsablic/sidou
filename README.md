@@ -73,7 +73,7 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   spread a number of hits evenly over it (Bjorklund's rhythms) as real steps, and RATCHET plays a
   picked step two to four times in its row (a shared copy of its instrument that GoatTracker
   plays too).
-- **Punch a playing song.** FX on any song view opens PUNCH, whose first six note keys are held
+- **Punch a playing song.** FX on any song view, or on LIVE while a song plays, opens PUNCH, whose first six note keys are held
   pads, several at once: MUTE, FILTER SLAM (the filter shut at full resonance), PITCH DIVE (a
   tape stop, an octave down in half a second), STUTTER (the beat repeats; let go, the song is
   where it would have been), ECHO THROW (sent into a delay whose echoes ring on after) and CHIP
@@ -157,10 +157,11 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   Bluetooth MIDI keyboard you pick on DEVICES: it pairs when the keyboard asks, keeps the bond and
   connects again after a power cycle or when the keyboard comes back in range. It is off by
   default, and while it is off the radio never starts.
-- **Plug in a USB keyboard.** Set SETTINGS' USB to KEYBOARD and the FM-1's port hosts a
-  class-compliant USB-MIDI keyboard, controller or synth, directly or behind a hub (a powered hub
-  or OTG adapter: the FM-1 does not power the port); the toast names it, and it plays like any
-  MIDI input. Every power-on starts as COMPUTER, so installs always find the FM-1.
+- **Plug in a USB keyboard (experimental).** Set SETTINGS' USB to KEYBOARD and the FM-1's port
+  hosts a class-compliant USB-MIDI keyboard, controller or synth through a USB-C OTG adapter
+  (one with a charging socket powers it: the FM-1 does not); the toast names it, and it plays
+  like any MIDI input. USB-C docks and hubs on a USB-C cable do not work; not yet proven with a
+  keyboard on a real FM-1. Every power-on starts as COMPUTER, so installs always find the FM-1.
 - **Record over USB.** The FM-1 is also a USB audio input, with no driver, on a computer or an
   iPad: a DAW records what the line out plays, in stereo at 44.1 kHz, over the same cable
   as USB-MIDI.
@@ -221,8 +222,8 @@ On LIVE:
 | PRESETS | the preset (DICE after the fourth) |
 | SELECT / ALGORITHM | the knob page (TONE, DIST, MOD, FX) / the chip profile (the 6581s and the 8580) or the effect's algorithm |
 | EDIT held + K1 to K4 | the selected effect slot's amount, A, B and mix |
-| SCL | the next effect slot |
-| ENV / LFO / FX | open LAB at its envelope, modulation or effects page (FX on a song view: PUNCH, six held effect pads on the first six keys) |
+| SCL | the next effect slot (a popup names it and its effect where the slot is not on screen) |
+| ENV / LFO / FX | open LAB at its envelope, modulation or effects page (FX on a song view, or on LIVE while a song plays: PUNCH, six held effect pads on the first six keys) |
 | MASTER | volume |
 | SEQ | the song views, back to the one you used last; again: STEP, TRACKER, ORDER, INSTR, TABLE |
 | PLAY / REC | play and stop the song (with a `.sid` tune loaded, the tune; EDIT held pauses it; on ORDER while it plays, another entry is queued for the bar's end) / record mode |
