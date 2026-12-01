@@ -469,7 +469,7 @@ fn a_chance_below_one_hundred_is_marked_in_tracker() {
     s.ui.press(PANEL_BTN_SEQ);
     settle(&mut s.ui);
     assert_eq!(s.ui.top(), "TRACKER");
-    let row_of = |u: usize| 3 + 2 * (u + 4);
+    let row_of = |u: usize| 3 + 2 * (u + 4) + 1;
     let col = TRACKER_VIEW_CHANCE_COL as usize;
     assert_eq!(ch(&s.ui, col, row_of(3)), b'%');
     let th = unsafe { &*theme_get(u32::from(s.ui.live().theme)) };

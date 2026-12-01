@@ -3,7 +3,7 @@
 
 use sidou_sys::*;
 
-use crate::song_view::{attr, open_tracker, Song, SWING_COL};
+use crate::song_view::{attr, open_tracker, Song};
 use crate::step_view::{
     groove, groove_turn, hold, leave_groove, locks, loop_song, notes_col, open_step, pattern,
     popup, release, settle, step, tap, th,
@@ -200,11 +200,10 @@ fn the_old_chords_set_no_swing_no_euclid_and_no_ratchet() {
         s.ui.up(PANEL_BTN_EDIT);
         settle(&mut s.ui);
         assert_ne!(pattern(&s, 0)[0][2], CMD_FUNKTEMPO, "tracker {tracker}");
-        let (row, col, untagged) = if tracker {
-            (2, SWING_COL, "    ")
-        } else {
-            (1, SONG_VIEW_TEMPO_COL as usize, "BPM ")
-        };
-        assert_eq!(s.ui.small(row, col, 4), untagged, "tracker {tracker}");
+        assert_eq!(
+            s.ui.small(1, SONG_VIEW_TEMPO_COL as usize, 4),
+            "BPM ",
+            "tracker {tracker}"
+        );
     }
 }

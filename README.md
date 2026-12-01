@@ -61,7 +61,7 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   the rest, and INSTR says what each table pointer plays (`PUL +0 +4 +7`). REC records the keys and the filter knobs while the song plays, each note where you
   played it against what you heard, and parameter locks are on STEP, with a chance for each step;
   a held step sounds with its locks, and a held step and FX slides it into the next note, a held
-  step and ENV accents it. TABLE's ARP helper writes arpeggios as wavetable rows, and the
+  step and ENV accents it. ENV copies a page of steps (held: the whole pattern) and LFO pastes it onto any lane and page, locks and all, and EDIT+LFO undoes the paste. TABLE's ARP helper writes arpeggios as wavetable rows, and the
   keys play the draft before you save it. MUTATE, DICE (density, range, scale, rhythm and a root
   for each lane) and a filter sweep write patterns in STEP and TRACKER; a lane given the ARP role
   rolls chords (shared wavetable chord programs, C64 style), an ACID lane a bassline with
@@ -79,6 +79,10 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   where it would have been), ECHO THROW (sent into a delay whose echoes ring on after) and CHIP
   SWAP (the song on the other SID model). Each is undone the moment its key is let go, and
   nothing is written into the song ([punch a playing song](docs/manual/punch.md)).
+- **Queue the next part on the bar.** On ORDER, while the song plays, PLAY on another entry
+  queues it: every voice goes there at the end of the bar (or of the pattern, if sooner), on the
+  beat, with an external clock too. ORDER marks it NEXT and STEP and TRACKER say `NEXT 05` until
+  it starts; PLAY on it again, or on the playing entry, stops.
 - **Keep GoatTracker 2 songs.** SAVE writes a `.sng` to the device's flash. Power loss does not
   corrupt it.
 - **Play `.sid` tunes.** SIDOU's own 6502 plays PSID tunes (one or two SIDs, PAL or NTSC) from
@@ -221,7 +225,7 @@ On LIVE:
 | ENV / LFO / FX | open LAB at its envelope, modulation or effects page (FX on a song view, or on LIVE while a song plays: PUNCH, six held effect pads on the first six keys) |
 | MASTER | volume |
 | SEQ | the song views, back to the one you used last; again: STEP, TRACKER, ORDER, INSTR, TABLE |
-| PLAY / REC | play and stop the song (with a `.sid` tune loaded, the tune; EDIT held pauses it) / record mode |
+| PLAY / REC | play and stop the song (with a `.sid` tune loaded, the tune; EDIT held pauses it; on ORDER while it plays, another entry is queued for the bar's end) / record mode |
 | SAVE | in the menu: opens the highlighted item; in a song view: saves the song |
 | HOME | the menu from LIVE, back one view elsewhere (settings are under SETTINGS in the menu) |
 

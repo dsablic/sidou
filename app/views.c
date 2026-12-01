@@ -709,7 +709,6 @@ int curtain(const views* v) {
     return top == &boot_view || top == &help_view_view;
 }
 
-#define HOME_HELP_MS 600u
 
 __attribute__((noinline, unused)) static void home_go(views* v) {
     const view* from = screen_top(&v->s);
@@ -908,7 +907,7 @@ void views_flow(views* v, uint32_t now_ms) {
         return;
     }
     if (v->p->held >> PANEL_BTN_HOME & 1u) {
-        if (v->home_down == 1u && now_ms - v->home_at >= HOME_HELP_MS && !curtain(v) &&
+        if (v->home_down == 1u && now_ms - v->home_at >= VIEWS_LONG_PRESS_MS && !curtain(v) &&
             screen_top(&v->s) != &learn_view_view) {
             uint32_t arg;
             uint32_t card = help_card_of(v, &arg);
@@ -1503,6 +1502,10 @@ void views_frame(views* v, uint32_t now_ms) {
         tell(v);
     }
     learn_view_frame(&v->learn, &v->s, now_ms);
+    step_view_run(&v->step, &v->s);
+    if (v->song.gen.lone.waiting && v->p) {
+        step_view_hold(&v->step, &v->s, v->p->held, now_ms - v->step.lone_at >= VIEWS_LONG_PRESS_MS);
+    }
     if (v->home_down | v->help.done | v->tour) {
         views_flow(v, now_ms);
     }
@@ -1534,7 +1537,7 @@ void views_frame(views* v, uint32_t now_ms) {
         lab_lift(v);
     }
     v->live.mutes = (uint8_t)song_view_mutes(&v->song);
-    v->song.glo = v->p ? (uint8_t)glo_on(v->p) : 0u;
+    v->song.glo = v->p && glo_on(v->p) ? (uint8_t)(SONG_VIEW_GLO_ON | song_view_mutes(&v->song)) : 0u;
     live_view_tap(&v->live, top == &live_view_view);
     scene_view_tap(&v->scene, top == &scene_view_view);
     if (v->sc) {

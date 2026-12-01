@@ -284,22 +284,20 @@ while GLO's layer is on (held or latched) the bottom band becomes the layer: `GL
 `GLO LATCHED`) and six boxes at 2×, **M1 M2 M3 S1 S2 S3**, red when a mute is on and yellow when a
 solo is. **STEP, TRACKER and ORDER show the same boxes** at their foot while GLO's layer is on
 (rows 27-28 on STEP, replacing the second row of pads; rows 28-29 on TRACKER and ORDER, replacing
-the foot's lines), drawn by the same code; they go when GLO does.
+the foot's lines, the position included), drawn by the same code; they go when GLO does.
 
-TRACKER's header (rows 0-1), all at 2×: the shown voice **V1** in its colour (light red, cyan,
-light green), its pattern **P03** (hex), MUT, SOL or REC, a play mark or a stop square and the
-tempo in BPM, three digits at the right (the frame rate times the play routine's calls a frame,
-over the calls a row and the rows a beat, 4; funktempo's two speeds averaged: tempo 6 on PAL is
-125.3 BPM, shown 125); the song's [swing](#the-groove-page) tag (`SHUF`) sits on row 2 under
-the play mark while the song swings, and a REC that shares the header with MUT or SOL stays small
-there. Row 2 numbers the strips. The rows: 12 pattern rows of two cell rows, each its number small
-(yellow on the current row), then at 2× the note, the instrument (in the voice's colour) and the
-command with its two data digits (an empty command is three small dots); the current row a dark
-grey bar after its number. At the foot: the orderlist from
-the shown voice's entry, **ORD 03 ROW 1A** (hex: the player's while the song plays, the cursor's
-while it is stopped) with its two numbers at 2×, and on the last row the current row's first
-command spelled out (small: the longest name, SET SUSTAIN/RELEASE, takes 19 characters), which
-gives way to the instrument's name (`I01 SAW LEAD`) while a key is held. The other two voices are the **strips** on the
+TRACKER's header (rows 0-1): the shown voice **V1** at 2× in its colour (light red, cyan, light
+green), its pattern **PAT 03** at 2× (hex; **NEXT 05** in yellow while ORDER has an entry
+[queued](#the-next-entry-queued-on-the-bar), and STEP's header the same), a play mark or a stop square, the tempo in BPM small (the
+frame rate times the play routine's calls a frame, over the calls a row and the rows a beat, 4;
+funktempo's two speeds averaged: tempo 6 on PAL is 125.3 BPM, shown 125), under it the song's
+[swing](#the-groove-page) (`BPM` while straight) and REC in red. Row 2
+numbers the strips. The rows: 12 pattern rows of two cell rows, each its number small (yellow on
+the current row), the note at 2× and the instrument at 2× in the voice's colour, the command
+small, **except on the current row, where it is 2× too** (when it has one: the dark grey bar
+grows three columns to hold it); the current row a dark grey bar. At the foot: the orderlist from
+the shown voice's entry, the current row's first command spelled out, and **ORD 03 ROW 1A** (hex:
+the player's while the song plays, the cursor's while it is stopped). The other two voices are the **strips** on the
 right: a tall bar where a note sounds on that row of that voice's own pattern, a short one where
 none does, in the voice's colour (dark grey while the song mutes it).
 
@@ -332,6 +330,8 @@ HELD STEP frame (`HELD STEP 22`).
 | Step held + FX | **SLIDE** on that step, on and off (toast `SLIDE ON`, `SLIDE OFF`; a lock: the yellow notch): the note's gate is held through the rows up to the next note, GoatTracker's hard restart skipped, and the next note glides from this pitch over 4 frames, as a 303's slide |
 | Step held + ENV | **ACCENT** on that step, on and off (`ACCENT ON`, `ACCENT OFF`): for its row the cutoff is 384 higher, the resonance 4 higher (each clamped) and the voice's sustain full |
 | Step held + LFO | clears that step's locks, its chance, its SET, its slide, its accent and its ratchet |
+| ENV (no step held, on a pattern page) | **COPY** the shown lane's 16 steps of this page (a last page shorter than 16 copies the steps it has): the toast says `COPIED 16 STEPS`. Held past 0.6 s (as HOME's help) it copies the lane's **whole pattern** instead: `COPIED PAT 0A` (its number in hex). A step is its row (note, instrument, command and data, so a ratchet, which is the row's instrument, and a SET, which is the row's `7XY`, come along) and every LOCK on it (chance, slide and accent too). The clipboard holds one copy, kept until power-off, in a lane of any pattern and of any song; a pattern whose locks do not fit it (96) is refused, `TOO MANY LOCKS`, not cut |
+| LFO (no step held, on a pattern page) | **PASTE**: a page copy replaces the shown lane's shown page (rows and locks; a page cut off by a shorter pattern pastes the steps that exist: `PASTED 8 STEPS`), a pattern copy replaces the shown lane's whole pattern, its length too (`PASTED`). Nothing copied: `NOTHING COPIED`. The rows go in one a frame like any STEP edit; it runs to the end if you leave STEP |
 | EDIT + ARP | **MUTATE**: two small changes to the lane's pattern, a note nudged to the next note of the scale or taken away, or a ghost step of the scale added; toast `MUTATED`. Either finger may land first (ARP first leaves the lane's gate as it was) |
 | EDIT + SCL | **DICE**: a new pattern for the lane, notes of the scale on a rhythm grid; toast `NEW PATTERN`. The roll is made when SCL is let go, unless a knob was turned (or another button pressed) while it was held. It is the same chord whichever lands first: SCL alone on STEP waits for EDIT, and selects the next effect slot (as everywhere) when it is let go, or as soon as another control is used while it is down |
 | EDIT + SCL held + K1 | DICE's **density**: `SPARSE`, `LIGHT`, `MEDIUM` (the default, what DICE always rolled), `BUSY`, `FULL` (a note on every step); the frame shows it at 2x, the popup too |
@@ -341,7 +341,7 @@ HELD STEP frame (`HELD STEP 22`).
 | EDIT + SCL held + PRESETS | the selected lane's **role**: `AUTO` (the default), `DRUMS`, `BASS`, `BASS+DRUMS`, `ACID`, `ARP`, `LEAD`, `NONE`, a detent a step, stopping at the ends. The frame says it small beside the root (`PRE ROLE`), the popup large; it goes into the song's `SCNE` chunk ([song format](song-format.md)), the other lanes `AUTO` if the song had none. It steers DICE (below, **Roles**) and RED MOON RITE. A turn spoils the roll, as K1-K4's do, and the lane's instrument stays |
 | EDIT + SCL held + a note key | the selected lane's **root**, the note DICE and MUTATE build on (a step key too: it toggles nothing then); the frame says `ROOT` and the note. The key sounds nothing and does not spoil the roll: letting SCL go still rolls, on the new root. Roots are not saved (C-3 when a song loads) |
 | EDIT + ENV | **SWEEP**: a filter sweep on the lane's pattern, GoatTracker's `C` command (FILTER CUTOFF) every second row from the first, `10` to `F0` or `F0` to `10` (the seed picks; toast `SWEEP UP` or `SWEEP DOWN`). A row that has a command keeps it; the sweep writes only empty command cells, one row a turn, and undo steps back one cell. It moves the filter of every voice routed through it (the instrument's filter table or a LOCK), as in GoatTracker |
-| EDIT + LFO | undoes the last cell edit, then redoes it (one step, as TRACKER's; the help card says E+LFO ONE UNDO); either finger may land first |
+| EDIT + LFO | undoes the last cell edit, then redoes it (one step, as TRACKER's; the help card says E+LFO ONE UNDO); either finger may land first. Right after a paste it undoes the whole paste, rows, locks and a pattern's length (once: there is no redo of a paste); any edit after the paste makes it the last cell edit again |
 | Keys 17-27 | audition, as in the other song views |
 | GLO + a step key | the mute or solo of the layer; no step toggles |
 
@@ -548,6 +548,18 @@ toasts: **SAVING**, **SONG FULL**, **INVALID EDIT**, or **WAITING** while anothe
 While a save runs the header says **SAVING** and edits are refused (see [SONG](#song)); an edit
 that would take the song past 65,536 bytes saved says **SONG FULL**.
 
+### The next entry, queued on the bar
+
+On ORDER, while the song plays, **PLAY with the cursor on another entry queues it**: the entry
+starts at the end of the current bar (4 × `ROWS/BEAT` on the [MIDI page](#the-midi-page), 16
+rows by default, counted on the shown voice's pattern as LIVE's beat counts them) or at the end
+of that pattern if it comes first. All three voices go to the entry, as ORDER's PLAY from it would start them,
+on the exact call the bar ends on, so the beat does not slip; with an external MIDI clock the
+clock keeps the time. ORDER marks the queued entry **NEXT** and STEP's and TRACKER's headers say
+**NEXT 05** in yellow until it starts. A second PLAY on another entry replaces the queue; PLAY on
+the queued entry or on the playing one stops the song, and a stop (MIDI STOP too) drops the
+queue. Song edits wait (`WAITING`) while an entry is queued, and go in once it starts.
+
 ### ORDER, INSTR and TABLE
 
 SEQ cycles **STEP → TRACKER → ORDER → INSTR → TABLE → STEP**.
@@ -563,7 +575,7 @@ refusals use the large toast. K1/K2 show the actual edited value in the value po
 | ORDER | K1 / K2 | changes the entry's value / kind (pattern, repeat, transpose) |
 | ORDER | EDIT + PRESETS | clockwise inserts an entry; counter-clockwise deletes it |
 | ORDER | ARP | sets the restart to the cursor's entry |
-| ORDER | PLAY | plays from the selected subtune and cursor entry; again stops |
+| ORDER | PLAY | plays from the selected subtune and cursor entry; while it plays, on another entry, **queues** that entry for the bar's end ([below](#the-next-entry-queued-on-the-bar)); on the playing entry or the queued one it stops |
 | INSTR | PRESETS | selects instrument 01–3F |
 | INSTR | SELECT | selects one of the nine parameters, then a character of its 16-byte GT2 name; with EDIT held, 8 (ATK/DEC to 1ST WAVE, then the same character on the name's other line) |
 | INSTR | K1 / K2 | coarse (16) / fine (1) adjustment of the selected byte or name character |
@@ -575,6 +587,7 @@ refusals use the large toast. K1/K2 show the actual edited value in the value po
 | TABLE | ARP | on the WAVE table: opens the [ARP helper](#arp-helper) on the arpeggio at the cursor row (a new one on a blank row; **NOT AN ARP** when the rows are anything else, **WAVE TABLE ONLY** elsewhere) |
 
 ORDER shows one voice's decoded entries at 2×; the other two have compact raw-hex summaries.
+While the song plays, the shown voice's playing entry has a play mark (▶) beside it.
 Repeats use `R0` for 16 times; transpose `-10` means minus 16 semitones (hex), not minus zero.
 Choosing an unheld pattern creates an empty 64-row pattern before publishing its reference;
 the whole request is checked against the serialized-size cap first. Invalid repeat/transpose

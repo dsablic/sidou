@@ -48,7 +48,7 @@ static const char* const EXPERT_LINES[] = {"SELECT\0FOCUS", "ALG\0PAGE",     "K1
 static const char* const STEP_LINES[] = {
     "KEYS 1-16\0STEP", "STEP+K\0LOCK",   "SELECT\0LANE",    "ALG\0PAGE",
     "PRESETS\0INSTR",  "ARP\0GATE",      "E+LFO\0ONE UNDO", "E+ARP\0MUTATE",
-    "E+SCL\0DICE",     "SCL+K\0DICE SET", "SCL+KEY\0ROOT",   "E+ENV\0SWEEP",
+    "E+SCL\0DICE",     "E+ENV\0SWEEP",    "ENV\0COPY",        "LFO\0PASTE",
     "REC\0RECORD",    "SEQ\0NEXT VIEW", "SAVE\0SONG",      "HOME\0BACK"};
 static const char* const STEP_HELD_LINES[] = {
     "K1\0CUTOFF LOCK", "K2\0RESO LOCK",  "K3\0PULSE LOCK", "K4\0WAVE SET",
@@ -83,7 +83,7 @@ static const char* const TRACKER_REC_LINES[] = {
 static const char* const ORDER_LINES[] = {
     "SELECT\0ENTRY",  "E+SELECT\0PAGE", "ALG\0TUNE/VOICE", "K1\0VALUE",
     "K2\0KIND",       "E+PRE\0INS/DEL", "ARP\0RESTART",    "KEYS\0AUDITION",
-    "PLAY\0FROM HERE", "FX\0PUNCH",      "SEQ\0NEXT VIEW", "SAVE\0SONG",
+    "PLAY\0HERE/NEXT", "FX\0PUNCH",       "SEQ\0NEXT VIEW", "SAVE\0SONG",
     "HOME\0BACK"};
 static const char* const INSTR_LINES[] = {
     "SELECT\0PARAM",  "E+SELECT\0PAGE", "PRESETS\0INSTR",  "K1\0COARSE",

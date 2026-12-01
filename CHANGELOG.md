@@ -9,6 +9,19 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **The next entry, queued on the bar.** On ORDER, while the song plays, PLAY with the cursor on
+  another entry queues it: all three voices go to it at the end of the current bar (16 rows, 4 ×
+  the rows a beat, on the shown voice's pattern) or at the end of that pattern if it comes first,
+  on the exact call the bar ends on, so the beat does not slip, with an external MIDI clock too.
+  ORDER marks the playing entry (▶) and the queued one (NEXT); STEP's and TRACKER's headers say
+  `NEXT 05` until it starts. A second PLAY on another entry replaces the queue, PLAY on the
+  queued or the playing entry stops, and a stop drops the queue. 1,376 bytes of flash.
+- **Copy and paste in STEP.** With no step held, ENV copies the shown lane's page of 16 steps
+  (`COPIED 16 STEPS`); held past 0.6 s it copies the whole pattern (`COPIED PAT 0A`). LFO pastes:
+  a page onto the shown lane and page, a pattern over the shown lane's pattern, its length
+  included (`PASTED`, `PASTED 8 STEPS` where a shorter pattern ends, `NOTHING COPIED` with
+  nothing copied). A step comes with its locks, its ratchet and its SET. EDIT+LFO right after a
+  paste undoes all of it, rows, locks and length. One copy is kept until power-off.
 - **A USB keyboard on the FM-1's own port.** SETTINGS' new last row, USB, is COMPUTER or
   KEYBOARD. KEYBOARD hosts a class-compliant USB-MIDI keyboard, controller or synth, plugged in
   directly or behind one hub (a powered hub or a powered OTG adapter: the FM-1 does not power the
@@ -36,14 +49,12 @@ All notable changes are documented here. The format follows
 - **GLO shows its layer on STEP, TRACKER and ORDER.** While GLO is held or latched, the foot of
   those views shows LIVE's boxes at 2x, **M1 M2 M3 S1 S2 S3**, lit red for a mute and yellow for a
   solo (LIVE's drawing, shared).
-- **TRACKER reads at 2x where it is played.** A command (`422`), the header's tempo and the
-  footer's `ORD 03 ROW 1A` move from the 1x font to 2x (an empty command stays three small dots:
-  nothing to read, and a page of 2x dots would not fit the frame budget). To make room the
-  header's `PAT 04` is `P04`, the tempo's `BPM` caption is gone (the number says it) and the swing
-  tag moves to row 2, the row's bar starts after its number (the number stays yellow), and the
-  command's name and the held key's instrument share the foot's last row (the instrument wins
-  while a key is held). The change budgets hold (a bar step 94 cells of 104, SIDOU LOOP playing
-  26.5k instructions a frame of 26.6k); 720 bytes of flash for the track.
+- **TRACKER's command is 2x on the bar.** The current row's command (`422`) is drawn at 2x like
+  its note and instrument, the bar growing to hold it (three columns wider on a row that has one);
+  the other rows keep it small. The row layout, `PAT 04` and the BPM caption are as before. The
+  footer's `ORD xx ROW xx` stays at 1x: at 2x its row digits are one more screen window a bar
+  step, which took SIDOU LOOP's playing frame to 26.9k instructions against its 26.6k bound
+  (design notes); SIDOU LOOP playing is 25.9k (main 25.8k).
 - **felucca-bsp `fdd709fd`** (from `18eadadb`): a computer that stops reading SIDOU's USB MIDI
   (no app has the port open) no longer gets a stale burst of notes, clock and frames when an app
   opens it again: what waits is dropped after 50 ms, as Felucca does (`4649f1e`, `7f86288`); a

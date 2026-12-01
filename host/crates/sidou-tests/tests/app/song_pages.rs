@@ -6,7 +6,7 @@ use std::ffi::{c_void, CStr};
 use sidou_sys::*;
 use sidou_tests::song::{kit_instr, SngSpec, Song as Model};
 
-use crate::song_view::{open_tracker, pattern_tag, settle, Call, Song};
+use crate::song_view::{open_tracker, settle, Call, Song};
 use crate::views::Ui;
 
 const PANEL_ENC_K2: u32 = SONG_PAGES_ENC_K2;
@@ -984,7 +984,7 @@ fn selected_subtune_drives_play_and_tracker_but_playback_uses_the_actual_subtune
         settle(&mut h.ui);
     }
     assert_eq!(h.ui.top(), "TRACKER");
-    assert_eq!(pattern_tag(&h.ui), "P02");
+    assert_eq!(h.ui.big(0, 5, 2, 6), "PAT 02");
     h.f.st.state = SONG_T_PLAYING as u8;
     h.f.st.order_pos = [0; 3];
     h.f.st.row = [0; 3];
@@ -1002,15 +1002,15 @@ fn selected_subtune_drives_play_and_tracker_but_playback_uses_the_actual_subtune
     h.ui.press(PANEL_BTN_REC);
     settle(&mut h.ui);
     assert_eq!(
-        pattern_tag(&h.ui),
-        "P00",
+        h.ui.big(0, 5, 2, 6),
+        "PAT 00",
         "REC records: the playing subtune's pattern (ergonomics review E03)"
     );
     h.f.st.state = SONG_T_STOPPED as u8;
     settle(&mut h.ui);
     assert_eq!(
-        pattern_tag(&h.ui),
-        "P01",
+        h.ui.big(0, 5, 2, 6),
+        "PAT 01",
         "stopped, REC shows the edit cursor: the selected subtune's entry"
     );
 }

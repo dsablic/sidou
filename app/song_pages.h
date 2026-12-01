@@ -12,6 +12,7 @@ extern "C" {
 #define SONG_PAGES_ROWS 12u
 #define SONG_PAGES_TOP 3u
 #define SONG_PAGES_OTHER_COL 18u
+#define SONG_PAGES_MARK_COL 12u
 #define SONG_PAGES_OTHER_STEP 6u
 #define SONG_PAGES_BUILD_ROWS 3u
 #define SONG_PAGES_LOOK 56u

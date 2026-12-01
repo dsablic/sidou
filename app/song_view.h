@@ -120,6 +120,10 @@ void song_view_ask_discard(song_view_big_text* big, void* ctx, const char* name,
 int song_view_is(const view* v);
 const view* song_view_next(const view* top);
 void song_view_play(song_view* sv, int resume);
+uint32_t song_view_queued(const song_view* sv);
+uint32_t song_view_rows_beat(const song_view* sv);
+#define SONG_VIEW_TITLE 8u
+int song_view_title(const song_view* sv, uint32_t pattern, char out[SONG_VIEW_TITLE]);
 void song_view_rec(song_view* sv, int shows);
 #define SONG_VIEW_REC_OFF 0xffu
 int song_view_rec_playing(const song_view* sv);
@@ -130,7 +134,7 @@ int song_view_record_knob(song_view* sv, screen* s, uint32_t knob, int32_t steps
 uint32_t song_view_rec_value(const song_view* sv, uint32_t knob);
 void song_view_rec_drain(song_view* sv);
 void song_view_glo(song_view* sv, uint32_t toggles);
-uint8_t song_view_glo_look(const song_view* sv);
+#define SONG_VIEW_GLO_ON 0x40u
 void song_view_glo_foot(song_view* sv, uint32_t row);
 int song_view_loading(const song_view* sv);
 uint32_t song_view_mute_mask(const song_view* sv);

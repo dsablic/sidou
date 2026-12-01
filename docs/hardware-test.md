@@ -3631,8 +3631,23 @@ controller without power of its own, if at hand.
   package finishes. *Result:*
 - [ ] **A power-on after KEYBOARD:** set KEYBOARD, power off and on. Pass: the row says
   `COMPUTER` and the Mac sees the FM-1. *Result:*
+## 48. 2.1: copy and paste in STEP
 
-## 48. The quality pass: PUNCH from LIVE, the slot popup, GLO's boxes, TRACKER at 2x
+Everything here is proven in the emulator and the host tests; what only the device shows is
+the feel of ENV: a tap against the 0.6 s hold. Every step waits for the owner's yes.
+
+- [ ] **ENV tap against hold:** SEQ to STEP on a song with notes and a few locks. Tap ENV
+  (about a quarter of a second), then hold it a full second. Pass: the tap says `COPIED 16
+  STEPS` when ENV comes up and never turns into the pattern copy; the hold says `COPIED PAT`
+  and its number while ENV is still down (about 0.6 s), nothing more when ENV comes up; a held
+  step's ENV is still the accent. *Result:*
+- [ ] **Paste by ear:** copy a page of a lane with locks, SELECT another lane, ALGORITHM to
+  another page, LFO. Pass: the page's notes and its locks (the held steps sound with them) are on
+  the new page, one row a frame without a hiccup in the playing song; EDIT+LFO puts the old
+  page back, locks too. Copy a whole pattern and paste it onto a shorter lane: the lane takes
+  the copy's length. *Result:*
+
+## 49. The quality pass: PUNCH from LIVE, the slot popup, GLO's boxes, TRACKER's command at 2x
 
 What it decides: what only the owner's eyes and hands at playing distance can say. The firmware's
 behaviour and every cell are proven in the emulator (`sidou-tests` `punch_view.rs`, `popup.rs`,
@@ -3653,10 +3668,26 @@ Set up: a package from the branch (`tools/preflash` PASS), the recovery route re
 - [ ] **GLO's boxes:** on STEP, TRACKER and ORDER hold GLO. Pass: the foot shows M1 M2 M3 S1 S2 S3
   at 2x, readable without leaning in; GLO + key 2 lights M2 red, GLO + key 4 lights S1 yellow;
   letting go of GLO clears them; two taps latch them. *Result:*
-- [ ] **TRACKER at 2x, playing:** PLAY on SIDOU LOOP in TRACKER, the unit at arm's length. Pass:
-  the note, instrument and command digits, the BPM (top right) and ORD and ROW (the foot) are
-  readable without leaning in; the screen does not tear or lag at the loop's tempo (BAR and SCROLL).
-  *Result:*
+- [ ] **TRACKER's command at 2x, playing:** PLAY on SIDOU LOOP in TRACKER, the unit at arm's
+  length, then SELECT to a row with a command. Pass: the command on the bar is as large as its
+  note and instrument and reads without leaning in, the fields are told apart by their gaps, and
+  the screen does not tear or lag at the loop's tempo (BAR and SCROLL). *Result:*
+
+## 50. 2.1: the next entry queued on the bar
+
+Everything here is proven in the emulator and the host tests (the entry starts on the exact call
+the bar ends on, every voice from its row 0); what only the device shows is the jump by ear.
+Every step waits for the owner's yes.
+
+- [ ] **On time with a drum pattern:** a song whose ORDER has a drum pattern on every entry (a
+  NEW song's kit on STEP, two or three entries with different beats). PLAY, SEQ to ORDER, SELECT
+  another entry and PLAY in the middle of a bar. Pass: ORDER says NEXT on it and STEP and TRACKER
+  say `NEXT 05` (its number); the new beat comes in on the next bar's downbeat with no gap, no
+  doubled hit and no stumble, every voice at once, and the marks go. PLAY on another entry while
+  one waits takes its place; PLAY on the waiting entry stops the song. *Result:*
+- [ ] **With an external clock:** the same with SIDOU following a DAW's MIDI clock over USB.
+  Pass: the jump lands on the DAW's bar line as above, and the song stays on the DAW's grid after
+  it. *Result:*
 
 ## Result
 
@@ -3711,3 +3742,5 @@ Set up: a package from the branch (`tools/preflash` PASS), the recovery route re
 | 45 2.0.1: the panel's setup, USB MIDI after audio | | |
 | 46 The update loader's screen | | |
 | 47 USB host for keyboards | | |
+| 48 2.1: copy and paste in STEP | | |
+| 50 2.1: the next entry queued on the bar | | |

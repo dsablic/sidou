@@ -12,9 +12,6 @@ Sizes: S is under a day of work, M a few days, L more.
 What the grooveboxes on the FM-1 have for playing live and SIDOU still lacks (the landscape check,
 2026-11-18; the owner agreed; 2.0 brought PUNCH's pads and a `.sid` tune's sounds in the Library):
 
-- **The next pattern queued, starting on the bar:** pick the pattern or order position to come
-  while the song plays; it starts at the bar's end, shown on the song views. Melodee, SLOOP and
-  JIANT have it. S-M.
 - **Copy and paste in STEP:** a lane's steps or a whole pattern, with their locks and ratchets.
   JIANT has it. S.
 

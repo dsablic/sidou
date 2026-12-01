@@ -28,6 +28,8 @@ extern "C" {
 
 #define SONG_T_RELEASE 0xffu
 #define SONG_T_NOWHERE 0xffu
+#define SONG_T_NEXT_NONE 0u
+#define SONG_T_NEXT_OF(entry) ((uint8_t)((entry) + 1u))
 
 typedef struct {
     uint8_t state;
@@ -40,6 +42,7 @@ typedef struct {
     uint8_t wave[SONG_T_VOICES];
     uint8_t env[SONG_T_VOICES];
     uint8_t subtune;
+    uint8_t next;
     uint16_t row_call[SONG_T_VOICES];
     uint16_t now_call;
     uint8_t now_frac;
@@ -58,7 +61,7 @@ typedef struct {
     uint32_t period_q16;
 } song_clock;
 
-enum { SONG_EDIT_ROW = 1, SONG_EDIT_PUSH, SONG_EDIT_PULL };
+enum { SONG_EDIT_ROW = 1, SONG_EDIT_PUSH, SONG_EDIT_PULL, SONG_EDIT_RESIZE };
 typedef struct {
     uint32_t kind;
     uint32_t pattern, row;
@@ -92,6 +95,7 @@ typedef struct {
     int (*held)(void* ctx, uint32_t voice, const uint8_t* locks, uint32_t n);
     int (*funktempo)(void* ctx, uint32_t left, uint32_t right);
     int (*punch)(void* ctx, uint32_t pads, uint32_t beat_calls);
+    int (*queue)(void* ctx, uint32_t order_pos, uint32_t voice, uint32_t bar_rows);
 } song_transport;
 
 #ifdef __cplusplus

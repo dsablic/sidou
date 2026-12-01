@@ -19,6 +19,7 @@ pub(crate) enum Call {
     Jam(u32, u32, u32),
     Funktempo(u32, u32),
     Punch(u32, u32),
+    Queue(u32, u32, u32),
 }
 
 pub(crate) struct Fake {
@@ -53,6 +54,7 @@ impl Fake {
             Call::Stop => self.st.state = SONG_T_STOPPED as u8,
             Call::Resume => self.st.state = SONG_T_PLAYING as u8,
             Call::Mute(m) => self.st.mute = m as u8,
+            Call::Queue(pos, ..) => self.st.next = pos as u8 + 1,
             Call::Jam(..) | Call::Funktempo(..) | Call::Punch(..) => {}
         }
         1
@@ -91,6 +93,9 @@ unsafe extern "C" fn funktempo(ctx: *mut c_void, left: u32, right: u32) -> i32 {
 }
 unsafe extern "C" fn punch(ctx: *mut c_void, pads: u32, beat_calls: u32) -> i32 {
     fake(ctx).cmd(Call::Punch(pads, beat_calls))
+}
+unsafe extern "C" fn queue(ctx: *mut c_void, pos: u32, voice: u32, bar_rows: u32) -> i32 {
+    fake(ctx).cmd(Call::Queue(pos, voice, bar_rows))
 }
 unsafe extern "C" fn held(ctx: *mut c_void, voice: u32, locks: *const u8, n: u32) -> i32 {
     let f = fake(ctx);
@@ -205,6 +210,7 @@ impl Song {
             held: Some(held),
             funktempo: Some(funktempo),
             punch: Some(punch),
+            queue: Some(queue),
             ..Default::default()
         });
         unsafe { views_set_song(&mut *ui.v, &*t) };
@@ -224,33 +230,15 @@ impl Song {
     }
 }
 
-pub(crate) const NOTE_COL: usize = TRACKER_VIEW_NOTE_COL as usize;
-pub(crate) const INS_COL: usize = TRACKER_VIEW_INS_COL as usize;
-pub(crate) const CMD_COL: usize = TRACKER_VIEW_CMD_COL as usize;
-pub(crate) const PAT_COL: usize = TRACKER_VIEW_HEAD_PAT_COL as usize;
-pub(crate) const FLAG_COL: usize = TRACKER_VIEW_HEAD_FLAG_COL as usize;
-pub(crate) const MARK_COL: usize = TRACKER_VIEW_HEAD_MARK_COL as usize;
-pub(crate) const BPM_COL: usize = TRACKER_VIEW_HEAD_BPM_COL as usize;
-pub(crate) const SWING_COL: usize = TRACKER_VIEW_HEAD_SWING_COL as usize;
-pub(crate) const BAND_COL: usize = TRACKER_VIEW_BAND_COL as usize;
-pub(crate) const BAND_W: usize = TRACKER_VIEW_BAND_W as usize;
-pub(crate) const SAY_ROW: usize = TRACKER_VIEW_SAY_ROW as usize;
-pub(crate) const POSITION_ROW: usize = TRACKER_VIEW_ORDER_ROW as usize;
-
-pub(crate) fn pattern_tag(ui: &Ui) -> String {
-    ui.big(0, PAT_COL, 2, 3)
-}
-
-pub(crate) fn tempo(ui: &Ui) -> String {
-    ui.big(0, BPM_COL, 2, TRACKER_VIEW_BPM_DIGITS as usize)
-}
-
-pub(crate) fn position(ui: &Ui) -> String {
-    format!(
-        "ORD {} ROW {}",
-        ui.big(POSITION_ROW, TRACKER_VIEW_ORD_COL as usize, 2, 2),
-        ui.big(POSITION_ROW, TRACKER_VIEW_ROW_COL as usize, 2, 2)
-    )
+pub(crate) fn to_song_view(ui: &mut Ui, name: &str) {
+    for _ in 0..=SONG_VIEW_COUNT {
+        if ui.top() == name {
+            return;
+        }
+        ui.press(PANEL_BTN_SEQ);
+        settle(ui);
+    }
+    panic!("no song view {name}");
 }
 
 pub(crate) fn settle(ui: &mut Ui) {
@@ -279,17 +267,6 @@ pub(crate) fn open_tracker(ui: &mut Ui) {
         }
     }
     assert_eq!(ui.top(), "TRACKER");
-}
-
-pub(crate) fn to_song_view(ui: &mut Ui, name: &str) {
-    for _ in 0..=SONG_VIEW_COUNT {
-        if ui.top() == name {
-            return;
-        }
-        ui.press(PANEL_BTN_SEQ);
-        settle(ui);
-    }
-    panic!("no song view {name}");
 }
 
 pub(crate) fn attr(ui: &Ui, col: usize, row: usize) -> u8 {
@@ -444,51 +421,45 @@ fn the_header_shows_the_transport_the_tempo_the_position_and_rec() {
     let mut ui = Ui::new();
     open_tracker(&mut ui);
     let alert = unsafe { (*theme_get(THEME_HIGH_CONTRAST)).alert };
-    assert_eq!(tempo(&ui), "---");
-    assert_eq!(position(&ui), "ORD 00 ROW 00");
-    assert_eq!(
-        ui.big(0, MARK_COL, 2, 1),
-        (FONT_SQUARE as u8 as char).to_string()
-    );
-    assert_eq!(ui.small(1, FLAG_COL, 6), "      ");
+    assert_eq!(ui.small(0, 26, 4), " ---");
+    assert_eq!(ui.small(29, 17, 13), "ORD 00 ROW 00");
+    assert_eq!(ui.big(0, 24, 2, 1), (FONT_SQUARE as u8 as char).to_string());
+    assert_eq!(ui.small(1, 18, 6), "      ");
     ui.press(PANEL_BTN_REC);
     settle(&mut ui);
-    assert_eq!(ui.big(0, FLAG_COL, 2, 3), "REC");
-    for c in FLAG_COL..FLAG_COL + 6 {
+    assert_eq!(ui.big(0, 18, 2, 3), "REC");
+    for c in 18..24 {
         assert_eq!(attr(&ui, c, 1) & 15, alert);
     }
     ui.press(PANEL_BTN_REC);
     settle(&mut ui);
-    assert_eq!(ui.small(1, FLAG_COL, 6), "      ");
+    assert_eq!(ui.small(1, 18, 6), "      ");
 
     let mut s = Song::new();
     open_tracker(&mut s.ui);
-    assert_eq!(tempo(&s.ui), "125");
-    assert_eq!(position(&s.ui), "ORD 00 ROW 00");
+    assert_eq!(s.ui.small(0, 26, 4), " 125");
+    assert_eq!(s.ui.small(29, 17, 13), "ORD 00 ROW 00");
     s.ui.press(PANEL_BTN_PLAY);
     s.f.st.order_pos = [3, 4, 5];
     s.f.st.row = [0x1a, 0x1b, 0x1c];
     settle(&mut s.ui);
-    assert_eq!(tempo(&s.ui), "125");
-    assert_eq!(position(&s.ui), "ORD 03 ROW 1A");
-    assert_eq!(
-        s.ui.big(0, MARK_COL, 2, 1),
-        (FONT_PLAY as u8 as char).to_string()
-    );
+    assert_eq!(s.ui.small(0, 26, 4), " 125");
+    assert_eq!(s.ui.small(29, 17, 13), "ORD 03 ROW 1A");
+    assert_eq!(s.ui.big(0, 24, 2, 1), (FONT_PLAY as u8 as char).to_string());
     s.ui.turn(PANEL_ENC_ALGORITHM, 1);
     settle(&mut s.ui);
-    assert_eq!(position(&s.ui), "ORD 04 ROW 1B");
+    assert_eq!(s.ui.small(29, 17, 13), "ORD 04 ROW 1B");
     s.ui.turn(PANEL_ENC_ALGORITHM, -1);
     settle(&mut s.ui);
     s.f.st.multispeed = 2;
     s.f.st.speed = [5, 7];
     settle(&mut s.ui);
-    assert_eq!(tempo(&s.ui), "251");
+    assert_eq!(s.ui.small(0, 26, 4), " 251");
     s.ui.press(PANEL_BTN_PLAY);
     settle(&mut s.ui);
-    assert_eq!(position(&s.ui), "ORD 00 ROW 00");
+    assert_eq!(s.ui.small(29, 17, 13), "ORD 00 ROW 00");
     assert_eq!(
-        s.ui.big(0, MARK_COL, 2, 1),
+        s.ui.big(0, 24, 2, 1),
         (FONT_SQUARE as u8 as char).to_string()
     );
 }
@@ -569,7 +540,7 @@ fn play_waits_for_the_keys_to_leave_chip_a_and_a_second_press_stops() {
     s.ui.frames(5);
     assert_eq!(s.ui.v.song.st.state, SONG_T_STARTING as u8);
     assert_eq!(
-        s.ui.big(0, MARK_COL, 2, 1),
+        s.ui.big(0, 24, 2, 1),
         (FONT_PLAY as u8 as char).to_string(),
         "starting shows as playing"
     );
@@ -678,7 +649,7 @@ fn the_mutes_show_in_the_header_the_strips_and_lives_header() {
     open_tracker(&mut s.ui);
     let t = unsafe { &*theme_get(THEME_HIGH_CONTRAST) };
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.voice[0]);
-    assert_eq!(s.ui.small(0, FLAG_COL, 3), "   ");
+    assert_eq!(s.ui.small(0, 18, 3), "   ");
     assert_eq!(attr(&s.ui, 26, 2) & 15, t.voice[1]);
     assert_eq!(attr(&s.ui, 28, 2) & 15, t.voice[2]);
     s.ui.hold(PANEL_BTN_GLO, true);
@@ -686,8 +657,8 @@ fn the_mutes_show_in_the_header_the_strips_and_lives_header() {
     s.ui.note_keys(0, 0);
     s.ui.hold(PANEL_BTN_GLO, false);
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(0, FLAG_COL, 2, 3), "MUT");
-    assert_eq!(attr(&s.ui, FLAG_COL, 0) & 15, t.alert);
+    assert_eq!(s.ui.big(0, 18, 2, 3), "MUT");
+    assert_eq!(attr(&s.ui, 18, 0) & 15, t.alert);
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.dim, "V1 grey");
     assert_eq!(
         attr(&s.ui, 26, 2) & 15,
@@ -701,8 +672,8 @@ fn the_mutes_show_in_the_header_the_strips_and_lives_header() {
     );
     s.ui.turn(PANEL_ENC_ALGORITHM, 2);
     settle(&mut s.ui);
-    assert_eq!(s.ui.big(0, FLAG_COL, 2, 3), "SOL");
-    assert_eq!(attr(&s.ui, FLAG_COL, 0) & 15, t.value);
+    assert_eq!(s.ui.big(0, 18, 2, 3), "SOL");
+    assert_eq!(attr(&s.ui, 18, 0) & 15, t.value);
     assert_eq!(attr(&s.ui, 0, 0) & 15, t.voice[2]);
     assert_eq!(
         s.calls(),
@@ -801,11 +772,11 @@ fn without_a_player_the_keys_play_the_instrument_in_a_song_view() {
     ui.note_keys(0, 0);
     ui.hold(PANEL_BTN_GLO, false);
     settle(&mut ui);
-    assert_eq!(ui.small(0, FLAG_COL, 3), "   ");
+    assert_eq!(ui.small(0, 18, 3), "   ");
     assert_eq!(attr(&ui, 26, 2) & 15, unsafe { (*theme_get(0)).dim });
     ui.turn(PANEL_ENC_ALGORITHM, 1);
     settle(&mut ui);
-    assert_eq!(ui.big(0, FLAG_COL, 2, 3), "MUT");
+    assert_eq!(ui.big(0, 18, 2, 3), "MUT");
 }
 
 const ROW_STEP_CELLS_MAX: usize = 80;
@@ -822,15 +793,14 @@ fn the_rows_show_the_page_of_the_row_and_the_bar_on_it() {
     assert_eq!(s.ui.small(top(4) + 1, 0, 2), "00");
     assert_eq!(
         attr(&s.ui, 0, top(4) + 1),
-        attr_of(u32::from(t.hot), u32::from(t.bg)),
-        "the number, outside the bar"
+        attr_of(u32::from(t.hot), u32::from(t.cursor))
     );
     assert_eq!(
-        attr(&s.ui, BAND_W - 1, top(4)) >> 4,
+        attr(&s.ui, 17, top(4)) >> 4,
         t.cursor,
         "the bar's last column"
     );
-    assert_eq!(attr(&s.ui, BAND_W, top(4)) >> 4, t.bg, "and no further");
+    assert_eq!(attr(&s.ui, 18, top(4)) >> 4, t.bg, "and no further");
     assert_eq!(
         attr(&s.ui, 0, top(5) + 1),
         attr_of(u32::from(t.label), u32::from(t.bg))
@@ -843,7 +813,7 @@ fn the_rows_show_the_page_of_the_row_and_the_bar_on_it() {
     assert_eq!(s.ui.small(top(0) + 1, 0, 2), "14");
     assert_eq!(s.ui.small(top(6) + 1, 0, 2), "1A");
     assert_eq!(attr(&s.ui, 0, top(6) + 1) & 15, t.hot);
-    assert_eq!(attr(&s.ui, BAND_COL, top(6) + 1) >> 4, t.cursor);
+    assert_eq!(attr(&s.ui, 0, top(6) + 1) >> 4, t.cursor);
     s.f.st.row = [0x1b, 0, 0];
     s.ui.frame();
     let sent = drain(&mut s.ui.g);
@@ -976,7 +946,7 @@ fn glo_held_or_latched_shows_the_mute_and_solo_boxes_at_2x_at_the_foot_of_step_t
     let lit = |color: u8| attr_of(u32::from(t.bg), u32::from(color));
     for (view, row) in [
         ("STEP", STEP_VIEW_GLO_ROW),
-        ("TRACKER", TRACKER_VIEW_GLO_ROW),
+        ("TRACKER", TRACKER_VIEW_SAY_ROW),
         ("ORDER", SONG_PAGES_GLO_ROW),
     ] {
         let row = row as usize;
@@ -1020,4 +990,146 @@ fn glo_held_or_latched_shows_the_mute_and_solo_boxes_at_2x_at_the_foot_of_step_t
             "{view}: latched, the boxes stay"
         );
     }
+}
+
+const ENTRIES: u8 = 6;
+
+fn order_song() -> sidou_tests::song::Song {
+    let mut spec = sidou_tests::song::SngSpec::new();
+    let entries: Vec<u8> = (0..ENTRIES).map(|e| e % 3).collect();
+    spec.orders = vec![vec![
+        (entries.clone(), 0),
+        (entries.clone(), 0),
+        (entries, 0),
+    ]];
+    sidou_tests::song::Song::host_from(&spec.encode())
+}
+
+fn playing_on_order() -> Song {
+    let mut s = Song::playing(Some(order_song()));
+    for _ in 0..3 {
+        s.ui.press(PANEL_BTN_SEQ);
+        settle(&mut s.ui);
+    }
+    assert_eq!(s.ui.top(), "ORDER");
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Play(0)]);
+    s.f.st.order_pos = [0; 3];
+    settle(&mut s.ui);
+    s
+}
+
+fn order_cursor_to(s: &mut Song, entry: u8) {
+    let at = i32::from(s.ui.v.pages.order_cursor) - 1;
+    s.ui.turn(PANEL_ENC_SELECT, i32::from(entry) - at);
+    settle(&mut s.ui);
+    assert_eq!(s.ui.v.song.order_pos, entry);
+}
+
+const ORDER_ROW: usize = SONG_PAGES_TOP as usize;
+const MARK: usize = SONG_PAGES_MARK_COL as usize;
+
+fn order_mark(ui: &Ui, entry: usize) -> (String, String) {
+    let r = ORDER_ROW + 2 * entry;
+    (ui.big(r, MARK, 2, 1), ui.small(r + 1, MARK, 4))
+}
+
+#[test]
+fn play_on_order_queues_another_entry_and_stops_on_the_playing_or_the_queued_one() {
+    let mut s = playing_on_order();
+    let play = (FONT_PLAY as u8 as char).to_string();
+    assert_eq!(order_mark(&s.ui, 0).0, play, "the playing entry is marked");
+    order_cursor_to(&mut s, 5);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(
+        s.calls(),
+        [Call::Queue(5, 0, 4 * SONG_VIEW_ROWS_A_BEAT)],
+        "queued for the bar's end on the cursor's voice"
+    );
+    settle(&mut s.ui);
+    assert_eq!(order_mark(&s.ui, 5).1, "NEXT");
+    assert_eq!(
+        order_mark(&s.ui, 0).0,
+        play,
+        "the playing entry still marked"
+    );
+    crate::sid_view::golden(&s.ui, "order-next");
+    order_cursor_to(&mut s, 3);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(
+        s.calls(),
+        [Call::Queue(3, 0, 4 * SONG_VIEW_ROWS_A_BEAT)],
+        "a second queue replaces the first"
+    );
+    settle(&mut s.ui);
+    assert_eq!(order_mark(&s.ui, 5).1, "    ", "the first one's mark goes");
+    assert_eq!(order_mark(&s.ui, 3).1, "NEXT");
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Stop], "PLAY on the queued entry stops");
+    s.ui.frame();
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(
+        s.calls(),
+        [Call::Play(3)],
+        "stopped, PLAY plays from the cursor"
+    );
+    s.f.st.order_pos = [3; 3];
+    s.f.st.next = SONG_T_NEXT_NONE as u8;
+    s.ui.frame();
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Stop], "PLAY on the playing entry stops");
+}
+
+#[test]
+fn a_queue_wants_the_cursors_voice_the_rows_a_beat_and_the_playing_subtune() {
+    let mut s = playing_on_order();
+    s.ui.v.song.rows_beat = 3;
+    s.ui.turn(PANEL_ENC_ALGORITHM, 1);
+    settle(&mut s.ui);
+    order_cursor_to(&mut s, 2);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Queue(2, 1, 12)]);
+    s.f.st.next = SONG_T_NEXT_NONE as u8;
+    s.f.st.subtune = 1;
+    order_cursor_to(&mut s, 4);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Stop], "another subtune plays: PLAY stops");
+}
+
+#[test]
+fn play_before_the_song_says_where_it_plays_stops() {
+    let mut s = playing_on_order();
+    s.f.st.order_pos = [SONG_T_NOWHERE as u8; 3];
+    order_cursor_to(&mut s, 2);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Stop]);
+}
+
+#[test]
+fn edit_and_play_on_order_go_on_as_ever() {
+    let mut s = playing_on_order();
+    order_cursor_to(&mut s, 2);
+    s.ui.hold(PANEL_BTN_EDIT, true);
+    s.ui.press(PANEL_BTN_PLAY);
+    s.ui.hold(PANEL_BTN_EDIT, false);
+    assert_eq!(s.calls(), [Call::Stop]);
+}
+
+#[test]
+fn step_and_tracker_say_next_and_the_entry_in_their_header_while_one_is_queued() {
+    let mut s = playing_on_order();
+    s.f.st.next = 5 + 1;
+    let hot = unsafe { (*theme_get(THEME_HIGH_CONTRAST)).hot };
+    for page in ["STEP", "TRACKER"] {
+        while s.ui.top() != page {
+            s.ui.press(PANEL_BTN_SEQ);
+            settle(&mut s.ui);
+        }
+        assert_eq!(s.ui.big(0, 5, 2, 7), "NEXT 05", "{page}");
+        assert_eq!(attr(&s.ui, 5, 0) & 15, hot, "{page}: in the hot colour");
+        crate::sid_view::golden(&s.ui, &format!("{}-next", page.to_lowercase()));
+    }
+    s.f.st.next = SONG_T_NEXT_NONE as u8;
+    settle(&mut s.ui);
+    assert_eq!(s.ui.big(0, 5, 2, 6), "PAT 00", "TRACKER once it lands");
 }

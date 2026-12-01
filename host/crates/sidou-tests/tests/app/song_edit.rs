@@ -137,6 +137,33 @@ fn commit(song: &mut Song, make: impl FnOnce(*mut gt2_song, *mut gt2_edit) -> gt
 }
 
 #[test]
+fn a_resize_through_the_player_drops_the_locks_past_the_new_end_and_leaves_nothing_to_undo() {
+    let mut engine = Engine::new();
+    for row in [3, GT2_DEFAULT_ROWS - 2] {
+        assert_eq!(
+            unsafe { song_lock_put(engine.song.ptr_mut(), 0, row, SONG_LOCK_ACCENT, 1) },
+            0
+        );
+    }
+    let cell = [GT2_FIRSTNOTE as u8, 1, 0, 0];
+    assert_ne!(
+        unsafe { song_edit_row(&mut engine.editor, 0, 0, cell.as_ptr()) },
+        0
+    );
+    engine.finish();
+    assert_ne!(unsafe { song_edit_resize(&mut engine.editor, 0, 16) }, 0);
+    engine.finish();
+    assert_eq!(engine.rows().len(), 17);
+    assert_eq!(engine.rows()[0], cell);
+    assert_eq!(engine.locks(), [(0, 3, SONG_LOCK_ACCENT as u8, 1)]);
+    assert_eq!(unsafe { song_edit_undo(&mut engine.editor) }, 0);
+    assert_eq!(
+        unsafe { song_edit_resize(&mut engine.editor, 0, GT2_MAX_ROWS + 1) },
+        0
+    );
+}
+
+#[test]
 fn rejected_submission_is_retained_and_history_waits_for_release_not_just_the_isr_ack() {
     let mut engine = Engine::new();
     let original = engine.rows();

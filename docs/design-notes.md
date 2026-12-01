@@ -3318,6 +3318,44 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   wavetable state then reads differently; so does a channel's first note where it held only rests,
   since the packer played two channels (sidou-tests `tests/song_ctl.rs`).
 
+### The next entry queued on the bar
+
+- ORDER's queue is a hand-over armed on a row, not on a call. The main loop starts `song_work.ff`
+  at the queued entry, as PLAY from it would (its start bytes from the analysis), and runs it until
+  the cursor voice has fetched its row 0 (`FF_QUEUE`, `SONG_FF_CALLS` a slice, given up after
+  `SONG_QUEUE_CALLS`). The copy's lead is then the calls to that row's tick 0 (its counter). The
+  `SONG_CMD_HANDOVER` carries the bar's rows, the voice and the lead; the interrupt, at each call
+  while armed, looks at the playing voice: the calls to its next row's tick 0 (the counter, or the
+  reload plus one right after a tick 0) and that row's number (the fetched row, or the row to be
+  fetched: after a pattern's last row that is the next pattern's row 0). When the next row starts a
+  bar (`row % (4 × rows a beat) == 0`, the end of a pattern included, as LIVE's beat counts) and
+  its tick 0 is the lead's calls away, it hands over: the copy's row 0 starts on the very call the
+  bar's first row would have, so the beat does not slip. Both players' last calls before the row
+  are the gate-off of a hard restart, so the hand-over falls where the song changes notes anyway.
+  A lead longer than the playing row (a fast tempo against a long first gate time) hands over
+  right after the last tick 0 and starts late by the difference: the one case that slips. It is
+  all in calls, so an external MIDI clock, which sets the call period, keeps the timing.
+- The interrupt's cost is one test while nothing is armed (as before) and a few loads and a modulo
+  a call while a queue waits; the check (`bar_due`) and the copy live in flash, called from
+  `song_ctl_call` as the other hand-overs are. RAMTEXT is unchanged; `song_ctl` grows 20 bytes.
+- After the jump, the play's start is the queued entry's start bytes and `ff_from` the call its
+  copy would have started on, so a later fast-forward (a seek, a widening's hand-over) replays from
+  the queued entry and lands where the song is (sidou-tests `tests/song_queue.rs`).
+- A second queue while the first is armed sends an empty `SONG_CMD_HANDOVER`, which disarms it
+  (or finds it already landed), and the copy is prepared again for the new entry. STOP disarms it
+  with the play. While a queue holds the fast-forward player, edits wait (`WAITING`), as they do
+  during any fast-forward, and each voice's lock set includes the queued pattern's row 0, so its
+  locks apply on the jump's first row.
+- ORDER's PLAY decides in `song_view_play` (the screen's top is ORDER), not in `views.c`'s
+  `global`: any change to `global` moved its register allocation and added an instruction to every
+  input's path, which took the popup's input over its bound (emu-gate `screen.rs`, 256 against
+  256).
+- Proven in sidou-tests `tests/song_queue.rs` (the landing call against a plain twin, every voice
+  equal to PLAY from the entry for 300 calls, the pattern's end first, a second queue, a changed
+  call period, STOP, a seek after the jump) and emu-gate `tests/song.rs` (through ORDER's panel on
+  the device: the landing call against the host's plain song, the channels against the host's
+  PLAY from the entry); the jump by ear is hardware-test §50.
+
 ### Voices, audition and load states
 
 - A muted voice's gate goes off, and then its writes are dropped. A voice the keys take gets nothing
@@ -3792,27 +3830,23 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The row drawing takes the cursor row, the voice's colour and a field to highlight
   (`TRACKER_VIEW_FIELD_*`): an edit cursor on a note, an instrument or a command is the same drawing
   with a field named.
-- TRACKER's row 0 is window row 4 (the page starts at row -4): its note, instrument and command
-  are 2x from cell row 11 (each character's top left piece, its character in the grid's `src`); an
-  empty command stays three small dots on row 12. Why: the quality pass (2.1) moved the command
-  column, the header's BPM and the footer's `ORD xx ROW xx` to 2x by the play-time readability rule
-  (the ergonomics harness's), and what sets the layout is the bound, not the grid: the playing
-  frame's instructions follow the cells sent (about 930 instructions per cell a frame, the main
-  loop spinning on the SPI), so SIDOU LOOP playing in BAR (bound 26,600, main 25,798) cost 30.7k
-  with every command at 2x and the ROW digits at 2x (+3 cells a row step), 27.0k with empty
-  commands small, 26.7k with the bar at 18 columns, 26.5k with the bar starting after the number
-  (the number's two cells then change colour only, not the bar's colour as well: 4 cells a step
-  less). The fields therefore touch (note 2-7, instrument 8-11, command 12-17); their colours part
-  them, and the chance mark (`%`) moved to the row's upper line, column 0. A bar step is 94 cells
-  (bound 104), 4 a step per bar column.
-- The header at 2x: `V1` (0-3), `P04` (5-10: `PAT 04` took the room the flag and BPM need; `SAVING`
-  takes the pattern's and the flag's place), the flag MUT, SOL or REC (12-17), the play mark (19),
-  the BPM as three digits (24-29; above 999 it reads 999, `---` without a player). The `BPM`
-  caption has no room; the swing's tag moved to row 2, column 20. The footer: the position at 2x
-  on rows 27-28 (`ORD`/`ROW` small beside it), the command's name on row 29, small because the
-  longest, SET SUSTAIN/RELEASE, is 19 characters (38 cells at 2x); the held key's instrument takes
-  that row from it (the command is the row's, the instrument the key's: neither is needed while
-  the other is).
+- TRACKER's row 0 is window row 4 (the page starts at row -4): its note and instrument are 2x from
+  cell row 11 (each character's top left piece, its character in the grid's `src`), the command
+  small on row 12, except on the bar's row, where a command is 2x too (the bar grows from 18 to 21
+  columns to hold it; an empty command stays three small dots).
+- The quality pass (2.1) asked for the command column, the header's BPM and the footer's
+  `ORD xx ROW xx` at 2x; the owner kept the old row layout (gaps between the number, note,
+  instrument and command, `PAT 04`, the BPM caption) and asked for the command at 2x on the bar
+  only. What the screen costs decided the rest. The playing frame's instructions follow the screen
+  windows (one per run of changed cells in a row, about 3.5k instructions each a frame), more than
+  the cells: the step of the bar is 4 rows of runs (the old bar's two cell rows, the new one's)
+  and the footer's ROW digits. Measured, SIDOU LOOP playing in BAR (bound 26,600): main 25,841; the
+  command on the bar 25,866; with the ROW digits at 2x as well 26,911, over the bound, the 2x digits
+  being two rows of runs where 1x is one. So the footer keeps `ORD xx ROW xx` at 1x; at 2x it needs
+  the bound raised, the owner's call. Tried and dropped: a layout with the fields touching (26.5k:
+  windows fewer because the gaps no longer split a page turn's runs, but the fields read as one
+  blob), and a bar of three pills (fewer cells a step, but its gaps split every row
+  into runs: 6.7 windows a frame).
 - `song_view_bpm10` is checked against the formula (sidou-tests `tests/app/song_view.rs`): the CIA
   period for multispeed N is `0x4cc7 / N + 1` on PAL (`0x42c6` on NTSC), 25 Hz is `2 × 0x4cc7 + 1`;
   funktempo's two speeds are summed, so 5 and 7 play as 6. The fake binding (`Fake` in that file)
@@ -3846,7 +3880,7 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   (`song_view_glo_look`), so a press or a mute redraws only the foot (TRACKER's
   `ROWS_GLO_BIT` lets the one-bar step do it).
 - The foot: rows 27-28 on STEP (the second row of pads: GLO + a key is a mute, no pad), rows 28-29
-  on TRACKER and ORDER (the position and the command line give way, as ORDER's line). INSTR and
+  on TRACKER and ORDER (TRACKER's command line and position, ORDER's line, give way). INSTR and
   TABLE do not show the mutes and are not changed; the layer works there as everywhere.
 - A latch's toast (`GLO LATCHED`) covers the boxes for its 1.5 s: the toast is the louder news.
 
@@ -3966,6 +4000,56 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   sample, 1,169.6 with every pad held on one core; chip B on core 1, core 0's 660.4 and 786.1
   (`AUDIO_TARGET` 2,700). ECHO THROW's delay accounts for the rise (+187: the FX slot running; the
   send costs DELAY and PING-PONG 1.1 a sample), the other pads none measurable.
+
+### STEP's copy and paste
+
+- ENV and LFO were free on STEP with no step held (ENV did nothing, LFO only waited as the
+  other half of the undo chord), so the clipboard takes them: ENV tapped copies the page, ENV
+  held past `VIEWS_LONG_PRESS_MS` (600 ms, the time HOME's help already used, now one constant)
+  copies the pattern, LFO pastes. Both wait on the button's release as SCL and ARP do
+  (`screen_lone`), the hold is read each frame in `views_frame` from the panel's held mask, and
+  the lone wait is dropped when the hold fires so the release copies nothing more. A step held,
+  EDIT down or GROOVE shown leave both buttons as they were (accent, clear, SWEEP, undo).
+- The clipboard is one pattern at most: rows (128 x 4 bytes) and the lock records of those rows
+  (5 bytes each, the row stored relative to the copy). Locks cap at 96, not the song's 512: the
+  clipboard and the undo copy each hold 997 bytes, 2,008 together with the header, in
+  `.noinit.step_clip` (NOINIT, not the RAM region, whose floor is 5,120; NOINIT had 4,288 bytes
+  free before this and has 2,280 after; the RAM region lost 16 bytes to the job in `step_view`
+  and keeps 5,252), and a
+  pattern with more locks is refused (`TOO MANY LOCKS`) instead of copied cut. 96 covers a
+  128-row pattern with a lock on three rows in four, or a 16-step page 6 times over. NOINIT
+  starts as power-on garbage, so a magic word says whether it was ever set up; a reset keeps the
+  clipboard and a power cycle loses it, as designed.
+- The paste goes through `song_edit_row`, one row a frame (the editor has one edit in flight;
+  rows equal to what is there are skipped), and a pattern paste of another length first goes
+  through the new `song_edit_resize` (`gt2_pattern_resize`, which already drops the locks past
+  the new end). The locks are written last, with the editor idle: every lock on the target rows
+  removed, then the copy's put back, through the same `song_lock_*` calls a held step uses. The
+  dirty mark, the save and the player's view of the pattern are those of any edit.
+- The undo is not the editor's single record. That record is one row and its locks, and one
+  edit in flight; a paste is a run of edits. Instead the paste first copies what it will
+  replace (the page's rows and locks, or the whole pattern with its length) into the second
+  buffer and the same engine runs it back for EDIT+LFO. It stands while the editor's
+  `revision` is the one the paste left: any edit made after it (a toggle, a knob row) bumps it
+  and EDIT+LFO is the editor's own undo again, so one gesture never reaches past a newer edit.
+  A resize makes no editor undo record (`can_undo` is 0 after it), and undoing a paste clears
+  the editor's, so a second press does nothing instead of undoing something older. There is no
+  redo of a paste. Locks changed straight on the song (a knob on a held step) do not bump the
+  revision; an undo after one puts back the locks the paste saw.
+- The code is 1,952 bytes of flash (566,068 to 568,020, 11,496 under the ceiling), `step_clip.c`
+  built at `-Oz` like `step_view.c`.
+- The paste job is driven from `views_frame` (`step_view_run`), not from STEP's input or draw, so
+  it runs to the end whichever view is on top, and EDIT+LFO undoes it once STEP is back (the undo
+  waits on the editor's revision, not on the view). It takes one edit a frame: the worst case, a
+  128-row pattern of rows all different onto a pattern of another length, is 129 edits (the
+  resize and 128 rows), so 129 frames, about 5 s at the 40 ms frame; a page is at most 16 (0.6 s). Rows equal to what is there cost
+  no frame.
+- The toast says what happened (as SLIDE ON does), not a popup: the popup rule is for an
+  encoder that changes a value; these are button actions.
+- STEP's help card holds 16 lines and the completeness test wants SEQ, SAVE and HOME on it, so
+  ENV and LFO (`ENV COPY`, `LFO PASTE`) took the two lines of DICE's knobs and root (`SCL+K DICE
+  SET`, `SCL+KEY ROOT`); the frame shows those while SCL is held, and the controls reference
+  keeps them.
 
 ## LIVE
 

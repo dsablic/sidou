@@ -20,6 +20,7 @@
 #define FF_NARROW 0u
 #define FF_SEEK 1u
 #define FF_RESUME 2u
+#define FF_QUEUE 3u
 #define ALL_VOICES 7u
 #define REG_WORDS ((GT2_SID_REGS + 3u) / 4u)
 #define PUNCH_CMD 1u
@@ -131,6 +132,7 @@ __attribute__((noinline)) static void song_punch(song_ctl* sc, uint32_t pads, gt
         sc->stutter_len = (uint16_t)beat;
         sc->armed = 1u;
         sc->armed_now = 0u;
+        sc->armed_rows = 0u;
         sc->armed_state = keep;
         sc->armed_shape = sc->player.shape;
         sc->armed_call = sc->calls + beat;
@@ -142,6 +144,29 @@ __attribute__((noinline)) static void song_punch(song_ctl* sc, uint32_t pads, gt
         sc->digi_at = 0u;
     sc->punch = (uint8_t)pads;
     sid_set_mute(sc->chip, (uint8_t)(pads & SONG_PUNCH_MUTE ? ALL_VOICES : 0u));
+}
+
+static uint32_t calls_to_row(const gt2_player* p, uint32_t ch) {
+    const gt2_channel* c = &p->chn[ch];
+    if (c->counter)
+        return c->counter;
+    return c->tempo < 2u ? p->funktempo[c->tempo] : c->tempo + 1u;
+}
+
+__attribute__((noinline)) static int bar_due(const song_ctl* sc) {
+    const gt2_channel* c = &sc->player.chn[sc->armed_voice];
+    uint32_t left = calls_to_row(&sc->player, sc->armed_voice);
+    uint32_t row = c->ev_pending ? c->ev_row : c->pattptr;
+    return row % sc->armed_rows == 0u &&
+           (left == sc->armed_lead || (left < sc->armed_lead && !c->counter));
+}
+
+static void song_unqueue(song_ctl* sc) {
+    if (!sc->armed)
+        return;
+    sc->armed = 0u;
+    sc->handover_ok = 0u;
+    sc->handover_seq = sc->armed_seq;
 }
 
 static void song_apply(song_ctl* sc, const song_cmd* c) {
@@ -222,8 +247,15 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
         sc->player.funktempo[1] = c->b;
         break;
     case SONG_CMD_HANDOVER:
+        if (!c->u.p.ptr) {
+            song_unqueue(sc);
+            break;
+        }
         sc->armed = 1u;
         sc->armed_now = c->a;
+        sc->armed_rows = c->b;
+        sc->armed_voice = c->c;
+        sc->armed_lead = (uint8_t)c->u.p.y;
         sc->armed_state = (const gt2_player*)c->u.p.ptr;
         sc->armed_shape = (const gt2_shape*)c->u.p.ptr2;
         sc->armed_call = c->u.p.x;
@@ -318,7 +350,11 @@ uint32_t song_ctl_due(const song_ctl* sc, uint32_t n) {
 static void song_handover(song_ctl* sc) {
     if (!sc->armed)
         return;
-    if (!sc->armed_now && sc->calls != sc->armed_call) {
+    if (sc->armed_rows) {
+        if (!bar_due(sc))
+            return;
+        sc->queue_landed = sc->calls;
+    } else if (!sc->armed_now && sc->calls != sc->armed_call) {
         if (sc->calls > sc->armed_call) {
             sc->armed = 0u;
             sc->handover_ok = 0u;
@@ -691,6 +727,7 @@ void song_ctl_init(song_ctl* sc, gt2_song* song, gt2_shape* shape0, gt2_shape* s
     sc->shapes[1] = shape1;
     sc->w = w;
     sc->keys_gate_reset = 1u;
+    sc->queue_pos = SONG_QUEUE_NONE;
     sc->song_gate = NO_GATE;
     sc->period = song_period_of(1u, 0u);
     sc->jam_lo = 96u;
@@ -822,6 +859,8 @@ int song_ctl_play(song_ctl* sc, uint32_t subtune, uint32_t pos) {
     draft_fresh(sc, &w->bg);
     sc->subtune = (uint8_t)subtune;
     sc->start_pos = (uint8_t)pos;
+    sc->queue_pos = SONG_QUEUE_NONE;
+    sc->ff_from = 0u;
     sc->digi_hold = 0u;
     sc->bg_on = 0u;
     sc->chip_ready = 0u;
@@ -846,6 +885,7 @@ int song_ctl_stop(song_ctl* sc) {
     c.b = cancel_jams(sc);
     sc->ff_stop |= sc->ff_on;
     sc->stutter = SONG_STUTTER_OFF;
+    sc->queue_pos = SONG_QUEUE_NONE;
     sc->stop_seq = push(sc, &c);
     sc->handback = 1u;
     sc->state = SONG_STOPPED;
@@ -1336,7 +1376,7 @@ static void far_frame(gt2_player* p, gt2_sid_fn sink, void* ctx) {
 static void start_ff(song_ctl* sc, uint32_t target, uint8_t now) {
     song_work* w = sc->w;
     far_start(&w->ff, sc->song, sc->shapes[now != FF_NARROW ? sc->active : spare(sc)], sc->start);
-    sc->ff_calls = 0u;
+    sc->ff_calls = sc->ff_from;
     sc->ff_target = target;
     sc->ff_now = now;
     sc->ff_on = 1u;
@@ -1379,6 +1419,15 @@ static void discard(void* ctx, uint8_t reg, uint8_t value) {
     (void)value;
 }
 
+static void adopt_queue(song_ctl* sc) {
+    for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++)
+        sc->start[ch] = sc->queue_start[ch];
+    sc->start_pos = sc->queue_at;
+    sc->ff_from = sc->queue_landed - sc->ff_calls;
+    if (sc->queue_pos == sc->queue_at)
+        sc->queue_pos = SONG_QUEUE_NONE;
+}
+
 static void poll_applied(song_ctl* sc, int may_ring) {
     if (sc->lock_edit_seq && sc->lock_edit_refresh)
         lock_refresh_edit(sc);
@@ -1418,15 +1467,19 @@ static void poll_applied(song_ctl* sc, int may_ring) {
             if (sc->ff_now == FF_NARROW) {
                 sc->active = spare(sc);
                 sc->want_handover = 0u;
+            } else if (sc->ff_now == FF_QUEUE) {
+                adopt_queue(sc);
             }
             sc->handovers++;
+        } else if (sc->ff_now == FF_QUEUE) {
+            sc->ff_on = 0u;
         }
     }
     if (sc->ff_stop && (int32_t)(a - sc->stop_seq) >= 0) {
         sc->ff_stop = 0u;
         if (sc->ff_on) {
             sc->ff_on = sc->ff_sent = 0u;
-            sc->want_handover = (uint8_t)(sc->ff_now != FF_RESUME);
+            sc->want_handover = (uint8_t)(sc->ff_now < FF_RESUME);
         }
     }
     if (sc->handback && may_ring && (int32_t)(a - sc->stop_seq) >= 0) {
@@ -1442,6 +1495,52 @@ static void poll_applied(song_ctl* sc, int may_ring) {
     }
 }
 
+static void poll_queue_ff(song_ctl* sc) {
+    gt2_player* p = &sc->w->ff;
+    const gt2_channel* c = &p->chn[sc->queue_voice];
+    for (uint32_t i = 0u; i < SONG_FF_CALLS && !c->ev_pending && sc->ff_calls < SONG_QUEUE_CALLS;
+         i++) {
+        far_frame(p, discard, 0);
+        sc->ff_calls++;
+    }
+    if (!c->ev_pending) {
+        if (sc->ff_calls >= SONG_QUEUE_CALLS) {
+            sc->ff_on = 0u;
+            sc->queue_pos = SONG_QUEUE_NONE;
+        }
+        return;
+    }
+    if (room(sc) < 1u)
+        return;
+    song_cmd cmd;
+    cmd_init(&cmd, SONG_CMD_HANDOVER);
+    cmd.b = sc->queue_rows;
+    cmd.c = sc->queue_voice;
+    cmd.u.p.ptr = p;
+    cmd.u.p.ptr2 = sc->shapes[sc->active];
+    cmd.u.p.y = calls_to_row(p, sc->queue_voice);
+    sc->ff_seq = push(sc, &cmd);
+    sc->ff_sent = 1u;
+}
+
+static int queue_may_start(const song_ctl* sc) {
+    return sc->queue_pos != SONG_QUEUE_NONE && sc->state == SONG_PLAYING && !sc->ff_on &&
+           !sc->ff_stop && !sc->deriving && !sc->want_handover && !sc->inflight_n &&
+           !sc->spare_wait && !sc->stutter && !sc->handback;
+}
+
+static void start_queue(song_ctl* sc) {
+    const gt2_shape* shape = sc->shapes[sc->active];
+    sc->queue_at = sc->queue_pos;
+    for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++)
+        sc->queue_start[ch] = gt2_shape_order_byte(&sc->w->cur, ch, sc->queue_at);
+    far_start(&sc->w->ff, sc->song, shape, sc->queue_start);
+    sc->ff_calls = 0u;
+    sc->ff_now = FF_QUEUE;
+    sc->ff_on = 1u;
+    sc->ff_sent = 0u;
+}
+
 static void poll_ff(song_ctl* sc) {
     song_work* w = sc->w;
     if (sc->stutter == SONG_STUTTER_LEAVING && (int32_t)(sc->applied - sc->ff_seq) >= 0) {
@@ -1450,6 +1549,10 @@ static void poll_ff(song_ctl* sc) {
     }
     if (sc->ff_sent || sc->ff_stop || sc->handback || sc->stutter)
         return;
+    if (sc->ff_now == FF_QUEUE) {
+        poll_queue_ff(sc);
+        return;
+    }
     uint32_t target = sc->ff_now == FF_SEEK ? sc->ff_target : sc->calls + SONG_HANDOVER_LEAD;
     for (uint32_t i = 0u; i < SONG_FF_CALLS && sc->ff_calls < target; i++) {
         far_frame(&w->ff, discard, 0);
@@ -1674,6 +1777,13 @@ static void lock_add_row(const song_ctl* sc, song_lock_set* set, uint32_t patter
     }
 }
 
+static int lock_set_holds(const song_lock_set* set, uint32_t pattern, uint32_t row) {
+    for (uint32_t i = 0u; i < set->n; i++)
+        if (set->e[i].pattern == pattern && set->e[i].row == row)
+            return 1;
+    return 0;
+}
+
 static void lock_build(song_ctl* sc, uint32_t ch, uint32_t pattern, uint32_t row,
                        uint32_t ord, int first, const gt2_edit* edit) {
     song_lock_set* set = &sc->lock_next[ch][(sc->lock_pub[ch] & 1u) ^ 1u];
@@ -1690,6 +1800,11 @@ static void lock_build(song_ctl* sc, uint32_t ch, uint32_t pattern, uint32_t row
         int next = ord != 0xffu ? next_pattern(sc, ch, ord, edit) : -1;
         if (next >= 0 && (uint32_t)next != pattern)
             lock_add_row(sc, set, (uint32_t)next, 0u, edit);
+    }
+    if (sc->queue_pos != SONG_QUEUE_NONE) {
+        int queued = next_pattern(sc, ch, (uint32_t)sc->queue_pos - 1u, edit);
+        if (queued >= 0 && !lock_set_holds(set, (uint32_t)queued, 0u))
+            lock_add_row(sc, set, (uint32_t)queued, 0u, edit);
     }
 }
 
@@ -1892,6 +2007,8 @@ void song_ctl_poll(song_ctl* sc, uint32_t flags) {
                 sc->want_handover = 0u;
             break;
         }
+        if (queue_may_start(sc))
+            start_queue(sc);
         if (sc->ff_on) {
             if (may_slice) {
                 sc->slices++;
@@ -1936,6 +2053,33 @@ uint32_t song_ctl_clock_calls(const song_ctl* sc) {
     uint32_t applied = v->applied;
     uint32_t calls = v->calls;
     return (int32_t)(applied - sc->play_seq) < 0 ? 0u : calls;
+}
+
+int song_ctl_queue(song_ctl* sc, uint32_t pos, uint32_t voice, uint32_t bar_rows) {
+    if (sc->state != SONG_PLAYING || bar_rows == 0u || bar_rows > 0xffu || pos >= SONG_QUEUE_NONE)
+        return 0;
+    if (sc->ff_on && sc->ff_now == FF_QUEUE) {
+        if (sc->ff_sent) {
+            if (room(sc) < 1u)
+                return 0;
+            song_cmd c;
+            cmd_init(&c, SONG_CMD_HANDOVER);
+            push(sc, &c);
+        } else {
+            sc->ff_on = 0u;
+        }
+    }
+    sc->queue_pos = (uint8_t)pos;
+    sc->queue_voice = (uint8_t)(voice < sc->shapes[sc->active]->channels ? voice : 0u);
+    sc->queue_rows = (uint8_t)bar_rows;
+    for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++)
+        if (sc->row_pat[ch] != 0xffu)
+            sc->row_seen[ch] = (uint8_t)(sc->row_seq[ch] - 1u);
+    return 1;
+}
+
+uint32_t song_ctl_queued(const song_ctl* sc) {
+    return sc->queue_pos;
 }
 
 uint32_t song_ctl_from_top(const song_ctl* sc) {

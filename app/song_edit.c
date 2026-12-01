@@ -56,6 +56,8 @@ int song_edit_read_row(const song_editor* editor, uint32_t pattern, uint32_t row
 static void capture(song_editor* editor, const song_edit_request* request) {
     gt2_song* song = model(editor);
     song_edit_record* record = &editor->next;
+    if (request->kind == SONG_EDIT_RESIZE)
+        return;
     record->request = *request;
     uint32_t lost = request->kind == SONG_EDIT_PUSH ? gt2_pattern_rows(song, request->pattern) - 2u :
                                                    request->row;
@@ -72,6 +74,14 @@ static void capture(song_editor* editor, const song_edit_request* request) {
     }
 }
 
+static int in_range(const gt2_song* song, const song_edit_request* request) {
+    if (request->pattern >= GT2_MAX_PATTERNS || !gt2_pattern_data(song, request->pattern))
+        return 0;
+    if (request->kind == SONG_EDIT_RESIZE)
+        return request->row >= 1u && request->row <= GT2_MAX_ROWS;
+    return request->row < GT2_MAX_ROWS && request->row + 1u < gt2_pattern_rows(song, request->pattern);
+}
+
 static int start(song_editor* editor, const song_edit_request* request, uint8_t action) {
     if (editor->pending)
         return 0;
@@ -82,9 +92,7 @@ static int start(song_editor* editor, const song_edit_request* request, uint8_t 
         return 0;
     }
     gt2_song* song = model(editor);
-    if (request->pattern >= GT2_MAX_PATTERNS || request->row >= GT2_MAX_ROWS ||
-        request->row + 1u >= gt2_pattern_rows(song, request->pattern) ||
-        !gt2_pattern_data(song, request->pattern)) {
+    if (!in_range(song, request)) {
         editor->status = SONG_EDIT_INVALID;
         editor->error = GT2_ERR_RANGE;
         return 0;
@@ -114,6 +122,11 @@ int song_edit_shift(song_editor* editor, uint32_t pattern, uint32_t row, int ins
     return start(editor, &request, EDIT_NEW);
 }
 
+int song_edit_resize(song_editor* editor, uint32_t pattern, uint32_t rows) {
+    song_edit_request request = {.kind = SONG_EDIT_RESIZE, .pattern = pattern, .row = rows};
+    return start(editor, &request, EDIT_NEW);
+}
+
 int song_edit_undo(song_editor* editor) {
     if (!editor->can_undo || editor->pending)
         return 0;
@@ -135,6 +148,8 @@ static gt2_err prepare(song_editor* editor) {
         capture(editor, request);
     if (request->kind == SONG_EDIT_ROW)
         return gt2_set_row(song, request->pattern, request->row, request->cell, &editor->edit);
+    if (request->kind == SONG_EDIT_RESIZE)
+        return gt2_pattern_resize(song, request->pattern, request->row, &editor->edit);
     if (editor->action == EDIT_UNDO)
         return gt2_pattern_shift_restore(song, request->pattern, request->row,
                                          request->kind == SONG_EDIT_PUSH, editor->undo.before,
@@ -151,8 +166,9 @@ static int finish(song_editor* editor) {
         return 0;
     }
     if (editor->action == EDIT_NEW) {
-        editor->undo = editor->next;
-        editor->can_undo = 1u;
+        editor->can_undo = editor->request.kind != SONG_EDIT_RESIZE;
+        if (editor->can_undo)
+            editor->undo = editor->next;
         editor->undone = 0u;
     } else {
         editor->undone = editor->action == EDIT_UNDO;

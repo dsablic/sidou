@@ -209,6 +209,7 @@
         <tr><td>step held + FX · ENV</td><td><b>SLIDE</b> into the next note (gate held, a 4-frame glide) · <b>ACCENT</b> (cutoff, resonance and sustain up), on/off</td></tr>
         <tr><td>step held + PRESETS</td><td>that step's note (and the lane's next notes)</td></tr>
         <tr><td>step held + LFO</td><td>clear the step's locks, chance and SET</td></tr>
+        <tr><td>ENV · LFO (no step held)</td><td><b>COPY</b> the page's 16 steps (held: the whole pattern, <code>COPIED PAT 0A</code>) · <b>PASTE</b> them on the shown lane and page (a pattern copy replaces the pattern, length too); rows and locks go together</td></tr>
         <tr><td>E+ SCL</td><td><b>DICE</b>: a new pattern for the lane (<code>NEW PATTERN</code>), rolled when SCL is let go</td></tr>
         <tr><td>E+ SCL held + K1 · K2 · K3 · K4</td><td>DICE's <b>density</b> (sparse to every step) · <b>range</b> (1, 2 or 3 octaves, BASS) · the lane's <b>scale</b> (minor/major pentatonic, minor, major, dorian, chromatic) · <b>rhythm</b> (STRAIGHT, OFFBEAT, 3-3-2, FOUR, BROKEN); saved with the song, shown on the screen while held</td></tr>
         <tr><td>ALGORITHM past the last page</td><td>the <b>GROOVE</b> page (<code>PAGE 1 2 3 4 G</code>): K1 the song's <b>SWING</b> (STRAIGHT, LIGHT, SHUFFLE, HARD: its eighths or sixteenths, whichever it plays, as GoatTracker's funktempo; the BPM stays) · K2 K3 the lane's <b>HITS</b> and <b>ROTATE</b> (Bjorklund's even spread, written as real steps) · K4 the picked step's <b>RATCHET</b> (OFF, x2, x3, x4; ticks under the step; x4 needs rows of 8 frames) · a step key picks a step (toggles nothing) · PRESETS moves the pick · ALGORITHM back</td></tr>
@@ -216,7 +217,7 @@
         <tr><td>E+ SCL held + a key</td><td>the lane's <b>root</b> (the roll still comes when SCL is let go)</td></tr>
         <tr><td>E+ ARP</td><td><b>MUTATE</b>: two small changes (<code>MUTATED</code>)</td></tr>
         <tr><td>E+ ENV</td><td><b>SWEEP</b>: a filter sweep, GoatTracker <code>C</code> commands every 2 rows, never over a command</td></tr>
-        <tr><td>E+ LFO</td><td>one undo (again: redo)</td></tr>
+        <tr><td>E+ LFO</td><td>one undo (again: redo); right after a paste, undoes the whole paste</td></tr>
         <tr><td>Keys 17+</td><td>audition</td></tr>
       </table>
       <h3>A NEW song's instruments</h3>
@@ -234,7 +235,7 @@
         <tr><td>TRACKER ALGORITHM</td><td>voice shown, V1 V2 V3 (E+: edit step 0–16)</td></tr>
         <tr><td>REC on, song stopped</td><td>keys write notes · ARP key off · LFO clears (twice: whole row) · K1 instr · K2 command · K3/K4 data · PRESETS current instr · E+ PRESETS insert/delete row · E+ LFO one undo</td></tr>
         <tr><td>TRACKER E+ ARP · E+ SCL · E+ ENV</td><td>STEP's MUTATE · DICE (its frame and knobs while held) · SWEEP on the shown voice's pattern; a <code>%</code> marks a row with a chance below 100</td></tr>
-        <tr><td>ORDER</td><td>SELECT entry (E+: 12, a page) · ALG subtune/voice · K1 value · K2 kind (pattern, repeat, transpose) · E+ PRESETS insert/delete · ARP restart · PLAY from here</td></tr>
+        <tr><td>ORDER</td><td>SELECT entry (E+: 12, a page) · ALG subtune/voice · K1 value · K2 kind (pattern, repeat, transpose) · E+ PRESETS insert/delete · ARP restart · PLAY from here; playing, PLAY on another entry queues it for the bar's end (NEXT), on the playing or queued one stops</td></tr>
         <tr><td>INSTR</td><td>PRESETS instrument · SELECT parameter / name letter (E+: 8, the name's other line) · K1 coarse · K2 fine · WAVE/PULSE/FILT PTR say their program beside the hex, the cursor's at the foot (<code>PUL +0 +4 +7</code>), ATK/DEC and SUS/REL their times (<code>A 2MS D 1.5S</code>) · E+ SEQ opens its table · ENV LFO pull it into LAB</td></tr>
         <tr><td>TABLE</td><td>ALG WAVE/PULSE/FILTER/SPEED · SELECT row (E+: 12, a page) · K1/K2 left/right byte · ARP opens the ARP helper (WAVE)</td></tr>
         <tr><td>ARP helper</td><td>SELECT step · ALG steps 1–8 · K1/K2 octave/semitone · K3 speed · K4 loop or HOLD · PRESETS waveform · the keys play the draft, each turn heard at once · SAVE writes · HOME cancels</td></tr>
