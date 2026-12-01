@@ -32,6 +32,11 @@ card (felucca-bsp has one on the LCD's SPI; it would need a card fitted).
 
 - **SIDOU's own USB ID** (0x51D0): waits for pid.codes request #1341. The update loader stays
   Felucca's, byte for byte, on 0x1209:0x0002.
+- **An install cut off can't leave a half-written SIDOU**: on the owner's FM-1 a cut install
+  booted the app, not the loader (hardware-test §46). Write the app's first sector last (Skiff's
+  core) or into a second slot switched over at the end (felucca-bsp's `LDR_SLOT_SWITCH`, with the
+  flash plan's bigger app area); prove it with a cut inside the write pass, the rescue kit ready.
+  Also §46's open steps: back to V15/V16, the OCT- rescue, a first install from stock V15.
 - **The first-run tour on a real FM-1**: the one part of the device session not yet checked there.
 - **A watchdog reset and core 1**: whether the watchdog resets the second core with the chip,
   §42's optional item, not yet run on a unit (SIDOU holds core 1 first thing at every boot). S.
