@@ -11,7 +11,6 @@ use sidou_tests::song::{SngSpec, Song as Model, REST as R};
 use sidou_tests::transport::Transport;
 
 use crate::song_view::{attr, ch, Song};
-use crate::views::FRAME_MS;
 use crate::{PANEL_ENC_K2, PANEL_ENC_K3};
 
 pub(crate) fn settle(ui: &mut crate::views::Ui) {
@@ -1919,15 +1918,6 @@ fn env_tap(s: &mut Song) {
     settle(&mut s.ui);
 }
 
-fn env_hold(s: &mut Song) {
-    s.ui.down(PANEL_BTN_ENV);
-    s.ui.p.held = 1 << PANEL_BTN_ENV;
-    s.ui.frames(VIEWS_LONG_PRESS_MS / FRAME_MS + 2);
-    s.ui.p.held = 0;
-    s.ui.up(PANEL_BTN_ENV);
-    settle(&mut s.ui);
-}
-
 fn paste(s: &mut Song) {
     s.ui.press(PANEL_BTN_LFO);
     settle(&mut s.ui);
@@ -1995,34 +1985,6 @@ fn a_page_pasted_past_a_shorter_patterns_end_pastes_the_rows_that_exist() {
 }
 
 #[test]
-fn env_held_copies_the_whole_pattern_and_lfo_replaces_the_lanes_pattern_length_included() {
-    let mut s = step_of(song_with_second_pattern_of(24));
-    lock_a_step(&mut s, 3, PANEL_ENC_K1);
-    env_hold(&mut s);
-    assert_eq!(said(&mut s).as_deref(), Some("COPIED PAT 00"));
-    lane_and_page(&mut s, 1, 0);
-    paste(&mut s);
-    assert_eq!(said(&mut s).as_deref(), Some("PASTED"));
-    assert_eq!(pattern(&s, 1), pattern(&s, 0), "all 64 rows");
-    assert_eq!(
-        locks(&s),
-        [
-            (0, 3, SONG_LOCK_CUTOFF as u8, 1056),
-            (1, 3, SONG_LOCK_CUTOFF as u8, 1056)
-        ]
-    );
-}
-
-#[test]
-fn a_tap_copies_the_page_and_a_hold_copies_the_pattern_once_not_both() {
-    let mut s = step();
-    env_hold(&mut s);
-    assert_eq!(said(&mut s).as_deref(), Some("COPIED PAT 00"));
-    env_tap(&mut s);
-    assert_eq!(said(&mut s).as_deref(), Some("COPIED 16 STEPS"));
-}
-
-#[test]
 fn lfo_with_nothing_copied_says_so_and_changes_nothing() {
     let mut s = step();
     let before = pattern(&s, 0);
@@ -2058,65 +2020,50 @@ fn edit_lfo_undoes_a_page_paste_rows_and_locks_and_a_later_edit_takes_the_undo_i
 }
 
 #[test]
-fn edit_lfo_undoes_a_pattern_paste_including_its_length_and_the_rows_and_locks_it_cut() {
-    let mut s = step_of(song_with_second_pattern_of(24));
-    lock_a_step(&mut s, 3, PANEL_ENC_K1);
-    let (rows, kept) = (pattern(&s, 0), locks(&s));
-    lane_and_page(&mut s, 1, 0);
-    env_hold(&mut s);
-    lane_and_page(&mut s, 0, 0);
-    paste(&mut s);
-    assert_eq!(pattern(&s, 0).len(), 24);
-    assert!(
-        locks(&s).is_empty(),
-        "the lock past the copy's rows and on its rows went"
-    );
-    undo_paste(&mut s);
-    assert_eq!(pattern(&s, 0), rows);
-    assert_eq!(locks(&s), kept);
-}
-
-#[test]
-fn a_pattern_with_more_locks_than_the_clipboard_holds_is_refused_not_cut() {
+fn a_page_with_more_locks_than_the_clipboard_holds_is_refused_not_cut() {
     let mut s = step();
-    for page in 0..4 {
-        lane_and_page(&mut s, 0, page);
-        for k in 0..16 {
-            hold(&mut s, k);
-            s.ui.turn(PANEL_ENC_K1, 1);
-            s.ui.turn(PANEL_ENC_K2, 1);
-            release(&mut s);
-        }
+    for k in 0..16 {
+        hold(&mut s, k);
+        s.ui.turn(PANEL_ENC_K1, 1);
+        s.ui.turn(PANEL_ENC_K2, 1);
+        s.ui.turn(PANEL_ENC_K3, 1);
+        s.ui.press(PANEL_BTN_FX);
+        s.ui.press(PANEL_BTN_ENV);
+        release(&mut s);
     }
-    lane_and_page(&mut s, 0, 0);
-    env_hold(&mut s);
+    env_tap(&mut s);
     assert_eq!(said(&mut s).as_deref(), Some("TOO MANY LOCKS"));
     paste(&mut s);
     assert_eq!(said(&mut s).as_deref(), Some("NOTHING COPIED"));
 }
 
 #[test]
-fn a_pattern_paste_runs_to_the_end_when_the_view_is_left_and_its_undo_still_works() {
-    let mut s = step_of(song_with_second_pattern_of(24));
+fn a_paste_runs_to_the_end_when_the_view_is_left_and_its_undo_still_works() {
+    let mut s = step();
     lock_a_step(&mut s, 3, PANEL_ENC_K1);
-    let (rows, kept) = (pattern(&s, 0), locks(&s));
+    let (rows, kept) = (pattern(&s, 1), locks(&s));
+    env_tap(&mut s);
     lane_and_page(&mut s, 1, 0);
-    env_hold(&mut s);
-    lane_and_page(&mut s, 0, 0);
     s.ui.press(PANEL_BTN_LFO);
     s.ui.frame();
     s.ui.press(PANEL_BTN_SEQ);
     s.ui.frames(200);
     assert_ne!(s.ui.top(), "STEP");
     assert_eq!(s.ui.v.step.job.active, 0, "the paste finished");
-    assert_eq!(pattern(&s, 0).len(), 24, "length");
-    assert_eq!(pattern(&s, 0), pattern(&s, 1), "rows");
-    assert!(locks(&s).is_empty(), "locks");
+    assert_eq!(pattern(&s, 1)[..16], pattern(&s, 0)[..16], "rows");
+    assert_eq!(
+        locks(&s),
+        [
+            (0, 3, SONG_LOCK_CUTOFF as u8, 1056),
+            (1, 3, SONG_LOCK_CUTOFF as u8, 1056)
+        ],
+        "locks"
+    );
     while s.ui.top() != "STEP" {
         s.ui.press(PANEL_BTN_SEQ);
         settle(&mut s.ui);
     }
     undo_paste(&mut s);
-    assert_eq!(pattern(&s, 0), rows);
+    assert_eq!(pattern(&s, 1), rows);
     assert_eq!(locks(&s), kept);
 }

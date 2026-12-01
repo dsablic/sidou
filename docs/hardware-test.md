@@ -3644,18 +3644,13 @@ controller without power of its own, if at hand.
 ## 48. 2.1: copy and paste in STEP
 
 Everything here is proven in the emulator and the host tests; what only the device shows is
-the feel of ENV: a tap against the 0.6 s hold. Every step waits for the owner's yes.
+the feel of the buttons and the pasted page by ear. Every step waits for the owner's yes.
 
-- [ ] **ENV tap against hold:** SEQ to STEP on a song with notes and a few locks. Tap ENV
-  (about a quarter of a second), then hold it a full second. Pass: the tap says `COPIED 16
-  STEPS` when ENV comes up and never turns into the pattern copy; the hold says `COPIED PAT`
-  and its number while ENV is still down (about 0.6 s), nothing more when ENV comes up; a held
-  step's ENV is still the accent. *Result:*
-- [ ] **Paste by ear:** copy a page of a lane with locks, SELECT another lane, ALGORITHM to
-  another page, LFO. Pass: the page's notes and its locks (the held steps sound with them) are on
-  the new page, one row a frame without a hiccup in the playing song; EDIT+LFO puts the old
-  page back, locks too. Copy a whole pattern and paste it onto a shorter lane: the lane takes
-  the copy's length. *Result:*
+- [ ] **Copy and paste by ear:** SEQ to STEP on a song with notes and a few locks. Tap ENV (the
+  toast says `COPIED 16 STEPS`), SELECT another lane, ALGORITHM to another page, tap LFO. Pass:
+  the page's notes and its locks (the held steps sound with them) are on the new page, one row a
+  frame without a hiccup in the playing song; a held step's ENV is still the accent. *Result:*
+- [ ] **Undo:** EDIT+LFO right after the paste. Pass: the old page is back, locks too. *Result:*
 
 ## 49. The quality pass: PUNCH from LIVE, the slot popup, GLO's boxes, TRACKER's command at 2x
 

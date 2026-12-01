@@ -48,7 +48,7 @@ static const char* const EXPERT_LINES[] = {"SELECT\0FOCUS", "ALG\0PAGE",     "K1
 static const char* const STEP_LINES[] = {
     "KEYS 1-16\0STEP", "STEP+K\0LOCK",   "SELECT\0LANE",    "ALG\0PAGE",
     "PRESETS\0INSTR",  "ARP\0GATE",      "E+LFO\0ONE UNDO", "E+ARP\0MUTATE",
-    "E+SCL\0DICE",     "E+ENV\0SWEEP",    "ENV\0COPY",        "LFO\0PASTE",
+    "E+SCL\0DICE",     "E+ENV\0SWEEP",    "ENV\0COPY PAGE",   "LFO\0PASTE PAGE",
     "REC\0RECORD",    "SEQ\0NEXT VIEW", "SAVE\0SONG",      "HOME\0BACK"};
 static const char* const STEP_HELD_LINES[] = {
     "K1\0CUTOFF LOCK", "K2\0RESO LOCK",  "K3\0PULSE LOCK", "K4\0WAVE SET",

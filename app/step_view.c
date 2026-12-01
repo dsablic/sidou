@@ -1087,15 +1087,14 @@ static void gen_start(screen* s, step_view* st, uint32_t kind) {
     drain(s, st);
 }
 
-static void clip_copy(screen* s, step_view* st, int whole) {
+static void clip_copy(screen* s, step_view* st) {
     target t;
     if (!st->sv->editor || !target_of(st, 0u, &t)) {
         feedback(s, st->sv);
         return;
     }
     uint32_t left = t.rows - t.row;
-    step_clip_copy(s, st->sv, t.pattern, whole ? 0u : t.row,
-                   whole ? t.rows : left < STEP_VIEW_STEPS ? left : STEP_VIEW_STEPS, whole);
+    step_clip_copy(s, st->sv, t.pattern, t.row, left < STEP_VIEW_STEPS ? left : STEP_VIEW_STEPS);
 }
 
 static void clip_paste(screen* s, step_view* st) {
@@ -1114,7 +1113,7 @@ static void lone_due(screen* s, step_view* st, uint32_t button) {
     } else if (button == PANEL_BTN_ARP) {
         st->gate ^= (uint8_t)(1u << st->sv->voice);
     } else if (button == PANEL_BTN_ENV) {
-        clip_copy(s, st, 0);
+        clip_copy(s, st);
     } else if (button == PANEL_BTN_LFO) {
         clip_paste(s, st);
     }
@@ -1134,15 +1133,6 @@ static void undo(screen* s, step_view* st) {
 void step_view_run(step_view* st, screen* s) {
     if (st->job.active) {
         drain_with(s, st, 0);
-    }
-}
-
-void step_view_hold(step_view* st, screen* s, uint32_t held, uint32_t long_enough) {
-    screen_lone* l = &st->sv->gen.lone;
-    if (long_enough && l->waiting == SCREEN_LONE_HELD_BACK && l->button == PANEL_BTN_ENV &&
-        (held >> PANEL_BTN_ENV & 1u)) {
-        (void)screen_lone_take(l);
-        clip_copy(s, st, 1);
     }
 }
 
@@ -1271,7 +1261,6 @@ static int input(screen* s, void* state, const screen_event* e) {
             return 1;
         }
         if (e->id == PANEL_BTN_ENV && !edit && pages) {
-            st->lone_at = s->now;
             screen_lone_wait(&sv->gen.lone, PANEL_BTN_ENV, SCREEN_LONE_HELD_BACK);
         }
         if (e->id == PANEL_BTN_LFO && !edit) {

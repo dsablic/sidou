@@ -36,7 +36,6 @@ typedef struct {
 void song_edit_init(song_editor* editor, const song_transport* transport);
 int song_edit_row(song_editor* editor, uint32_t pattern, uint32_t row, const uint8_t cell[4]);
 int song_edit_shift(song_editor* editor, uint32_t pattern, uint32_t row, int insert);
-int song_edit_resize(song_editor* editor, uint32_t pattern, uint32_t rows);
 int song_edit_undo(song_editor* editor);
 int song_edit_poll(song_editor* editor);
 int song_edit_read_row(const song_editor* editor, uint32_t pattern, uint32_t row, uint8_t cell[4]);

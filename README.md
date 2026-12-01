@@ -61,7 +61,7 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   the rest, and INSTR says what each table pointer plays (`PUL +0 +4 +7`). REC records the keys and the filter knobs while the song plays, each note where you
   played it against what you heard, and parameter locks are on STEP, with a chance for each step;
   a held step sounds with its locks, and a held step and FX slides it into the next note, a held
-  step and ENV accents it. ENV copies a page of steps (held: the whole pattern) and LFO pastes it onto any lane and page, locks and all, and EDIT+LFO undoes the paste. TABLE's ARP helper writes arpeggios as wavetable rows, and the
+  step and ENV accents it. ENV copies a page of steps and LFO pastes it onto any lane and page, locks and all, and EDIT+LFO undoes the paste. TABLE's ARP helper writes arpeggios as wavetable rows, and the
   keys play the draft before you save it. MUTATE, DICE (density, range, scale, rhythm and a root
   for each lane) and a filter sweep write patterns in STEP and TRACKER; a lane given the ARP role
   rolls chords (shared wavetable chord programs, C64 style), an ACID lane a bassline with

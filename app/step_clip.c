@@ -11,8 +11,6 @@
 
 STEP_CLIP_STATE step_clip step_clip_state;
 
-static const char HEX[] = "0123456789ABCDEF";
-
 static step_clip* clip(void) {
     step_clip* c = &step_clip_state;
     if (c->magic != CLIP_MAGIC) {
@@ -39,11 +37,10 @@ static void say_steps(screen* s, const char* verb, uint32_t n) {
 }
 
 static const char* capture(const song_view* sv, step_clip_rows* out, uint32_t pattern,
-                           uint32_t first, uint32_t rows, int whole) {
+                           uint32_t first, uint32_t rows) {
     out->pattern = (uint8_t)pattern;
     out->first = (uint8_t)first;
     out->rows = (uint8_t)rows;
-    out->whole = (uint8_t)whole;
     out->nlocks = 0u;
     for (uint32_t r = 0; r < rows; r++) {
         uint32_t n;
@@ -63,18 +60,12 @@ static const char* capture(const song_view* sv, step_clip_rows* out, uint32_t pa
     return NULL;
 }
 
-void step_clip_copy(screen* s, const song_view* sv, uint32_t pattern, uint32_t first, uint32_t rows,
-                    int whole) {
+void step_clip_copy(screen* s, const song_view* sv, uint32_t pattern, uint32_t first, uint32_t rows) {
     step_clip* c = clip();
-    const char* why = capture(sv, &c->copy, pattern, first, rows, whole);
+    const char* why = capture(sv, &c->copy, pattern, first, rows);
     c->has_copy = (uint8_t)!why;
     if (why) {
         say(s, why);
-    } else if (whole) {
-        char text[] = "COPIED PAT 00";
-        text[11] = HEX[pattern >> 4 & 15u];
-        text[12] = HEX[pattern & 15u];
-        say(s, text);
     } else {
         say_steps(s, "COPIED ", rows);
     }
@@ -85,10 +76,8 @@ static const step_clip_rows* source(const step_clip_job* job) {
 }
 
 static void start(step_clip_job* job, uint32_t pattern, uint32_t first, uint32_t rows, int undoing) {
-    *job = (step_clip_job){1u, (uint8_t)pattern, (uint8_t)first, (uint8_t)rows, 0u, 0u, 0u,
+    *job = (step_clip_job){1u, (uint8_t)pattern, (uint8_t)first, (uint8_t)rows, 0u, 0u,
                            (uint8_t)undoing};
-    const step_clip_rows* from = source(job);
-    job->resize = from->whole ? from->rows : 0u;
 }
 
 void step_clip_paste(screen* s, step_clip_job* job, const song_view* sv, uint32_t pattern,
@@ -98,17 +87,15 @@ void step_clip_paste(screen* s, step_clip_job* job, const song_view* sv, uint32_
         say(s, "NOTHING COPIED");
         return;
     }
-    const step_clip_rows* from = &c->copy;
-    uint32_t first = from->whole ? 0u : page_first;
-    uint32_t rows = from->whole || pattern_rows - first > from->rows ? from->rows : pattern_rows - first;
-    const char* why = from->whole ? capture(sv, &c->undo, pattern, 0u, pattern_rows, 1)
-                                  : capture(sv, &c->undo, pattern, first, rows, 0);
+    uint32_t left = pattern_rows - page_first;
+    uint32_t rows = left < c->copy.rows ? left : c->copy.rows;
+    const char* why = capture(sv, &c->undo, pattern, page_first, rows);
     c->has_undo = (uint8_t)!why;
     if (why) {
         say(s, why);
         return;
     }
-    start(job, pattern, first, rows, 0);
+    start(job, pattern, page_first, rows, 0);
 }
 
 int step_clip_undo(step_clip_job* job, const song_view* sv) {
@@ -167,11 +154,7 @@ static void finish(screen* s, step_clip_job* job, song_view* sv, const char* why
     }
 }
 
-static int next_edit(step_clip_job* job, song_editor* ed, const gt2_song* song, int* ok) {
-    if (job->resize && job->resize != gt2_pattern_rows(song, job->pattern) - 1u) {
-        *ok = song_edit_resize(ed, job->pattern, job->resize);
-        return 1;
-    }
+static int next_edit(step_clip_job* job, song_editor* ed, int* ok) {
     while (job->next < job->rows) {
         uint32_t row = job->first + job->next;
         const uint8_t* want = source(job)->cell[job->next++];
@@ -187,7 +170,7 @@ static int next_edit(step_clip_job* job, song_editor* ed, const gt2_song* song, 
 void step_clip_step(screen* s, step_clip_job* job, song_view* sv) {
     song_editor* ed = sv->editor;
     int ok = 1;
-    if (!next_edit(job, ed, sv->song, &ok)) {
+    if (!next_edit(job, ed, &ok)) {
         finish(s, job, sv, put_locks((gt2_song*)sv->song, job));
         return;
     }
