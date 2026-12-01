@@ -362,7 +362,7 @@ byte: `crt0_ldr.S`, `ldr_core.c`, `loader.ld`, `src/usb.c`, `src/ota.c`, `src/li
 HAL headers. Two things change how they compile, and no byte of them:
 
 - **The flags:** the whole loader builds at `-Oz` (1.6.1's `build_loader()` used `-Os`), as
-  Skiff ships 1.6.1's loader, so it fits the 7,936 bytes stock V15 stages (`ota.bin` 7,654).
+  Skiff ships 1.6.1's loader, so it fits the 7,936 bytes stock V15 stages (`ota.bin` 7,746).
 - **The `used` hook:** SIDOU's `loader.c` wraps `#include "fm1_flash.h"` in `#define used` /
   `#undef used`, so 1.6.1's `RAMFN` loses `used` in the loader and the two RAM entry points it
   never calls (`fl_jedec_ram`, `fl_status_ram`, 696 bytes) drop out. felucca-bsp later made

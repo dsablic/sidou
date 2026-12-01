@@ -114,10 +114,11 @@ static void restart_into_new_app(void) {
 
 static void ldr_main(void) {
     fm1_wdt_arm(WATCHDOG_8_S);
-    fm1_time_init();
     ldr_panel_start();
     ldr_screen_waiting();
     ldr_panel_on();
+    fm1_wdt_feed();
+    fm1_time_init();
     usb_start();
     for (;;) {
         ldr_poll();

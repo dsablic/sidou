@@ -43,7 +43,7 @@ Candidates looked at:
    image (696 bytes). Without `used` the compiler drops them. No vendored byte changes;
    felucca-bsp later made the same attribute overridable.
 4. **`ota.bin` ≤ 7,936 bytes is a failing check** (`sidou-pack` refuses to wrap a bigger loader;
-   `--verify` and `tools/preflash` report it). With both, `ota.bin` is 7,654 bytes.
+   `--verify` and `tools/preflash` report it). With both, `ota.bin` is 7,746 bytes.
 
 The owner chose 2 and 3 over the alternative that kept the vendored code at `-Os` (7,864 bytes,
 but the loader would no longer answer M-UPGRADE's request for the ROM's UBOOT) and over cutting
@@ -62,7 +62,7 @@ the screen.
 
 - The loader is pinned by its SHA-256 as SIDOU's (`sidou_pack::LOADER_SHA256`); Felucca 1.6.1's
   stays known to `--verify`, so an older package still reads as 1.6.1's.
-- 282 bytes of headroom remain under 7,936. A loader change that grows it fails the package
+- 190 bytes of headroom remain under 7,936. A loader change that grows it fails the package
   build.
 - The screen: "SIDOU" in the theme's cyan; UPDATE MODE, CONNECT USB, RUN THE INSTALLER while it
   waits (also at power-on after a cut-off install); CHECKING while the package is read and

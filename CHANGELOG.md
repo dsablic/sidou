@@ -15,7 +15,7 @@ All notable changes are documented here. The format follows
   package (nothing is erased yet), WRITING with a bar and a percent while it writes, and UPDATE
   FAILED with the error code if the installer has to try again. The loader's core stays Felucca
   1.6.1's; SIDOU's glue and screen replace its board file, and the loader builds smaller (`-Oz`)
-  to stay within what stock V15 can stage for a first install (`ota.bin` 7,654 of 7,936 bytes;
+  to stay within what stock V15 can stage for a first install (`ota.bin` 7,746 of 7,936 bytes;
   decision 0013).
 
 ### Changed

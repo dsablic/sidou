@@ -29,6 +29,9 @@ const ENUMERATE_MS: u64 = 3_000;
 const LOADER_HOST_MS: u64 = 1;
 const RESTART_MS: u64 = 2_000;
 const PWR_CON: u32 = 0x10000;
+const TIMER4_CON: u32 = 0x10800;
+const PANEL_ON_MS: u64 = 2_000;
+const PANEL_STEP_CYCLES: u64 = 1_000;
 const CORE_RESET: u32 = 1 << 4;
 const FLASH_OPS_PER_SECTOR: u32 = 1 + 16;
 const A4_KEY: u8 = common::panel::KEY0 + 16;
@@ -94,6 +97,14 @@ fn has_record(flash: &[u8]) -> bool {
 fn power_on(flash: &[u8], u: &Update) -> Machine {
     let mut m = Machine::boot_loader(flash, &u.loader);
     m.lcd_commands = Some(Vec::new());
+    while m.soc.read32(TIMER4_CON) == 0 {
+        assert!(m.ms() < PANEL_ON_MS, "TIMER4 was never started");
+        m.run_cycles(PANEL_STEP_CYCLES);
+    }
+    assert!(
+        m.soc.lcd.display_on,
+        "TIMER4 runs before the panel is on: the panel's waits must not depend on it"
+    );
     m.usb = Some(UsbHost::plug(&mut m.soc));
     m.usb.as_mut().expect("a host").start();
     while !UsbHost::configured(&m.soc) {

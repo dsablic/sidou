@@ -3545,7 +3545,7 @@ b579c1a4…), `tools/preflash --stock` PASS; then the release package.
 ## 46. The update loader's screen
 
 What it decides: that SIDOU's update loader (decision 0013: Felucca 1.6.1's core, SIDOU's glue
-and screen, the whole loader at `-Oz`, `ota.bin` 7,654 of the 7,936 bytes stock V15 stages)
+and screen, the whole loader at `-Oz`, `ota.bin` 7,746 of the 7,936 bytes stock V15 stages)
 installs, resumes and hands back as 1.6.1's did, now that its USB and flash code runs at new
 flags, and that the screen shows what it does. fm1-emu proves an install with the bar and the
 percent moving forward to 100 % and SIDOU booting after it, an install cut off mid-write
@@ -3558,7 +3558,11 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
 
 - [ ] **Install over 2.0.1** with Felucca 1.6.1's installer, watching the FM-1. Pass: SIDOU,
   UPDATE MODE, then CHECKING, then WRITING with the bar and the percent rising to 100 % without
-  going back; the installer reports done; SIDOU boots. *Result:*
+  going back; the installer reports done; SIDOU boots. *Result:* First package (a5c4c367…,
+  2026-12-01): installed, "done: the FM-1 runs FM-1_964", SIDOU boots, but the screen stayed
+  blank through the update. The panel driver now follows Dinghy's and Skiff's (DMA parameters,
+  spin-timed waits, set up before TIMER4 starts; design notes, "Update loader screen"): to run
+  again with the new package.
 - [ ] **Cut off mid-write:** run it again and unplug the USB cable at about half the bar. Pass:
   the unit stays dark or on the screen; on power-on it shows UPDATE MODE (not a half-written
   SIDOU); the same install run again finishes (CHECKING, WRITING to 100 %) and SIDOU boots.
@@ -3573,7 +3577,7 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
   left in UPDATE MODE. Pass: `WL82 UBOOT1.00` listed; a power cycle without the key goes back
   to where it was. *Result:*
 - [ ] **A first install from stock V15** (only if the owner agrees to go to stock and back):
-  V15 stages the 7,654-byte `ota.bin`. Pass: the screen as above and SIDOU boots, so the 7,936
+  V15 stages the 7,746-byte `ota.bin`. Pass: the screen as above and SIDOU boots, so the 7,936
   bytes hold. *Result:*
 
 ## Result

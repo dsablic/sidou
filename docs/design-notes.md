@@ -229,14 +229,23 @@ every power-on after a cut-off one) draws its own screen; its core is Felucca 1.
 - **Size is the constraint.** Stock V15 stages `ota.bin` in 7,936 bytes (0xE6000 to its record at
   0xE7F00), and `sidou-pack` refuses a bigger one. The whole loader builds at `-Oz`, and a
   `#define used` around 1.6.1's `fm1_flash.h` lets two RAM entry points it never calls drop out
-  (they share one section, so the linker cannot). `ota.bin` is 7,654 bytes, 282 under; the screen
+  (they share one section, so the linker cannot). `ota.bin` is 7,746 bytes, 190 under; the screen
   and its panel driver are about 1 KB, which LZ4 hardly shrinks.
-- **The panel driver is byte at a time** (`ldr_panel.c`): each byte through SPI1's buffer
-  register, waiting for it, no DMA and no frame buffer. A full clear takes about 80 ms at the
-  panel's 12 MHz, and the code is a third of `lcd.c`'s. It sends the same setup as the app
-  (`lcd_panel.h`, shared with `lcd.c`, whose image is unchanged by the move) with the same waits.
-- **Drawn before USB starts.** USB is polled; the panel's setup takes about 0.35 s of waits, and
-  a host enumerating meanwhile would get no answers. The waiting screen is up before
+- **The panel driver follows the loaders that draw on devices** (Dinghy's, Skiff's): commands
+  through SPI1's buffer register, their parameters and the pixels by DMA from RAM (a row buffer
+  sent once per row), chip select raised after each, the same setup as the app (`lcd_panel.h`,
+  shared with `lcd.c`, whose image is unchanged by the move). The first version wrote every
+  parameter and pixel byte through the buffer register and timed the waits with TIMER4; on the
+  owner's FM-1 it installed but the screen stayed blank (hardware-test.md section 46).
+- **The panel's waits are CPU spins, and the panel is set up before TIMER4 starts.** After the
+  boot stage TIMER4's rate in the loader is not known to be the app's, so the waits cannot rest
+  on it. `SPINS_PER_MS` is 90,000 iterations: fm1-emu runs about 80,000 an emulated millisecond,
+  Dinghy measured about 25,000 on a device, so the waits hold in both and on the device run up
+  to about 3.5 times the panel's minimums (about 1.2 s in all, before USB starts). `update.rs`
+  checks the waits in emulated time and that TIMER4 is started only after the panel is on; the
+  device's real clock in the loader is beyond the emulator.
+- **Drawn before USB starts.** USB is polled; the panel's setup takes over a second of waits,
+  and a host enumerating meanwhile would get no answers. The waiting screen is up before
   `usb_start`; later redraws are short and the poll follows each.
 - **Text is 5x7 dots, scaled**, each dot one filled square, centred; only the 32 glyphs the
   screens use (`ldr_font.c`). Colours are the app's palette (the title is the C64 cyan, the
