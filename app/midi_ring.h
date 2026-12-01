@@ -41,6 +41,8 @@ void midi_ring_lose(midi_ring* r, uint8_t source, uint32_t n);
 int midi_ring_pop(midi_ring* r, midi_ring_entry* out);
 uint32_t midi_ring_lost(const midi_ring* r);
 uint8_t midi_ring_epoch(const midi_ring* r);
+uint32_t midi_ring_pour(midi_ring* r, uint8_t source, const uint32_t* q, uint32_t size,
+                        uint32_t read, uint32_t write, uint32_t keep, uint32_t stamp);
 
 #ifdef __cplusplus
 }

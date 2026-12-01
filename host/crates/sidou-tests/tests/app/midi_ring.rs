@@ -207,3 +207,40 @@ fn a_break_starts_a_new_epoch_for_its_source_and_loses_nothing() {
     assert_eq!(unsafe { midi_ring_pop(&mut *r, &mut e) }, 1);
     assert_eq!((e.epoch, e.gap), (before.wrapping_add(1), BLE));
 }
+
+fn pour(r: &mut midi_ring, q: &[u32], read: u32, write: u32, keep: u32, stamp: u32) -> u32 {
+    unsafe { midi_ring_pour(r, USB, q.as_ptr(), q.len() as u32, read, write, keep, stamp) }
+}
+
+#[test]
+fn a_pour_moves_a_queues_packets_in_order_as_its_source_across_the_queues_wrap() {
+    const QUEUE: usize = 64;
+    let mut q = [0u32; QUEUE];
+    let read = u32::MAX - 1;
+    let packets = [0x643C_9009, 0x003C_8008, 0x0000_F80F];
+    for (i, p) in packets.iter().enumerate() {
+        q[read.wrapping_add(i as u32) as usize % QUEUE] = *p;
+    }
+    let write = read.wrapping_add(packets.len() as u32);
+    let mut r = ring();
+    assert_eq!(pour(&mut r, &q, read, write, 0, 77), write, "all taken");
+    for p in packets {
+        assert_eq!(pop(&mut r), Some((USB, p, 77)));
+    }
+    assert_eq!(pop(&mut r), None);
+    assert_eq!(lost(&r), 0);
+}
+
+#[test]
+fn a_pour_leaves_what_would_cut_into_the_room_it_keeps() {
+    let keep = 24;
+    let q = [0x643C_9009u32; 64];
+    let mut r = ring();
+    for i in 0..SIZE - keep - 2 {
+        assert!(push(&mut r, TRS, i, 0));
+    }
+    assert_eq!(pour(&mut r, &q, 10, 20, keep, 0), 12, "two moved, eight wait");
+    assert_eq!(room(&r), keep);
+    assert_eq!(pour(&mut r, &q, 12, 20, keep, 0), 12, "nothing more while full");
+    assert_eq!(lost(&r), 0, "a wait is not a loss");
+}
