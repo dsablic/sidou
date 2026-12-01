@@ -3318,6 +3318,44 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   wavetable state then reads differently; so does a channel's first note where it held only rests,
   since the packer played two channels (sidou-tests `tests/song_ctl.rs`).
 
+### The next entry queued on the bar
+
+- ORDER's queue is a hand-over armed on a row, not on a call. The main loop starts `song_work.ff`
+  at the queued entry, as PLAY from it would (its start bytes from the analysis), and runs it until
+  the cursor voice has fetched its row 0 (`FF_QUEUE`, `SONG_FF_CALLS` a slice, given up after
+  `SONG_QUEUE_CALLS`). The copy's lead is then the calls to that row's tick 0 (its counter). The
+  `SONG_CMD_HANDOVER` carries the bar's rows, the voice and the lead; the interrupt, at each call
+  while armed, looks at the playing voice: the calls to its next row's tick 0 (the counter, or the
+  reload plus one right after a tick 0) and that row's number (the fetched row, or the row to be
+  fetched: after a pattern's last row that is the next pattern's row 0). When the next row starts a
+  bar (`row % (4 × rows a beat) == 0`, the end of a pattern included, as LIVE's beat counts) and
+  its tick 0 is the lead's calls away, it hands over: the copy's row 0 starts on the very call the
+  bar's first row would have, so the beat does not slip. Both players' last calls before the row
+  are the gate-off of a hard restart, so the hand-over falls where the song changes notes anyway.
+  A lead longer than the playing row (a fast tempo against a long first gate time) hands over
+  right after the last tick 0 and starts late by the difference: the one case that slips. It is
+  all in calls, so an external MIDI clock, which sets the call period, keeps the timing.
+- The interrupt's cost is one test while nothing is armed (as before) and a few loads and a modulo
+  a call while a queue waits; the check (`bar_due`) and the copy live in flash, called from
+  `song_ctl_call` as the other hand-overs are. RAMTEXT is unchanged; `song_ctl` grows 20 bytes.
+- After the jump, the play's start is the queued entry's start bytes and `ff_from` the call its
+  copy would have started on, so a later fast-forward (a seek, a widening's hand-over) replays from
+  the queued entry and lands where the song is (sidou-tests `tests/song_queue.rs`).
+- A second queue while the first is armed sends an empty `SONG_CMD_HANDOVER`, which disarms it
+  (or finds it already landed), and the copy is prepared again for the new entry. STOP disarms it
+  with the play. While a queue holds the fast-forward player, edits wait (`WAITING`), as they do
+  during any fast-forward, and each voice's lock set includes the queued pattern's row 0, so its
+  locks apply on the jump's first row.
+- ORDER's PLAY decides in `song_view_play` (the screen's top is ORDER), not in `views.c`'s
+  `global`: any change to `global` moved its register allocation and added an instruction to every
+  input's path, which took the popup's input over its bound (emu-gate `screen.rs`, 256 against
+  256).
+- Proven in sidou-tests `tests/song_queue.rs` (the landing call against a plain twin, every voice
+  equal to PLAY from the entry for 300 calls, the pattern's end first, a second queue, a changed
+  call period, STOP, a seek after the jump) and emu-gate `tests/song.rs` (through ORDER's panel on
+  the device: the landing call against the host's plain song, the channels against the host's
+  PLAY from the entry); the jump by ear is hardware-test §50.
+
 ### Voices, audition and load states
 
 - A muted voice's gate goes off, and then its writes are dropped. A voice the keys take gets nothing

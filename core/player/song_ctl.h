@@ -25,6 +25,8 @@ extern "C" {
 #define SONG_SLICE_INSTRUCTIONS 39000u
 #define SONG_FF_CALLS 6u
 #define SONG_HANDOVER_LEAD 4u
+#define SONG_QUEUE_NONE 0xffu
+#define SONG_QUEUE_CALLS 255u
 
 #define SONG_NEXT_HELD 0x40000000u
 
@@ -135,6 +137,7 @@ typedef struct song_ctl {
     uint8_t mute;
     uint8_t taken;
     uint8_t armed, armed_now;
+    uint8_t armed_rows, armed_voice, armed_lead;
     uint8_t jam[GT2_PLAY_CHANNELS][3];
     song_lock_set lock_next[GT2_PLAY_CHANNELS][2];
     volatile uint8_t lock_pub[GT2_PLAY_CHANNELS];
@@ -152,6 +155,7 @@ typedef struct song_ctl {
     const gt2_player* armed_state;
     const gt2_shape* armed_shape;
     uint32_t armed_call, armed_seq;
+    volatile uint32_t queue_landed;
     sid* chip;
     uint32_t blocks;
     uint32_t play_block;
@@ -172,7 +176,7 @@ typedef struct song_ctl {
     uint32_t spare_free_at;
     uint32_t stop_seq;
     uint32_t play_seq;
-    uint32_t ff_seq, ff_calls, ff_target;
+    uint32_t ff_seq, ff_calls, ff_target, ff_from;
     uint32_t quiet;
     uint32_t slices;
     uint32_t handovers, handed_back;
@@ -189,6 +193,8 @@ typedef struct song_ctl {
     uint8_t keys_gate_reset;
     uint8_t subtune, start_pos;
     uint8_t start[GT2_PLAY_CHANNELS];
+    uint8_t queue_start[GT2_PLAY_CHANNELS];
+    uint8_t queue_pos, queue_at, queue_voice, queue_rows;
     uint8_t chip_ready, loading_done;
     uint8_t handback;
     uint8_t shapes_used;
@@ -254,6 +260,8 @@ song_period song_period_of(uint32_t multispeed, uint32_t ntsc);
 int song_ctl_play(song_ctl* sc, uint32_t subtune, uint32_t pos);
 int song_ctl_stop(song_ctl* sc);
 int song_ctl_continue(song_ctl* sc);
+int song_ctl_queue(song_ctl* sc, uint32_t pos, uint32_t voice, uint32_t bar_rows);
+uint32_t song_ctl_queued(const song_ctl* sc);
 int song_ctl_mute(song_ctl* sc, uint32_t mask);
 int song_ctl_take(song_ctl* sc, uint32_t mask);
 int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr);

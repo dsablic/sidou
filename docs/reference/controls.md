@@ -284,7 +284,8 @@ while GLO's layer is on (held or latched) the bottom band becomes the layer: `GL
 solo is.
 
 TRACKER's header (rows 0-1): the shown voice **V1** at 2× in its colour (light red, cyan, light
-green), its pattern **PAT 03** at 2× (hex), a play mark or a stop square, the tempo in BPM small (the
+green), its pattern **PAT 03** at 2× (hex; **NEXT 05** in yellow while ORDER has an entry
+[queued](#the-next-entry-queued-on-the-bar), and STEP's header the same), a play mark or a stop square, the tempo in BPM small (the
 frame rate times the play routine's calls a frame, over the calls a row and the rows a beat, 4;
 funktempo's two speeds averaged: tempo 6 on PAL is 125.3 BPM, shown 125), under it the song's
 [swing](#the-groove-page) (`BPM` while straight) and REC in red. Row 2
@@ -543,6 +544,18 @@ toasts: **SAVING**, **SONG FULL**, **INVALID EDIT**, or **WAITING** while anothe
 While a save runs the header says **SAVING** and edits are refused (see [SONG](#song)); an edit
 that would take the song past 65,536 bytes saved says **SONG FULL**.
 
+### The next entry, queued on the bar
+
+On ORDER, while the song plays, **PLAY with the cursor on another entry queues it**: the entry
+starts at the end of the current bar (4 × `ROWS/BEAT` on the [MIDI page](#the-midi-page), 16
+rows by default, counted on the shown voice's pattern as LIVE's beat counts them) or at the end
+of that pattern if it comes first. All three voices go to the entry, as ORDER's PLAY from it would start them,
+on the exact call the bar ends on, so the beat does not slip; with an external MIDI clock the
+clock keeps the time. ORDER marks the queued entry **NEXT** and STEP's and TRACKER's headers say
+**NEXT 05** in yellow until it starts. A second PLAY on another entry replaces the queue; PLAY on
+the queued entry or on the playing one stops the song, and a stop (MIDI STOP too) drops the
+queue. Song edits wait (`WAITING`) while an entry is queued, and go in once it starts.
+
 ### ORDER, INSTR and TABLE
 
 SEQ cycles **STEP → TRACKER → ORDER → INSTR → TABLE → STEP**.
@@ -558,7 +571,7 @@ refusals use the large toast. K1/K2 show the actual edited value in the value po
 | ORDER | K1 / K2 | changes the entry's value / kind (pattern, repeat, transpose) |
 | ORDER | EDIT + PRESETS | clockwise inserts an entry; counter-clockwise deletes it |
 | ORDER | ARP | sets the restart to the cursor's entry |
-| ORDER | PLAY | plays from the selected subtune and cursor entry; again stops |
+| ORDER | PLAY | plays from the selected subtune and cursor entry; while it plays, on another entry, **queues** that entry for the bar's end ([below](#the-next-entry-queued-on-the-bar)); on the playing entry or the queued one it stops |
 | INSTR | PRESETS | selects instrument 01–3F |
 | INSTR | SELECT | selects one of the nine parameters, then a character of its 16-byte GT2 name; with EDIT held, 8 (ATK/DEC to 1ST WAVE, then the same character on the name's other line) |
 | INSTR | K1 / K2 | coarse (16) / fine (1) adjustment of the selected byte or name character |
@@ -570,6 +583,7 @@ refusals use the large toast. K1/K2 show the actual edited value in the value po
 | TABLE | ARP | on the WAVE table: opens the [ARP helper](#arp-helper) on the arpeggio at the cursor row (a new one on a blank row; **NOT AN ARP** when the rows are anything else, **WAVE TABLE ONLY** elsewhere) |
 
 ORDER shows one voice's decoded entries at 2×; the other two have compact raw-hex summaries.
+While the song plays, the shown voice's playing entry has a play mark (▶) beside it.
 Repeats use `R0` for 16 times; transpose `-10` means minus 16 semitones (hex), not minus zero.
 Choosing an unheld pattern creates an empty 64-row pattern before publishing its reference;
 the whole request is checked against the serialized-size cap first. Invalid repeat/transpose

@@ -9,6 +9,13 @@ All notable changes are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **The next entry, queued on the bar.** On ORDER, while the song plays, PLAY with the cursor on
+  another entry queues it: all three voices go to it at the end of the current bar (16 rows, 4 ×
+  the rows a beat, on the shown voice's pattern) or at the end of that pattern if it comes first,
+  on the exact call the bar ends on, so the beat does not slip, with an external MIDI clock too.
+  ORDER marks the playing entry (▶) and the queued one (NEXT); STEP's and TRACKER's headers say
+  `NEXT 05` until it starts. A second PLAY on another entry replaces the queue, PLAY on the
+  queued or the playing entry stops, and a stop drops the queue. 1,376 bytes of flash.
 - **Copy and paste in STEP.** With no step held, ENV copies the shown lane's page of 16 steps
   (`COPIED 16 STEPS`); held past 0.6 s it copies the whole pattern (`COPIED PAT 0A`). LFO pastes:
   a page onto the shown lane and page, a pattern over the shown lane's pattern, its length

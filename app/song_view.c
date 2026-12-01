@@ -16,6 +16,7 @@
 #define WANT_PLAY 1u
 #define WANT_STOP 2u
 #define WANT_RESUME 3u
+#define WANT_QUEUE 4u
 
 #define ALL_VOICES ((1u << SONG_T_VOICES) - 1u)
 #define ALL_KEYS ((1u << PANEL_NOTE_KEYS) - 1u)
@@ -61,6 +62,7 @@ void song_view_init(song_view* sv, live* l) {
     sv->st.mute = 0;
     sv->st.applied = 0;
     sv->st.subtune = 0;
+    sv->st.next = SONG_T_NEXT_NONE;
     sv->st.speed[0] = 0;
     sv->st.speed[1] = 0;
     for (uint32_t v = 0; v < SONG_T_VOICES; v++) {
@@ -149,6 +151,10 @@ static void send_play(song_view* sv) {
     } else if (sv->want == WANT_RESUME) {
         ok = t->resume(t->ctx);
         now = SONG_T_PLAYING;
+    } else if (sv->want == WANT_QUEUE) {
+        ok = t->queue(t->ctx, sv->order_pos, sv->voice, 4u * song_view_rows_beat(sv));
+        if (ok)
+            sv->st.next = SONG_T_NEXT_OF(sv->order_pos);
     } else {
         ok = t->play_from ? t->play_from(t->ctx, sv->subtune, sv->order_pos) :
                            t->play(t->ctx, sv->order_pos);
@@ -213,8 +219,25 @@ static int going(uint32_t state) {
     return state == SONG_T_STARTING || state == SONG_T_PLAYING;
 }
 
+static int cue(song_view* sv) {
+    if (!sv->t->queue || sv->want != WANT_NONE) {
+        return 0;
+    }
+    sv->t->status(sv->t->ctx, &sv->st);
+    uint32_t playing = sv->st.order_pos[sv->voice];
+    if (sv->st.state != SONG_T_PLAYING || sv->st.subtune != sv->subtune ||
+        playing == SONG_T_NOWHERE || sv->order_pos == playing ||
+        sv->order_pos == song_view_queued(sv)) {
+        return 0;
+    }
+    sv->want = WANT_QUEUE;
+    send_play(sv);
+    return 1;
+}
+
 void song_view_play(song_view* sv, int resume) {
-    if (!sv->t) {
+    if (!sv->t || (!resume && sv->edit_screen &&
+                   screen_top(sv->edit_screen) == &song_pages_order_view && cue(sv))) {
         return;
     }
     if (sv->want == WANT_NONE) {
@@ -231,6 +254,7 @@ void song_view_play(song_view* sv, int resume) {
     }
     send_play(sv);
 }
+
 
 static void count_in(song_view* sv) {
     uint32_t calls = ((uint32_t)sv->st.speed[0] + sv->st.speed[1]) / 2u;
@@ -589,6 +613,30 @@ void song_view_position(const song_view* sv, uint32_t v, uint32_t* order_pos, ui
 
 int song_view_playing(const song_view* sv) {
     return going(sv->st.state);
+}
+
+uint32_t song_view_rows_beat(const song_view* sv) {
+    return sv->rows_beat ? sv->rows_beat : SONG_VIEW_ROWS_A_BEAT;
+}
+
+uint32_t song_view_queued(const song_view* sv) {
+    return sv->st.state == SONG_T_PLAYING && sv->st.next != SONG_T_NEXT_NONE ? sv->st.next - 1u
+                                                                             : SONG_T_NOWHERE;
+}
+
+int song_view_title(const song_view* sv, uint32_t pattern, char out[SONG_VIEW_TITLE]) {
+    static const char hex[] = "0123456789ABCDEF";
+    uint32_t next = song_view_queued(sv);
+    int queued = next != SONG_T_NOWHERE;
+    const char* word = queued ? "NEXT " : "PAT ";
+    uint32_t n = queued ? next : pattern, k = 0;
+    for (; word[k]; k++) {
+        out[k] = word[k];
+    }
+    out[k] = n == 0xffu ? '-' : hex[n >> 4 & 15u];
+    out[k + 1u] = n == 0xffu ? '-' : hex[n & 15u];
+    out[k + 2u] = 0;
+    return queued;
 }
 
 static uint32_t shown_bpm(const song_view* sv) {

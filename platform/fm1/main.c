@@ -1052,6 +1052,10 @@ static int st_play(void* ctx, uint32_t pos) {
     return st_play_from(ctx, 0u, pos);
 }
 
+static int st_queue(void* ctx, uint32_t pos, uint32_t voice, uint32_t bar_rows) {
+    return song_away || song_ctl_queue(ctx, pos, voice, bar_rows);
+}
+
 static int st_stop(void* ctx) {
     if (song_away) {
         return 1;
@@ -1175,6 +1179,8 @@ static void st_status(void* ctx, song_status* out) {
     out->applied = sc->applied + sc->idle_edits;
     out->state = (uint8_t)song_ctl_shown_state(sc);
     out->subtune = sc->play_sub;
+    uint32_t next = song_ctl_queued(sc);
+    out->next = next == SONG_QUEUE_NONE ? SONG_T_NEXT_NONE : SONG_T_NEXT_OF(next);
     out->again = (uint8_t)song_ctl_again(sc);
     {
         const volatile song_ctl* vc = sc;
@@ -1385,6 +1391,7 @@ static const song_transport song_binding = {
     .held = st_held,
     .funktempo = st_funktempo,
     .punch = st_punch,
+    .queue = st_queue,
 };
 static song_transport song_bound;
 

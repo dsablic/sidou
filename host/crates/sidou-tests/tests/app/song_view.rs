@@ -19,6 +19,7 @@ pub(crate) enum Call {
     Jam(u32, u32, u32),
     Funktempo(u32, u32),
     Punch(u32, u32),
+    Queue(u32, u32, u32),
 }
 
 pub(crate) struct Fake {
@@ -53,6 +54,7 @@ impl Fake {
             Call::Stop => self.st.state = SONG_T_STOPPED as u8,
             Call::Resume => self.st.state = SONG_T_PLAYING as u8,
             Call::Mute(m) => self.st.mute = m as u8,
+            Call::Queue(pos, ..) => self.st.next = pos as u8 + 1,
             Call::Jam(..) | Call::Funktempo(..) | Call::Punch(..) => {}
         }
         1
@@ -91,6 +93,9 @@ unsafe extern "C" fn funktempo(ctx: *mut c_void, left: u32, right: u32) -> i32 {
 }
 unsafe extern "C" fn punch(ctx: *mut c_void, pads: u32, beat_calls: u32) -> i32 {
     fake(ctx).cmd(Call::Punch(pads, beat_calls))
+}
+unsafe extern "C" fn queue(ctx: *mut c_void, pos: u32, voice: u32, bar_rows: u32) -> i32 {
+    fake(ctx).cmd(Call::Queue(pos, voice, bar_rows))
 }
 unsafe extern "C" fn held(ctx: *mut c_void, voice: u32, locks: *const u8, n: u32) -> i32 {
     let f = fake(ctx);
@@ -205,6 +210,7 @@ impl Song {
             held: Some(held),
             funktempo: Some(funktempo),
             punch: Some(punch),
+            queue: Some(queue),
             ..Default::default()
         });
         unsafe { views_set_song(&mut *ui.v, &*t) };
@@ -913,4 +919,146 @@ fn live_shows_the_song_and_the_mutes() {
     s.ui.press(PANEL_BTN_GLO);
     s.ui.settle();
     assert_eq!(s.ui.small(21, 0, 6), "FILTER");
+}
+
+const ENTRIES: u8 = 6;
+
+fn order_song() -> sidou_tests::song::Song {
+    let mut spec = sidou_tests::song::SngSpec::new();
+    let entries: Vec<u8> = (0..ENTRIES).map(|e| e % 3).collect();
+    spec.orders = vec![vec![
+        (entries.clone(), 0),
+        (entries.clone(), 0),
+        (entries, 0),
+    ]];
+    sidou_tests::song::Song::host_from(&spec.encode())
+}
+
+fn playing_on_order() -> Song {
+    let mut s = Song::playing(Some(order_song()));
+    for _ in 0..3 {
+        s.ui.press(PANEL_BTN_SEQ);
+        settle(&mut s.ui);
+    }
+    assert_eq!(s.ui.top(), "ORDER");
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Play(0)]);
+    s.f.st.order_pos = [0; 3];
+    settle(&mut s.ui);
+    s
+}
+
+fn order_cursor_to(s: &mut Song, entry: u8) {
+    let at = i32::from(s.ui.v.pages.order_cursor) - 1;
+    s.ui.turn(PANEL_ENC_SELECT, i32::from(entry) - at);
+    settle(&mut s.ui);
+    assert_eq!(s.ui.v.song.order_pos, entry);
+}
+
+const ORDER_ROW: usize = SONG_PAGES_TOP as usize;
+const MARK: usize = SONG_PAGES_MARK_COL as usize;
+
+fn order_mark(ui: &Ui, entry: usize) -> (String, String) {
+    let r = ORDER_ROW + 2 * entry;
+    (ui.big(r, MARK, 2, 1), ui.small(r + 1, MARK, 4))
+}
+
+#[test]
+fn play_on_order_queues_another_entry_and_stops_on_the_playing_or_the_queued_one() {
+    let mut s = playing_on_order();
+    let play = (FONT_PLAY as u8 as char).to_string();
+    assert_eq!(order_mark(&s.ui, 0).0, play, "the playing entry is marked");
+    order_cursor_to(&mut s, 5);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(
+        s.calls(),
+        [Call::Queue(5, 0, 4 * SONG_VIEW_ROWS_A_BEAT)],
+        "queued for the bar's end on the cursor's voice"
+    );
+    settle(&mut s.ui);
+    assert_eq!(order_mark(&s.ui, 5).1, "NEXT");
+    assert_eq!(
+        order_mark(&s.ui, 0).0,
+        play,
+        "the playing entry still marked"
+    );
+    crate::sid_view::golden(&s.ui, "order-next");
+    order_cursor_to(&mut s, 3);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(
+        s.calls(),
+        [Call::Queue(3, 0, 4 * SONG_VIEW_ROWS_A_BEAT)],
+        "a second queue replaces the first"
+    );
+    settle(&mut s.ui);
+    assert_eq!(order_mark(&s.ui, 5).1, "    ", "the first one's mark goes");
+    assert_eq!(order_mark(&s.ui, 3).1, "NEXT");
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Stop], "PLAY on the queued entry stops");
+    s.ui.frame();
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(
+        s.calls(),
+        [Call::Play(3)],
+        "stopped, PLAY plays from the cursor"
+    );
+    s.f.st.order_pos = [3; 3];
+    s.f.st.next = SONG_T_NEXT_NONE as u8;
+    s.ui.frame();
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Stop], "PLAY on the playing entry stops");
+}
+
+#[test]
+fn a_queue_wants_the_cursors_voice_the_rows_a_beat_and_the_playing_subtune() {
+    let mut s = playing_on_order();
+    s.ui.v.song.rows_beat = 3;
+    s.ui.turn(PANEL_ENC_ALGORITHM, 1);
+    settle(&mut s.ui);
+    order_cursor_to(&mut s, 2);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Queue(2, 1, 12)]);
+    s.f.st.next = SONG_T_NEXT_NONE as u8;
+    s.f.st.subtune = 1;
+    order_cursor_to(&mut s, 4);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Stop], "another subtune plays: PLAY stops");
+}
+
+#[test]
+fn play_before_the_song_says_where_it_plays_stops() {
+    let mut s = playing_on_order();
+    s.f.st.order_pos = [SONG_T_NOWHERE as u8; 3];
+    order_cursor_to(&mut s, 2);
+    s.ui.press(PANEL_BTN_PLAY);
+    assert_eq!(s.calls(), [Call::Stop]);
+}
+
+#[test]
+fn edit_and_play_on_order_go_on_as_ever() {
+    let mut s = playing_on_order();
+    order_cursor_to(&mut s, 2);
+    s.ui.hold(PANEL_BTN_EDIT, true);
+    s.ui.press(PANEL_BTN_PLAY);
+    s.ui.hold(PANEL_BTN_EDIT, false);
+    assert_eq!(s.calls(), [Call::Stop]);
+}
+
+#[test]
+fn step_and_tracker_say_next_and_the_entry_in_their_header_while_one_is_queued() {
+    let mut s = playing_on_order();
+    s.f.st.next = 5 + 1;
+    let hot = unsafe { (*theme_get(THEME_HIGH_CONTRAST)).hot };
+    for page in ["STEP", "TRACKER"] {
+        while s.ui.top() != page {
+            s.ui.press(PANEL_BTN_SEQ);
+            settle(&mut s.ui);
+        }
+        assert_eq!(s.ui.big(0, 5, 2, 7), "NEXT 05", "{page}");
+        assert_eq!(attr(&s.ui, 5, 0) & 15, hot, "{page}: in the hot colour");
+        crate::sid_view::golden(&s.ui, &format!("{}-next", page.to_lowercase()));
+    }
+    s.f.st.next = SONG_T_NEXT_NONE as u8;
+    settle(&mut s.ui);
+    assert_eq!(s.ui.big(0, 5, 2, 6), "PAT 00", "TRACKER once it lands");
 }

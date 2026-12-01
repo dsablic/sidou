@@ -83,7 +83,7 @@ static const char* const TRACKER_REC_LINES[] = {
 static const char* const ORDER_LINES[] = {
     "SELECT\0ENTRY",  "E+SELECT\0PAGE", "ALG\0TUNE/VOICE", "K1\0VALUE",
     "K2\0KIND",       "E+PRE\0INS/DEL", "ARP\0RESTART",    "KEYS\0AUDITION",
-    "PLAY\0FROM HERE", "FX\0PUNCH",      "SEQ\0NEXT VIEW", "SAVE\0SONG",
+    "PLAY\0HERE/NEXT", "FX\0PUNCH",       "SEQ\0NEXT VIEW", "SAVE\0SONG",
     "HOME\0BACK"};
 static const char* const INSTR_LINES[] = {
     "SELECT\0PARAM",  "E+SELECT\0PAGE", "PRESETS\0INSTR",  "K1\0COARSE",
