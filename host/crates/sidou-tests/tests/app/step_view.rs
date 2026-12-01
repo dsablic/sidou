@@ -1967,11 +1967,18 @@ fn env_copies_the_shown_page_and_lfo_pastes_it_onto_any_lane_and_page_rows_and_l
     lane_and_page(&mut s, 1, 1);
     paste(&mut s);
     assert_eq!(said(&mut s).as_deref(), Some("PASTED"));
-    assert_eq!(pattern(&s, 1)[16..32], pattern(&s, 0)[0..16], "notes, SET command and all");
+    assert_eq!(
+        pattern(&s, 1)[16..32],
+        pattern(&s, 0)[0..16],
+        "notes, SET command and all"
+    );
     assert_eq!(pattern(&s, 1)[..16], [R; 16], "no other page is touched");
     assert_eq!(
         locks(&s),
-        [(0, 3, SONG_LOCK_CUTOFF as u8, 1056), (1, 19, SONG_LOCK_CUTOFF as u8, 1056)],
+        [
+            (0, 3, SONG_LOCK_CUTOFF as u8, 1056),
+            (1, 19, SONG_LOCK_CUTOFF as u8, 1056)
+        ],
         "the copy's locks came along and the lock the target row had is gone"
     );
 }
@@ -1997,7 +2004,13 @@ fn env_held_copies_the_whole_pattern_and_lfo_replaces_the_lanes_pattern_length_i
     paste(&mut s);
     assert_eq!(said(&mut s).as_deref(), Some("PASTED"));
     assert_eq!(pattern(&s, 1), pattern(&s, 0), "all 64 rows");
-    assert_eq!(locks(&s), [(0, 3, SONG_LOCK_CUTOFF as u8, 1056), (1, 3, SONG_LOCK_CUTOFF as u8, 1056)]);
+    assert_eq!(
+        locks(&s),
+        [
+            (0, 3, SONG_LOCK_CUTOFF as u8, 1056),
+            (1, 3, SONG_LOCK_CUTOFF as u8, 1056)
+        ]
+    );
 }
 
 #[test]
@@ -2054,7 +2067,10 @@ fn edit_lfo_undoes_a_pattern_paste_including_its_length_and_the_rows_and_locks_i
     lane_and_page(&mut s, 0, 0);
     paste(&mut s);
     assert_eq!(pattern(&s, 0).len(), 24);
-    assert!(locks(&s).is_empty(), "the lock past the copy's rows and on its rows went");
+    assert!(
+        locks(&s).is_empty(),
+        "the lock past the copy's rows and on its rows went"
+    );
     undo_paste(&mut s);
     assert_eq!(pattern(&s, 0), rows);
     assert_eq!(locks(&s), kept);

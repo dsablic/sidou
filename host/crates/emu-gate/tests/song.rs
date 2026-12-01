@@ -825,8 +825,15 @@ fn a_page_copied_on_step_pastes_with_its_locks_over_power_on_garbage_and_plays_b
     m.run_ms(500);
     let (from, to) = {
         let song = region_song(&mut m, &fw);
-        let (from, to) = (first_pattern_of_voice(&song, 0), first_pattern_of_voice(&song, 1));
-        let page = |p| (0..BAR_ROWS).map(|r| cell_of(&song, p, r)).collect::<Vec<_>>();
+        let (from, to) = (
+            first_pattern_of_voice(&song, 0),
+            first_pattern_of_voice(&song, 1),
+        );
+        let page = |p| {
+            (0..BAR_ROWS)
+                .map(|r| cell_of(&song, p, r))
+                .collect::<Vec<_>>()
+        };
         assert_ne!(page(from), page(to), "the lanes differ before the paste");
         (from, to)
     };
@@ -842,7 +849,11 @@ fn a_page_copied_on_step_pastes_with_its_locks_over_power_on_garbage_and_plays_b
     press(&mut m, LFO);
     m.run_ms(2000);
     let actual = region_song(&mut m, &fw);
-    let page = |p| (0..BAR_ROWS).map(|r| cell_of(&actual, p, r)).collect::<Vec<_>>();
+    let page = |p| {
+        (0..BAR_ROWS)
+            .map(|r| cell_of(&actual, p, r))
+            .collect::<Vec<_>>()
+    };
     assert_eq!(page(to), page(from), "the page is on voice 2's lane");
     let mut got = vec![song_lock::default(); SONG_LOCKS_MAX as usize];
     let n = unsafe { song_ext_get_locks(actual.ptr(), got.as_mut_ptr(), SONG_LOCKS_MAX) } as usize;
@@ -852,7 +863,10 @@ fn a_page_copied_on_step_pastes_with_its_locks_over_power_on_garbage_and_plays_b
         .map(|l| (u32::from(l.pattern), l.value))
         .collect();
     assert_eq!(
-        at_row_0.iter().copied().collect::<std::collections::BTreeSet<_>>(),
+        at_row_0
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>(),
         [(from, CUTOFF_64), (to, CUTOFF_64)].into(),
         "the lock came with the row"
     );

@@ -146,7 +146,10 @@ fn a_resize_through_the_player_drops_the_locks_past_the_new_end_and_leaves_nothi
         );
     }
     let cell = [GT2_FIRSTNOTE as u8, 1, 0, 0];
-    assert_ne!(unsafe { song_edit_row(&mut engine.editor, 0, 0, cell.as_ptr()) }, 0);
+    assert_ne!(
+        unsafe { song_edit_row(&mut engine.editor, 0, 0, cell.as_ptr()) },
+        0
+    );
     engine.finish();
     assert_ne!(unsafe { song_edit_resize(&mut engine.editor, 0, 16) }, 0);
     engine.finish();
@@ -154,7 +157,10 @@ fn a_resize_through_the_player_drops_the_locks_past_the_new_end_and_leaves_nothi
     assert_eq!(engine.rows()[0], cell);
     assert_eq!(engine.locks(), [(0, 3, SONG_LOCK_ACCENT as u8, 1)]);
     assert_eq!(unsafe { song_edit_undo(&mut engine.editor) }, 0);
-    assert_eq!(unsafe { song_edit_resize(&mut engine.editor, 0, GT2_MAX_ROWS + 1) }, 0);
+    assert_eq!(
+        unsafe { song_edit_resize(&mut engine.editor, 0, GT2_MAX_ROWS + 1) },
+        0
+    );
 }
 
 #[test]
