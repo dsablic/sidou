@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-01
+
+For playing live: the next ORDER entry queued on the bar, copy and paste in STEP, a USB keyboard on the FM-1's own port (experimental), an update progress screen, and clearer FX, SCL, GLO and TRACKER.
+
 ### Added
 - **The next entry, queued on the bar.** On ORDER, while the song plays, PLAY with the cursor on
   another entry queues it: all three voices go to it at the end of the current bar (16 rows, 4 ×
