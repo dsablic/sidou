@@ -3652,12 +3652,14 @@ Everything here is proven in the emulator and the host tests (the entry starts o
 the bar ends on, every voice from its row 0); what only the device shows is the jump by ear.
 Every step waits for the owner's yes.
 
-- [ ] **On time with a drum pattern:** a song whose ORDER has a drum pattern on every entry (a
+- [x] **On time with a drum pattern:** a song whose ORDER has a drum pattern on every entry (a
   NEW song's kit on STEP, two or three entries with different beats). PLAY, SEQ to ORDER, SELECT
   another entry and PLAY in the middle of a bar. Pass: ORDER says NEXT on it and STEP and TRACKER
   say `NEXT 05` (its number); the new beat comes in on the next bar's downbeat with no gap, no
   doubled hit and no stumble, every voice at once, and the marks go. PLAY on another entry while
-  one waits takes its place; PLAY on the waiting entry stops the song. *Result:*
+  one waits takes its place; PLAY on the waiting entry stops the song. *Result:* passed on the
+  owner's FM-1, 2026-12-01 (main e3d21d1d, SIDOU LOOP: entry 03 queued mid-bar came in on the
+  downbeat, every voice at once).
 - [ ] **With an external clock:** the same with SIDOU following a DAW's MIDI clock over USB.
   Pass: the jump lands on the DAW's bar line as above, and the song stays on the DAW's grid after
   it. *Result:*
