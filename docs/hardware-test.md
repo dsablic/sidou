@@ -3620,6 +3620,9 @@ controller without power of its own, if at hand.
   (Rd) as the FM-1's is; it waits for a host that sources VBUS and negotiates over USB-C, which
   the FM-1 cannot (the same dock and keyboard work on an iPad). Next: a USB-C OTG adapter (C plug
   to A socket, ideally with a charging input), the keyboard straight in.
+  Retried with the FM-1 lit by the dock's power (the dock sources VBUS to it) and USB turned
+  between COMPUTER and KEYBOARD: still nothing. A powered dock is the source, so by USB-C's
+  default roles the host side; only a laptop's PD data-role swap makes it a device.
 - [ ] **The keyboard through the powered hub:** plug the hub into the FM-1, the keyboard into
   the hub. Pass: within a few seconds the toast `USB <the keyboard's name>`; notes play on LIVE
   with velocity, the pitch bend and the mod wheel work, nothing hangs on release; the screen may
