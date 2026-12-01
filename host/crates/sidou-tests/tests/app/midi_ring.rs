@@ -239,8 +239,16 @@ fn a_pour_leaves_what_would_cut_into_the_room_it_keeps() {
     for i in 0..SIZE - keep - 2 {
         assert!(push(&mut r, TRS, i, 0));
     }
-    assert_eq!(pour(&mut r, &q, 10, 20, keep, 0), 12, "two moved, eight wait");
+    assert_eq!(
+        pour(&mut r, &q, 10, 20, keep, 0),
+        12,
+        "two moved, eight wait"
+    );
     assert_eq!(room(&r), keep);
-    assert_eq!(pour(&mut r, &q, 12, 20, keep, 0), 12, "nothing more while full");
+    assert_eq!(
+        pour(&mut r, &q, 12, 20, keep, 0),
+        12,
+        "nothing more while full"
+    );
     assert_eq!(lost(&r), 0, "a wait is not a loss");
 }
