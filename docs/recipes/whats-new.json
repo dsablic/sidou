@@ -1,5 +1,5 @@
 {
-  "goal": "See SIDOU 2.0's highlights: PUNCH's held pads over SIDOU LOOP, chip B on the FM-1's second core on STATUS's CORES page, a layer's level in LAB, MULTI's parts and WHOLE A's chords played over MIDI, and a .sid tune's sounds on the Library page.",
+  "goal": "See SIDOU 2.1's highlights on SIDOU LOOP playing: copy and paste in STEP, TRACKER's command and GLO's boxes, the next ORDER entry queued on the bar, SCL's slot popup, PUNCH on LIVE while a song plays, and a USB keyboard on the FM-1's own port.",
   "id": "whats-new",
   "prerequisites": {
     "start": "live",
@@ -7,16 +7,17 @@
   },
   "related": [
     "play-over-a-song",
-    "shape-in-lab",
+    "step-a-beat",
     "mute-and-solo"
   ],
   "schema": "sidou-recipe/1",
   "skills": [
-    "PUNCH",
-    "STATUS's CORES page",
-    "LAB's LAYERS level",
-    "the MIDI page's MULTI and WHOLE A",
-    "the Library page's .sid sounds"
+    "copy and paste in STEP",
+    "GLO's boxes on the song views",
+    "PLAY on ORDER queues an entry",
+    "SCL's slot popup",
+    "FX is PUNCH on LIVE while a song plays",
+    "the USB row for a keyboard"
   ],
   "steps": [
     {
@@ -68,8 +69,356 @@
       "title": "SIDOU LOOP *playing*"
     },
     {
-      "caption": "FX on a song view: the first six keys are held pads.",
-      "control": "press FX, then wait 2.5 s",
+      "caption": "ENV copies the lane's page of 16 steps.",
+      "control": "press ENV, then wait 0.9 s",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "COPIED"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "PRESS ENV",
+        "control": "ENV"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "copy",
+      "inputs": [
+        {
+          "button": "ENV",
+          "op": "press"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "*ENV* copies the page"
+    },
+    {
+      "caption": "Another lane: LFO pastes the page there.",
+      "control": "turn SELECT clockwise by 1 detent, then wait 0.9 s, then press LFO, then wait 0.7 s",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "PASTED"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "PRESS LFO",
+        "control": "LFO"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "paste",
+      "inputs": [
+        {
+          "detents": 1,
+          "encoder": "SELECT",
+          "op": "turn"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        },
+        {
+          "button": "LFO",
+          "op": "press"
+        },
+        {
+          "ms": 700,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "*LFO* pastes it"
+    },
+    {
+      "caption": "EDIT + LFO right after a paste takes it back.",
+      "control": "hold EDIT and press LFO, then wait 1.8 s",
+      "expect": [
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "HOLD EDIT + PRESS LFO",
+        "control": "LFO"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "undo",
+      "inputs": [
+        {
+          "button": "EDIT",
+          "op": "hold_press",
+          "press": "LFO"
+        },
+        {
+          "ms": 1800,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "*EDIT + LFO* undoes"
+    },
+    {
+      "caption": "On TRACKER, GLO held: M1 M2 M3 S1 S2 S3 at the foot, a key mutes or solos.",
+      "control": "press SEQ, then wait 1.5 s, then press GLO, then wait 0.1 s, then press GLO, then wait 0.7 s, then play F#3 for 0.1 s, then wait 1.8 s, then play F#3 for 0.1 s, then wait 0.9 s, then press GLO, then wait 0.6 s",
+      "expect": [
+        {
+          "kind": "view",
+          "value": "tracker"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "TRACKER, GLO + KEY 2",
+        "control": "GLO"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "glo",
+      "inputs": [
+        {
+          "button": "SEQ",
+          "op": "press"
+        },
+        {
+          "ms": 1500,
+          "op": "wait"
+        },
+        {
+          "button": "GLO",
+          "op": "press"
+        },
+        {
+          "ms": 120,
+          "op": "wait"
+        },
+        {
+          "button": "GLO",
+          "op": "press"
+        },
+        {
+          "ms": 700,
+          "op": "wait"
+        },
+        {
+          "ms": 150,
+          "notes": [
+            "F#3"
+          ],
+          "op": "note"
+        },
+        {
+          "ms": 1800,
+          "op": "wait"
+        },
+        {
+          "ms": 150,
+          "notes": [
+            "F#3"
+          ],
+          "op": "note"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        },
+        {
+          "button": "GLO",
+          "op": "press"
+        },
+        {
+          "ms": 600,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "*GLO* shows the boxes"
+    },
+    {
+      "caption": "On ORDER, PLAY on another entry queues it: NEXT, then it lands on the bar.",
+      "control": "press SEQ, then wait 0.3 s, then wait for the song's next pattern, then turn SELECT clockwise by 2 detents, then wait 0.3 s, then press PLAY, then wait 0.2 s",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "NEXT"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "ORDER, SELECT, PLAY",
+        "control": "PLAY"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "queue",
+      "inputs": [
+        {
+          "button": "SEQ",
+          "op": "press"
+        },
+        {
+          "ms": 300,
+          "op": "wait"
+        },
+        {
+          "op": "sync"
+        },
+        {
+          "detents": 2,
+          "encoder": "SELECT",
+          "op": "turn"
+        },
+        {
+          "ms": 300,
+          "op": "wait"
+        },
+        {
+          "button": "PLAY",
+          "op": "press"
+        },
+        {
+          "ms": 200,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "*PLAY* queues an entry"
+    },
+    {
+      "caption": "All three voices go to it at the end of the bar.",
+      "control": "wait 3.5 s",
+      "expect": [
+        {
+          "kind": "text_absent",
+          "value": "NEXT"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "ORDER",
+        "control": "screen"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "lands",
+      "inputs": [
+        {
+          "ms": 3500,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "It lands on the *bar*"
+    },
+    {
+      "caption": "SCL names the effect slot in a popup you can read at arm's length.",
+      "control": "press SCL, then wait 0.9 s",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "SLOT"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "PRESS SCL",
+        "control": "SCL"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "scl",
+      "inputs": [
+        {
+          "button": "SCL",
+          "op": "press"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "*SCL*: the slot, large"
+    },
+    {
+      "caption": "On LIVE while a song plays, FX opens PUNCH: key 2 slams the filter.",
+      "control": "press HOME, then wait 1.0 s, then press FX, then wait 1.5 s, then hold note key F#3, then wait 2.0 s, then let go of note key F#3, then wait 1.5 s",
       "expect": [
         {
           "kind": "text",
@@ -96,47 +445,27 @@
       "id": "punch",
       "inputs": [
         {
+          "button": "HOME",
+          "op": "press"
+        },
+        {
+          "ms": 1000,
+          "op": "wait"
+        },
+        {
           "button": "FX",
           "op": "press"
         },
         {
-          "ms": 2500,
+          "ms": 1500,
           "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "*PUNCH*"
-    },
-    {
-      "caption": "Hold key 2: the filter slams shut. Let go: back.",
-      "control": "hold note key F#3, then wait 2.5 s, then let go of note key F#3, then wait 1.5 s",
-      "expect": [
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "HOLD KEY 2",
-        "control": "F#3"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "slam",
-      "inputs": [
+        },
         {
           "note": "F#3",
           "op": "down"
         },
         {
-          "ms": 2500,
+          "ms": 2000,
           "op": "wait"
         },
         {
@@ -149,7 +478,7 @@
         }
       ],
       "needs": [],
-      "title": "Filter *SLAM*"
+      "title": "*FX* is PUNCH"
     },
     {
       "caption": "Key 4 repeats the beat; let go, the song is where it was going.",
@@ -240,915 +569,16 @@
       "title": "Echo *throw*"
     },
     {
-      "caption": "STATUS, CORES: chip B renders on core 1 while you play.",
-      "control": "press HOME, then wait 0.6 s, then press HOME, then wait 0.6 s, then press HOME, then wait 0.6 s, then turn SELECT until STATUS is selected, then press SAVE, then wait 0.8 s, then turn SELECT counter-clockwise by 1 detent, then wait 0.8 s, then play 4 notes at 150 BPM",
-      "expect": [
-        {
-          "kind": "text",
-          "value": "CORE 1"
-        },
-        {
-          "kind": "text",
-          "value": "RUNNING"
-        },
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "STATUS > CORES",
-        "control": "screen"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "cores",
-      "inputs": [
-        {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        },
-        {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        },
-        {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        },
-        {
-          "op": "select_item",
-          "text": "STATUS"
-        },
-        {
-          "button": "SAVE",
-          "op": "press"
-        },
-        {
-          "ms": 800,
-          "op": "wait"
-        },
-        {
-          "detents": -1,
-          "encoder": "SELECT",
-          "op": "turn"
-        },
-        {
-          "ms": 800,
-          "op": "wait"
-        },
-        {
-          "bpm": 150,
-          "events": [
-            {
-              "notes": [
-                "A4",
-                "C5",
-                "E5"
-              ],
-              "sixteenths": 6
-            },
-            {
-              "notes": [
-                "F4",
-                "A4",
-                "C5"
-              ],
-              "sixteenths": 6
-            },
-            {
-              "notes": [
-                "G4",
-                "C5",
-                "E5"
-              ],
-              "sixteenths": 6
-            },
-            {
-              "notes": [
-                "G4",
-                "B4",
-                "D5"
-              ],
-              "sixteenths": 6
-            }
-          ],
-          "op": "play"
-        }
-      ],
-      "needs": [],
-      "title": "The *second core*"
-    },
-    {
-      "caption": "Two oscillators, the second an octave up.",
-      "control": "press PLAY, then wait 0.4 s, then press HOME, then wait 0.6 s, then press HOME, then wait 0.9 s, then press ENV, then wait 1.0 s, then turn SELECT clockwise by 7 detents, then wait 0.6 s, then turn ALGORITHM clockwise by 1 detent, then wait 0.6 s, then turn K1 clockwise by 1 detent, then wait 0.4 s, then turn K2 clockwise by 12 detents, then wait 1.2 s",
-      "expect": [
-        {
-          "kind": "view",
-          "value": "lab"
-        },
-        {
-          "kind": "text",
-          "value": "LAYERS"
-        }
-      ],
-      "focus": {
-        "callout": "ENV, SELECT > LAYERS",
-        "control": "K2"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "layers",
-      "inputs": [
-        {
-          "button": "PLAY",
-          "op": "press"
-        },
-        {
-          "ms": 400,
-          "op": "wait"
-        },
-        {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        },
-        {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 900,
-          "op": "wait"
-        },
-        {
-          "button": "ENV",
-          "op": "press"
-        },
-        {
-          "ms": 1000,
-          "op": "wait"
-        },
-        {
-          "detents": 7,
-          "encoder": "SELECT",
-          "op": "turn"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        },
-        {
-          "detents": 1,
-          "encoder": "ALGORITHM",
-          "op": "turn"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        },
-        {
-          "detents": 1,
-          "encoder": "K1",
-          "op": "turn"
-        },
-        {
-          "ms": 400,
-          "op": "wait"
-        },
-        {
-          "detents": 12,
-          "encoder": "K2",
-          "op": "turn"
-        },
-        {
-          "ms": 1200,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "LAB's *LAYERS*"
-    },
-    {
-      "caption": "K4 fades the second layer out and back in.",
-      "control": "hold note key A3, then wait 0.5 s, then turn K4 slowly counter-clockwise by 100 detents over 1.8 s, then wait 0.5 s, then turn K4 slowly clockwise by 100 detents over 1.8 s, then wait 0.5 s, then let go of note key A3, then wait 0.4 s",
-      "expect": [
-        {
-          "kind": "view",
-          "value": "lab"
-        },
-        {
-          "kind": "text",
-          "value": "LEVEL"
-        },
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "TURN K4",
-        "control": "K4"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "level",
-      "inputs": [
-        {
-          "note": "A3",
-          "op": "down"
-        },
-        {
-          "ms": 500,
-          "op": "wait"
-        },
-        {
-          "detents": -100,
-          "encoder": "K4",
-          "ms": 1800,
-          "op": "sweep"
-        },
-        {
-          "ms": 500,
-          "op": "wait"
-        },
-        {
-          "detents": 100,
-          "encoder": "K4",
-          "ms": 1800,
-          "op": "sweep"
-        },
-        {
-          "ms": 500,
-          "op": "wait"
-        },
-        {
-          "note": "A3",
-          "op": "up"
-        },
-        {
-          "ms": 400,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "A layer's *LEVEL*"
-    },
-    {
-      "caption": "The MIDI page's MULTI: three parts on chip A, a sound each, from a DAW.",
-      "control": "press HOME, then wait 0.6 s, then press HOME, then wait 0.6 s, then turn SELECT until MIDI is selected, then turn ALGORITHM clockwise by 1 detent, then wait 0.8 s, then turn ALGORITHM counter-clockwise by 3 detents, then wait 1.2 s, then send MIDI, then wait 0.2 s, then send MIDI, then wait 0.2 s, then send MIDI, then send MIDI, then wait 0.2 s, then send MIDI, then wait 0.2 s, then send MIDI, then send MIDI, then wait 0.2 s, then send MIDI, then wait 0.2 s, then send MIDI, then send MIDI, then wait 0.2 s, then send MIDI, then wait 0.2 s, then send MIDI, then send MIDI, then wait 0.2 s, then send MIDI, then wait 0.2 s, then send MIDI, then send MIDI, then wait 0.2 s, then send MIDI, then wait 0.2 s, then send MIDI, then send MIDI, then wait 0.2 s, then send MIDI, then wait 0.2 s, then send MIDI, then send MIDI, then wait 0.2 s, then send MIDI, then wait 0.2 s, then send MIDI, then send MIDI, then wait 0.6 s",
-      "expect": [
-        {
-          "kind": "view",
-          "value": "midi"
-        },
-        {
-          "kind": "text",
-          "value": "MULTI"
-        },
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "MIDI > MODE MULTI",
-        "control": "screen"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "multi",
-      "inputs": [
-        {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        },
-        {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        },
-        {
-          "op": "select_item",
-          "text": "MIDI"
-        },
-        {
-          "detents": 1,
-          "encoder": "ALGORITHM",
-          "op": "turn"
-        },
-        {
-          "ms": 800,
-          "op": "wait"
-        },
-        {
-          "detents": -3,
-          "encoder": "ALGORITHM",
-          "op": "turn"
-        },
-        {
-          "ms": 1200,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            144,
-            69,
-            100,
-            145,
-            45,
-            110
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            146,
-            84,
-            90
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            130,
-            84,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "bytes": [
-            128,
-            69,
-            0,
-            129,
-            45,
-            0,
-            144,
-            72,
-            100,
-            145,
-            45,
-            110
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            146,
-            84,
-            90
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            130,
-            84,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "bytes": [
-            128,
-            72,
-            0,
-            129,
-            45,
-            0,
-            144,
-            76,
-            100,
-            145,
-            45,
-            110
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            146,
-            84,
-            90
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            130,
-            84,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "bytes": [
-            128,
-            76,
-            0,
-            129,
-            45,
-            0,
-            144,
-            74,
-            100,
-            145,
-            45,
-            110
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            146,
-            84,
-            90
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            130,
-            84,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "bytes": [
-            128,
-            74,
-            0,
-            129,
-            45,
-            0,
-            144,
-            72,
-            100,
-            145,
-            41,
-            110
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            146,
-            84,
-            90
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            130,
-            84,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "bytes": [
-            128,
-            72,
-            0,
-            129,
-            41,
-            0,
-            144,
-            69,
-            100,
-            145,
-            41,
-            110
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            146,
-            84,
-            90
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            130,
-            84,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "bytes": [
-            128,
-            69,
-            0,
-            129,
-            41,
-            0,
-            144,
-            67,
-            100,
-            145,
-            43,
-            110
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            146,
-            84,
-            90
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            130,
-            84,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "bytes": [
-            128,
-            67,
-            0,
-            129,
-            43,
-            0,
-            144,
-            69,
-            100,
-            145,
-            43,
-            110
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            146,
-            84,
-            90
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 240,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            130,
-            84,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "bytes": [
-            128,
-            69,
-            0,
-            129,
-            43,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "*MULTI*: four parts"
-    },
-    {
-      "caption": "WHOLE A: one sound on chip A's three voices, as chords.",
-      "control": "turn ALGORITHM clockwise by 1 detent, then wait 1.2 s, then send MIDI, then wait 0.9 s, then send MIDI, then wait 0.0 s, then send MIDI, then wait 0.9 s, then send MIDI, then wait 0.0 s, then send MIDI, then wait 0.9 s, then send MIDI, then wait 0.0 s, then send MIDI, then wait 0.9 s, then send MIDI, then wait 0.0 s, then wait 0.6 s",
-      "expect": [
-        {
-          "kind": "view",
-          "value": "midi"
-        },
-        {
-          "kind": "text",
-          "value": "WHOLE"
-        },
-        {
-          "kind": "text",
-          "value": "POLY"
-        },
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "MIDI > MODE WHOLE A",
-        "control": "screen"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "whole-a",
-      "inputs": [
-        {
-          "detents": 1,
-          "encoder": "ALGORITHM",
-          "op": "turn"
-        },
-        {
-          "ms": 1200,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            144,
-            57,
-            100,
-            144,
-            60,
-            100,
-            144,
-            64,
-            100
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 940,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            128,
-            57,
-            0,
-            128,
-            60,
-            0,
-            128,
-            64,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 20,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            144,
-            53,
-            100,
-            144,
-            57,
-            100,
-            144,
-            60,
-            100
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 940,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            128,
-            53,
-            0,
-            128,
-            57,
-            0,
-            128,
-            60,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 20,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            144,
-            55,
-            100,
-            144,
-            60,
-            100,
-            144,
-            64,
-            100
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 940,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            128,
-            55,
-            0,
-            128,
-            60,
-            0,
-            128,
-            64,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 20,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            144,
-            55,
-            100,
-            144,
-            59,
-            100,
-            144,
-            62,
-            100
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 940,
-          "op": "wait"
-        },
-        {
-          "bytes": [
-            128,
-            55,
-            0,
-            128,
-            59,
-            0,
-            128,
-            62,
-            0
-          ],
-          "op": "midi"
-        },
-        {
-          "ms": 20,
-          "op": "wait"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "*WHOLE A*: chords"
-    },
-    {
-      "caption": "The Library page lists a tune's instruments as LAB sounds to keep and send.",
+      "caption": "SETTINGS' USB row: KEYBOARD hosts a USB-MIDI keyboard through a USB-C OTG adapter. Experimental.",
       "control": "wait 1.0 s",
       "expect": [
         {
-          "kind": "view",
-          "value": "midi"
+          "assert": "sounding",
+          "kind": "audio"
         }
       ],
       "focus": {
-        "callout": "TUNE.SID <> LIBRARY <> LAB SOUNDS",
+        "callout": "USB KEYBOARD <> USB-C OTG ADAPTER <> FM-1",
         "control": "card"
       },
       "harness": {
@@ -1160,7 +590,7 @@
         "remember": false,
         "task": null
       },
-      "id": "sounds",
+      "id": "usb",
       "inputs": [
         {
           "ms": 1000,
@@ -1168,15 +598,15 @@
         }
       ],
       "needs": [],
-      "title": "A *.sid*'s sounds"
+      "title": "A *USB keyboard*"
     },
     {
       "caption": "dsablic.github.io/sidou and github.com/dsablic/sidou/releases",
       "control": "wait 1.0 s",
       "expect": [
         {
-          "kind": "view",
-          "value": "midi"
+          "assert": "sounding",
+          "kind": "audio"
         }
       ],
       "focus": {
@@ -1199,8 +629,8 @@
         }
       ],
       "needs": [],
-      "title": "Get *SIDOU 2.0*"
+      "title": "Get *SIDOU 2.1*"
     }
   ],
-  "title": "What's new in SIDOU 2.0"
+  "title": "What's new in SIDOU 2.1"
 }
