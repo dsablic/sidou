@@ -3932,6 +3932,52 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   (`AUDIO_TARGET` 2,700). ECHO THROW's delay accounts for the rise (+187: the FX slot running; the
   send costs DELAY and PING-PONG 1.1 a sample), the other pads none measurable.
 
+### STEP's copy and paste
+
+- ENV and LFO were free on STEP with no step held (ENV did nothing, LFO only waited as the
+  other half of the undo chord), so the clipboard takes them: ENV tapped copies the page, ENV
+  held past `VIEWS_LONG_PRESS_MS` (600 ms, the time HOME's help already used, now one constant)
+  copies the pattern, LFO pastes. Both wait on the button's release as SCL and ARP do
+  (`screen_lone`), the hold is read each frame in `views_frame` from the panel's held mask, and
+  the lone wait is dropped when the hold fires so the release copies nothing more. A step held,
+  EDIT down or GROOVE shown leave both buttons as they were (accent, clear, SWEEP, undo).
+- The clipboard is one pattern at most: rows (128 x 4 bytes) and the lock records of those rows
+  (5 bytes each, the row stored relative to the copy). Locks cap at 96, not the song's 512: the
+  clipboard and the undo copy each hold 997 bytes, 2,008 together with the header, in
+  `.noinit.step_clip` (NOINIT, not the RAM region, whose floor is 5,120; NOINIT had 4,288 bytes
+  free before this and has 2,280 after; the RAM region lost 16 bytes to the job in `step_view`
+  and keeps 5,252), and a
+  pattern with more locks is refused (`TOO MANY LOCKS`) instead of copied cut. 96 covers a
+  128-row pattern with a lock on three rows in four, or a 16-step page 6 times over. NOINIT
+  starts as power-on garbage, so a magic word says whether it was ever set up; a reset keeps the
+  clipboard and a power cycle loses it, as designed.
+- The paste goes through `song_edit_row`, one row a frame (the editor has one edit in flight;
+  rows equal to what is there are skipped), and a pattern paste of another length first goes
+  through the new `song_edit_resize` (`gt2_pattern_resize`, which already drops the locks past
+  the new end). The locks are written last, with the editor idle: every lock on the target rows
+  removed, then the copy's put back, through the same `song_lock_*` calls a held step uses. The
+  dirty mark, the save and the player's view of the pattern are those of any edit.
+- The undo is not the editor's single record. That record is one row and its locks, and one
+  edit in flight; a paste is a run of edits. Instead the paste first copies what it will
+  replace (the page's rows and locks, or the whole pattern with its length) into the second
+  buffer and the same engine runs it back for EDIT+LFO. It stands while the editor's
+  `revision` is the one the paste left: any edit made after it (a toggle, a knob row) bumps it
+  and EDIT+LFO is the editor's own undo again, so one gesture never reaches past a newer edit.
+  A resize makes no editor undo record (`can_undo` is 0 after it), and undoing a paste clears
+  the editor's, so a second press does nothing instead of undoing something older. There is no
+  redo of a paste. Locks changed straight on the song (a knob on a held step) do not bump the
+  revision; an undo after one puts back the locks the paste saw.
+- The code is 1,952 bytes of flash (566,068 to 568,020, 11,496 under the ceiling), `step_clip.c`
+  built at `-Oz` like `step_view.c`.
+- Leaving STEP while a paste runs stops it where it is, as a roll in progress stops: a long
+  pattern paste takes about a second a hundred rows. The copy itself is instant.
+- The toast says what happened (as SLIDE ON does), not a popup: the popup rule is for an
+  encoder that changes a value; these are button actions.
+- STEP's help card holds 16 lines and the completeness test wants SEQ, SAVE and HOME on it, so
+  ENV and LFO (`ENV COPY`, `LFO PASTE`) took the two lines of DICE's knobs and root (`SCL+K DICE
+  SET`, `SCL+KEY ROOT`); the frame shows those while SCL is held, and the controls reference
+  keeps them.
+
 ## LIVE
 
 ### The register sink

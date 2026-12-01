@@ -29,8 +29,10 @@ static void say(screen* s, const char* text) {
 
 static void say_steps(screen* s, const char* verb, uint32_t n) {
     char text[24];
-    uint32_t k = (uint32_t)strlen(verb);
-    memcpy(text, verb, k);
+    uint32_t k = 0u;
+    for (; verb[k]; k++) {
+        text[k] = verb[k];
+    }
     k += screen_decimal(text + k, n);
     memcpy(text + k, " STEPS", 7u);
     say(s, text);

@@ -306,7 +306,7 @@ shown apart with the value popups, the refusal of a SET on a row with a command,
 keeps taps and knob turns in order while the editor is busy, and two player checks: a STEP-made
 song against GoatTracker's own player call for call (the SET holds over the following rows; no
 chunk locks in the file), and a lock made on a held step holding for its row only in song
-control's output. In the emulator, `the_step_view_matches_its_goldens` and
+control's output. Copy and paste (ENV, LFO, EDIT+LFO) have their tests in the same file (a page onto another lane and page with its locks, a short target, a pattern with its length, the undo and what a later edit does to it, the lock cap), `song_edit`'s resize through the real player, and `a_page_copied_on_step_pastes_with_its_locks_over_power_on_garbage_and_plays_bit_exact_with_the_host` (song.rs) in the emulator. In the emulator, `the_step_view_matches_its_goldens` and
 `the_step_view_stays_within_its_budgets` (with the 30 s runs at both tempos) cover the frames, and
 `a_pattern_programmed_on_step_is_the_expected_song_and_plays_bit_exact` and
 `a_held_step_and_k1_darkens_that_step_bit_exact_with_the_host` (song.rs) run the keys against the

@@ -3593,6 +3593,22 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
   V15 stages the 7,746-byte `ota.bin`. Pass: the screen as above and SIDOU boots, so the 7,936
   bytes hold. *Result:*
 
+## 47. 2.1: copy and paste in STEP
+
+Everything here is proven in the emulator and the host tests; what only the device shows is
+the feel of ENV: a tap against the 0.6 s hold. Every step waits for the owner's yes.
+
+- [ ] **ENV tap against hold:** SEQ to STEP on a song with notes and a few locks. Tap ENV
+  (about a quarter of a second), then hold it a full second. Pass: the tap says `COPIED 16
+  STEPS` when ENV comes up and never turns into the pattern copy; the hold says `COPIED PAT`
+  and its number while ENV is still down (about 0.6 s), nothing more when ENV comes up; a held
+  step's ENV is still the accent. *Result:*
+- [ ] **Paste by ear:** copy a page of a lane with locks, SELECT another lane, ALGORITHM to
+  another page, LFO. Pass: the page's notes and its locks (the held steps sound with them) are on
+  the new page, one row a frame without a hiccup in the playing song; EDIT+LFO puts the old
+  page back, locks too. Copy a whole pattern and paste it onto a shorter lane: the lane takes
+  the copy's length. *Result:*
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3645,3 +3661,4 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
 | 44 2.0.0: the release package | | |
 | 45 2.0.1: the panel's setup, USB MIDI after audio | | |
 | 46 The update loader's screen | | |
+| 47 2.1: copy and paste in STEP | | |
