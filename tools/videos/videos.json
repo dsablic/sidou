@@ -12,7 +12,7 @@
   "whats-new": {
     "teaser": false,
     "bed": [],
-    "preview_step": "level"
+    "preview_step": "copy"
   },
   "rec-over-loop": {
     "bpm": 125

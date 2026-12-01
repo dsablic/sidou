@@ -267,23 +267,24 @@ journey lift-a-sound | Lift a sound from a .sid
   step keep | *SAVE* keeps it | SAVE keeps it as a USER sound. | press SAVE; wait 2500 | text KEPT AS; focus SAVE; callout PRESS SAVE
   step back | *HOME*: back to the tune | HOME: back to the tune, still playing. | press HOME; wait 1200 | view sid_view_playing; text PLAYING; sound; focus HOME; callout PRESS HOME
 
-journey whats-new | What's new in SIDOU 2.0
-  goal See SIDOU 2.0's highlights: PUNCH's held pads over SIDOU LOOP, chip B on the FM-1's second core on STATUS's CORES page, a layer's level in LAB, MULTI's parts and WHOLE A's chords played over MIDI, and a .sid tune's sounds on the Library page.
+journey whats-new | What's new in SIDOU 2.1
+  goal See SIDOU 2.1's highlights on SIDOU LOOP playing: copy and paste in STEP, TRACKER's command and GLO's boxes, the next ORDER entry queued on the bar, SCL's slot popup, PUNCH on LIVE while a song plays, and a USB keyboard on the FM-1's own port.
   prereq On LIVE after the boot. SIDOU LOOP is the song loaded.
-  skills PUNCH; STATUS's CORES page; LAB's LAYERS level; the MIDI page's MULTI and WHOLE A; the Library page's .sid sounds
-  related play-over-a-song; shape-in-lab; mute-and-solo
+  skills copy and paste in STEP; GLO's boxes on the song views; PLAY on ORDER queues an entry; SCL's slot popup; FX is PUNCH on LIVE while a song plays; the USB row for a keyboard
+  related play-over-a-song; step-a-beat; mute-and-solo
   step play | SIDOU LOOP *playing* | SEQ opens STEP, PLAY starts SIDOU LOOP. | press SEQ; wait 800; press PLAY; wait 3000 | view step; sound; focus PLAY; callout SEQ, PLAY
-  step punch | *PUNCH* | FX on a song view: the first six keys are held pads. | press FX; wait 2500 | text PUNCH; sound; focus FX; callout PRESS FX
-  step slam | Filter *SLAM* | Hold key 2: the filter slams shut. Let go: back. | down F#3; wait 2500; up F#3; wait 1500 | sound; focus F#3; callout HOLD KEY 2
+  step copy | *ENV* copies the page | ENV copies the lane's page of 16 steps. | press ENV; wait 900 | text COPIED; sound; focus ENV; callout PRESS ENV
+  step paste | *LFO* pastes it | Another lane: LFO pastes the page there. | turn SELECT 1; wait 900; press LFO; wait 700 | text PASTED; sound; focus LFO; callout PRESS LFO
+  step undo | *EDIT + LFO* undoes | EDIT + LFO right after a paste takes it back. | holdpress EDIT LFO; wait 1800 | sound; focus LFO; callout HOLD EDIT + PRESS LFO
+  step glo | *GLO* shows the boxes | On TRACKER, GLO held: M1 M2 M3 S1 S2 S3 at the foot, a key mutes or solos. | press SEQ; wait 1500; press GLO; wait 120; press GLO; wait 700; note F#3 150; wait 1800; note F#3 150; wait 900; press GLO; wait 600 | view tracker; sound; focus GLO; callout TRACKER, GLO + KEY 2
+  step queue | *PLAY* queues an entry | On ORDER, PLAY on another entry queues it: NEXT, then it lands on the bar. | press SEQ; wait 300; sync; turn SELECT 2; wait 300; press PLAY; wait 200 | text NEXT; sound; focus PLAY; callout ORDER, SELECT, PLAY
+  step lands | It lands on the *bar* | All three voices go to it at the end of the bar. | wait 3500 | absent NEXT; sound; focus screen; callout ORDER
+  step scl | *SCL*: the slot, large | SCL names the effect slot in a popup you can read at arm's length. | press SCL; wait 900 | text SLOT; sound; focus SCL; callout PRESS SCL
+  step punch | *FX* is PUNCH | On LIVE while a song plays, FX opens PUNCH: key 2 slams the filter. | press HOME; wait 1000; press FX; wait 1500; down F#3; wait 2000; up F#3; wait 1500 | text PUNCH; sound; focus FX; callout PRESS FX
   step stutter | *STUTTER* | Key 4 repeats the beat; let go, the song is where it was going. | down G#3; wait 2500; up G#3; wait 1500 | sound; focus G#3; callout HOLD KEY 4
   step echo | Echo *throw* | Key 5 throws the song into a delay; the echoes ring on. | down A3; wait 1500; up A3; wait 3000 | sound; focus A3; callout HOLD KEY 5
-  step cores | The *second core* | STATUS, CORES: chip B renders on core 1 while you play. | press HOME; wait 600; press HOME; wait 600; press HOME; wait 600; select-item STATUS; press SAVE; wait 800; turn SELECT -1; wait 800; play 150 A4+C5+E5:6 F4+A4+C5:6 G4+C5+E5:6 G4+B4+D5:6 | text CORE 1; text RUNNING; sound; focus screen; callout STATUS > CORES
-  step layers | LAB's *LAYERS* | Two oscillators, the second an octave up. | press PLAY; wait 400; press HOME; wait 600; press HOME; wait 900; press ENV; wait 1000; turn SELECT 7; wait 600; turn ALGORITHM 1; wait 600; turn K1 1; wait 400; turn K2 12; wait 1200 | view lab; text LAYERS; focus K2; callout ENV, SELECT > LAYERS
-  step level | A layer's *LEVEL* | K4 fades the second layer out and back in. | down A3; wait 500; sweep K4 -100 1800; wait 500; sweep K4 100 1800; wait 500; up A3; wait 400 | view lab; text LEVEL; sound; focus K4; callout TURN K4
-  step multi | *MULTI*: four parts | The MIDI page's MULTI: three parts on chip A, a sound each, from a DAW. | press HOME; wait 600; press HOME; wait 600; select-item MIDI; turn ALGORITHM 1; wait 800; turn ALGORITHM -3; wait 1200; midi 90 45 64 91 2D 6E; wait 240; midi 92 54 5A; wait 240; midi 82 54 00; midi 80 45 00 81 2D 00 90 48 64 91 2D 6E; wait 240; midi 92 54 5A; wait 240; midi 82 54 00; midi 80 48 00 81 2D 00 90 4C 64 91 2D 6E; wait 240; midi 92 54 5A; wait 240; midi 82 54 00; midi 80 4C 00 81 2D 00 90 4A 64 91 2D 6E; wait 240; midi 92 54 5A; wait 240; midi 82 54 00; midi 80 4A 00 81 2D 00 90 48 64 91 29 6E; wait 240; midi 92 54 5A; wait 240; midi 82 54 00; midi 80 48 00 81 29 00 90 45 64 91 29 6E; wait 240; midi 92 54 5A; wait 240; midi 82 54 00; midi 80 45 00 81 29 00 90 43 64 91 2B 6E; wait 240; midi 92 54 5A; wait 240; midi 82 54 00; midi 80 43 00 81 2B 00 90 45 64 91 2B 6E; wait 240; midi 92 54 5A; wait 240; midi 82 54 00; midi 80 45 00 81 2B 00; wait 600 | view midi; text MULTI; sound; focus screen; callout MIDI > MODE MULTI
-  step whole-a | *WHOLE A*: chords | WHOLE A: one sound on chip A's three voices, as chords. | turn ALGORITHM 1; wait 1200; midi 90 39 64 90 3C 64 90 40 64; wait 940; midi 80 39 00 80 3C 00 80 40 00; wait 20; midi 90 35 64 90 39 64 90 3C 64; wait 940; midi 80 35 00 80 39 00 80 3C 00; wait 20; midi 90 37 64 90 3C 64 90 40 64; wait 940; midi 80 37 00 80 3C 00 80 40 00; wait 20; midi 90 37 64 90 3B 64 90 3E 64; wait 940; midi 80 37 00 80 3B 00 80 3E 00; wait 20; wait 600 | view midi; text WHOLE; text POLY; sound; focus screen; callout MIDI > MODE WHOLE A
-  step sounds | A *.sid*'s sounds | The Library page lists a tune's instruments as LAB sounds to keep and send. | wait 1000 | view midi; focus card; callout TUNE.SID <> LIBRARY <> LAB SOUNDS
-  step get-it | Get *SIDOU 2.0* | dsablic.github.io/sidou and github.com/dsablic/sidou/releases | wait 1000 | view midi; focus card
+  step usb | A *USB keyboard* | SETTINGS' USB row: KEYBOARD hosts a USB-MIDI keyboard through a USB-C OTG adapter. Experimental. | wait 1000 | sound; focus card; callout USB KEYBOARD <> USB-C OTG ADAPTER <> FM-1
+  step get-it | Get *SIDOU 2.1* | dsablic.github.io/sidou and github.com/dsablic/sidou/releases | wait 1000 | sound; focus card
 
 journey sidou-intro | SIDOU in a minute | poweron
   goal See what SIDOU makes of the FM-1, in a minute, to CHROME COMET.
