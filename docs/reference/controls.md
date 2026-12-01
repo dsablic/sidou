@@ -1520,7 +1520,7 @@ setup; **KEYS** plays every tune on the keys' setup (the chip, profile and chara
 have). ALGORITHM clockwise is KEYS, counter-clockwise AUTO; it counts from the next tune that
 loads (or restarts), and is saved with the settings (schema 7).
 
-SETTINGS' last item, after RESET, is **BLUETOOTH**: **OFF** (the default), **ON** or
+After RESET come **BLUETOOTH** and **USB**, the last item. **BLUETOOTH** is **OFF** (the default), **ON** or
 **KEYBOARD**, a detent of ALGORITHM a step (clockwise toward KEYBOARD); the popup reads
 BLUETOOTH and the mode. With BLUETOOTH OFF the radio never starts; ON or KEYBOARD starts it, 3 s
 after power-on at the earliest. One Bluetooth link at a time.
@@ -1557,6 +1557,26 @@ The mode, the remembered keyboard, its bond and SIDOU's Bluetooth address are ke
 (key `0x10A`) two seconds after a change, so a computer finds the same SIDOU after a power cycle and,
 with KEYBOARD, SIDOU looks for its keyboard after power-on until it connects. A setting kept by
 1.11 reads with its keyboard and no bond; one kept by 1.9 or 1.10 as OFF or ON with no keyboard.
+
+**USB** is **COMPUTER** (always at power-on) or **KEYBOARD**, a detent of ALGORITHM (clockwise
+KEYBOARD, counter-clockwise COMPUTER); the popup reads USB and the mode. It is never saved: every
+power-on starts as COMPUTER, so the installer always finds the FM-1.
+
+- **COMPUTER**: the FM-1 is a computer's USB device: USB-MIDI, the USB audio input, the
+  Library, Live Link and installs.
+- **KEYBOARD**: the USB port hosts a class-compliant USB-MIDI keyboard, controller or synth,
+  plugged in directly or behind one hub. The FM-1 does not power the port: use a powered hub or a
+  powered OTG adapter. There is no computer meanwhile (no USB audio, USB-MIDI, Library or install
+  over USB); turn back to COMPUTER and the computer finds the FM-1 within about two seconds.
+- **Playing**: the device is one more MIDI input, through the same parser and routing as USB from
+  a computer, TRS and Bluetooth (channels, MIDI learn, the clock). Its SysEx is ignored; nothing is
+  sent to it.
+- **Toasts**: **USB** and the device's name when it connects (**USB MIDI DEVICE** if it has no
+  name), **NO MIDI DEVICE** for one that is not USB-MIDI (a stick, a mouse; unplug it, or plug a
+  keyboard into the hub), **LOW SPEED USB** for a low-speed device, which the host does not take,
+  and **USB LOST** when it goes (held notes are released; plug it back in and it connects again).
+- While a device connects, the screen and the panel pause, a few seconds at most behind a hub;
+  the sound and a playing song do not.
 
 SETTINGS' **RESET** puts everything that is not a song back to factory: every
 preset's edits (not only the playing one's: EDIT held + PRESETS does one), and every setting

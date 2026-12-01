@@ -72,3 +72,12 @@ uint32_t midi_ring_lost(const midi_ring* r) {
 uint8_t midi_ring_epoch(const midi_ring* r) {
     return r->epoch;
 }
+
+uint32_t midi_ring_pour(midi_ring* r, uint8_t source, const uint32_t* q, uint32_t size,
+                        uint32_t read, uint32_t write, uint32_t keep, uint32_t stamp) {
+    while (read != write && midi_ring_room(r) > keep) {
+        (void)midi_ring_push(r, source, q[read % size], stamp);
+        read++;
+    }
+    return read;
+}

@@ -33,6 +33,8 @@ static const views_radio radio = {NULL,
                                   ble_radio_pick};
 #endif
 
+static const views_usb usb_port = {NULL, midi_usb_host_mode, midi_usb_host_set};
+
 #ifndef SIDOU_VERSION
 #define SIDOU_VERSION "0.0.0"
 #endif
@@ -204,6 +206,7 @@ void ui_init(live* l, ui_sound* us, uint32_t now_ms, int home_held) {
 #if defined(SIDOU_BLE)
     views_radio_bind(&ui, &radio);
 #endif
+    views_usb_bind(&ui, &usb_port);
 #if defined(SIDOU_CPU2)
     views_cores_bind(&ui, &cpu2_cores);
 #endif
@@ -278,6 +281,10 @@ void ui_leds(uint32_t now_ms, panel_led_in* out) {
 
 void ui_toast(const char* text, uint32_t ms) {
     screen_toast(&ui.s, text, ms);
+}
+
+void ui_usb_tell(uint32_t news, const char* name) {
+    views_usb_event(&ui, news, name);
 }
 
 #if defined(SIDOU_BLE)

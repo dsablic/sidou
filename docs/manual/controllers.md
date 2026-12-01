@@ -65,6 +65,22 @@ again once. **NEEDS PAIRING** means the pairing failed (a passkey typed wrong, o
 refused): pick the keyboard in DEVICES again to try again. The details: [docs/reference/controls.md](../reference/controls.md),
 SETTINGS.
 
+## A USB keyboard
+
+A class-compliant USB-MIDI keyboard or controller plugs into the FM-1's USB port itself:
+
+1. On the FM-1, **HOME**, **SETTINGS**, SELECT to **USB** (the last item) and turn ALGORITHM
+   clockwise: the popup says **KEYBOARD**. The computer loses the FM-1 meanwhile.
+2. Plug a powered hub or a powered OTG adapter into the FM-1 (it does not power the port), and
+   the keyboard into it. The toast says **USB** and the keyboard's name.
+3. Play: its notes, knobs and clock reach SIDOU as from a computer over USB. The map above and
+   MIDI learn work the same.
+
+Unplugged, the toast says **USB LOST** and held notes stop; plugged back, it connects again.
+**NO MIDI DEVICE** means what is plugged in is not USB-MIDI. Turn USB back to **COMPUTER** for the
+computer, the Library or an install; every power-on starts as COMPUTER anyway. The details:
+[docs/reference/controls.md](../reference/controls.md), SETTINGS.
+
 ## Parameters with no CC of their own
 
 PWM depth, PWM rate, fine tune and MACRO's two links have an NRPN (0/5, 0/6, 0/7, 0/10, 0/11)

@@ -1387,7 +1387,7 @@ pub fn screen_wiping(m: &mut Machine, fw: &Firmware) -> bool {
 const MENU_STATUS: i32 = sidou_sys::VIEWS_MENU_STATUS as i32;
 const MENU_SETTINGS: i32 = sidou_sys::VIEWS_MENU_SETTINGS as i32;
 const MENU_SIDS: i32 = sidou_sys::VIEWS_MENU_SIDS as i32;
-const SETTINGS_ITEMS: i32 = sidou_sys::VIEWS_SETTINGS_ITEMS as i32;
+const SETTINGS_ROWS: i32 = sidou_sys::VIEWS_SETTINGS_USB as i32 + 1;
 const MENU_CUT_MS: u64 = 100;
 const MENU_WIPE_MS: u64 = 700;
 const SETTINGS_CURSOR_SETTLE_MS: u64 = 50;
@@ -1397,8 +1397,8 @@ pub fn settings_item(m: &mut Machine, item: u32) {
     select_menu_item(m, MENU_SETTINGS);
     m.turn(ALGORITHM, 1);
     m.run_ms(MENU_CUT_MS);
-    m.turn(SELECT, -SETTINGS_ITEMS);
-    m.run_ms(turn_time(SETTINGS_ITEMS));
+    m.turn(SELECT, -SETTINGS_ROWS);
+    m.run_ms(turn_time(SETTINGS_ROWS));
     m.turn(SELECT, item as i32);
     m.run_ms(turn_time(item as i32) + SETTINGS_CURSOR_SETTLE_MS);
 }
