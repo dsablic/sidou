@@ -3593,6 +3593,44 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
   V15 stages the 7,746-byte `ota.bin`. Pass: the screen as above and SIDOU boots, so the 7,936
   bytes hold. *Result:*
 
+## 47. USB host for keyboards
+
+What it decides: that SETTINGS' USB row at KEYBOARD hosts a class-compliant USB-MIDI device on
+the FM-1's port, and that COMPUTER (and every power-on) gives the computer back, installs
+included. fm1-emu has no host-mode model: it proves only that KEYBOARD lets go of the computer,
+that COMPUTER brings it back with the updater answering, and that a power-on after KEYBOARD is
+the computer's device (`emu-gate` `usb.rs`); felucca-bsp's own tests prove the host against its
+SIE model. A device on the port, its power and the toasts are the FM-1's. Every step waits for
+the owner's yes.
+
+Set up: a package from the branch (`tools/preflash` PASS), the recovery route ready
+([section 0](#0-before-you-start-recovery)); the owner's class-compliant USB-MIDI keyboard; a
+powered hub or a powered OTG adapter (the FM-1 does not power its port); a second keyboard or
+controller without power of its own, if at hand.
+
+- [ ] **Install** the package with Felucca 1.6.1's installer. Pass: done; SETTINGS ends with
+  `USB COMPUTER`. *Result:*
+- [ ] **KEYBOARD, nothing plugged:** turn ALGORITHM on the USB row. Pass: the popup `USB` /
+  `KEYBOARD`; the Mac loses `SIDOU FM-1` (MIDI and audio); the screen and the panel go on.
+  *Result:*
+- [ ] **The keyboard through the powered hub:** plug the hub into the FM-1, the keyboard into
+  the hub. Pass: within a few seconds the toast `USB <the keyboard's name>`; notes play on LIVE
+  with velocity, the pitch bend and the mod wheel work, nothing hangs on release; the screen may
+  pause during the connection, the sound does not. *Result:*
+- [ ] **Its clock**, if the keyboard sends one: start its clock, then PLAY on a song. Pass: the
+  song follows its tempo. *Result:*
+- [ ] **Unplug the keyboard** with a note held. Pass: the toast `USB LOST`, the note stops; plug
+  it back: the name again and it plays. *Result:*
+- [ ] **A device that is not MIDI** (a USB stick or a mouse) through the hub. Pass: the toast
+  `NO MIDI DEVICE`; nothing else changes; the keyboard plugged after it still connects.
+  *Result:*
+- [ ] **Directly, no hub**, with the powered OTG adapter. Pass: as through the hub. *Result:*
+- [ ] **Back to COMPUTER** with the USB cable to the Mac. Pass: within about two seconds the
+  Mac lists `SIDOU FM-1` as MIDI and audio; the Library talks to it; an install of the same
+  package finishes. *Result:*
+- [ ] **A power-on after KEYBOARD:** set KEYBOARD, power off and on. Pass: the row says
+  `COMPUTER` and the Mac sees the FM-1. *Result:*
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3645,3 +3683,4 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
 | 44 2.0.0: the release package | | |
 | 45 2.0.1: the panel's setup, USB MIDI after audio | | |
 | 46 The update loader's screen | | |
+| 47 USB host for keyboards | | |

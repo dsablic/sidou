@@ -28,7 +28,7 @@
     of SIDOU's names;
   - `boards/fm1/fm1_input.h`: the UI's LED levels (`fm1_led_levels_start`, `9c5f333`), unused;
   - `chip/fm1_ble_rf.h`: the Wi-Fi IQ entries behind `FM1_RF_WIFI_IQ` (off); `chip/usb_host.c`,
-    `usb_host_desc.h`: host fixes, built only with `FELUCCA_USB_HOST` (off).
+    `usb_host_desc.h`: host fixes, built only with `FELUCCA_USB_HOST` (on since 2.1, below).
 
   Not vendored, as before: the new files `chip/fm1_flash_slice.h`, `uac_hc_fir.h`, `usb_ncm.h`,
   `fm1_wifi.h`, `boards/fm1/fm1_sd_hw.h` (each included only behind a setting SIDOU leaves off), and
@@ -66,7 +66,7 @@
 | `chip/fm1_time.h`, `chip/fm1_timer.h` | TIMER4 24 MHz time base, TIMER5 10 kHz tick |
 | `chip/fm1_uart.h`, `chip/fm1_usb.h` | UART1 MIDI IN, USB0 device controller registers |
 | `chip/fm1_xip.h` | XIP window addressing |
-| `chip/usb.c`, `chip/usb_host.c`, `chip/usb_host_desc.h` | the USB device (MIDI, audio in); `usb.c` includes the host part, which stays off (`FELUCCA_USB_HOST` 0) |
+| `chip/usb.c`, `chip/usb_host.c`, `chip/usb_host_desc.h` | the USB device (MIDI, audio in) and, since 2.1, the USB MIDI host `usb.c` includes (`FELUCCA_USB_HOST` 1, `FELUCCA_USB_HOST_NAME` 1, set in `midi.c`; "The USB MIDI host", below) |
 | `chip/fm1_ble.h`, `fm1_ble_rf.h`, `fm1_rf_cal.h`, `fm1_rf_regs.h`, `ble_rf_tables_v15.h` | the radio: its registers and interrupts, the RF set-up and calibration, the v15 table (only the `SIDOU_BLE` build) |
 | `chip/ota.c` | step 1 of the update protocol (the app's) |
 | `boards/fm1/fm1_adc.h`, `fm1_audio.h`, `fm1_input.h`, `fm1_lcd_hw.h`, `fm1_led_anim.h` | SARADC, ALNK0 I2S audio (the checked start), the key matrix and LEDs, the LCD's SPI1 wiring (the update loader's screen uses it too), the power-on LED sweep |
@@ -238,6 +238,9 @@ is unchanged: **no fork of `usb.c`**; everything SIDOU needs goes in `midi.c`, a
     then the reset again. In fm1-emu that is 8,040 instructions. A silent SIE
     ends the try;
   - if the SIE answered, 25 ms more in reset, then `usb_retry`.
+
+  While the port is a host (`usb_host_active`), `midi_service` skips it: its probe resets
+  the SIE the host is using.
 
   `midi.c` routes `usb.c`'s one `fm1_delay_ms` through `usb_reset_wait`, with a
   macro around the include. So `usb_start` there resets again (the same three
@@ -459,3 +462,24 @@ Step 1's half of this went with the felucca-bsp move (above); the loader's stand
   screen on Felucca 1.6.1's core"); 1.6.1's SHA-256 stays known to `--verify`, and
   `ota_step1.rs`'s `the_built_loader_is_the_pinned_one_and_fits_the_stock_staging` checks the
   build.
+
+## The USB MIDI host (2.1)
+
+felucca-bsp's `chip/usb_host.c` and `usb_host_desc.h`, unchanged, built with `FELUCCA_USB_HOST`
+1 and `FELUCCA_USB_HOST_NAME` 1, which `midi.c` defines before it includes `usb.c` (not
+`usb_config.h`: sidou-pack's descriptor harness includes that file and is not a host; the
+descriptors are the same either way). Upstream's contract is its `docs/USB_HOST.md`; SIDOU's side:
+
+- `midi_usb_isr` (TIMER5, 2 kHz) sets `fm1_ms` from `uptime_ms` before `usb_poll`, so the host's
+  waits advance on the clock `usb_host_task` is given;
+- the same poll pours the BSP's `midi_in_q` into SIDOU's ring as `MIDI_SRC_USB` while a device is
+  connected and no `midi_usb_lost` is pending (`midi_ring_pour`, keeping `EP1_ROOM` free);
+- `midi_drain` consumes `midi_usb_lost`: the BSP's ring is emptied, SIDOU's breaks for USB;
+- `midi_service` calls `usb_host_task`, hands `usb_host_message` and `usb_host_name` to the
+  views (`ui_usb_tell`), and runs the quiet retry only while the port is a device;
+- `midi_usb_host_mode`/`midi_usb_host_set` are the SETTINGS row's hooks (`views_usb`), over
+  `uh.want` and `usb_host_switch`. Nothing is saved: every power-on is a device.
+
+Not used: output to the hosted device (`midi_send` sends to a configured computer only),
+`usb_host_connected`. The compiler notes `usb_host_desc.h`'s `(uh_midi_t){0}` (a missing field
+initializer) and `usb_host_connected` unused; upstream's code, left as it is.
