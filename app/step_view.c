@@ -1125,6 +1125,12 @@ static void undo(screen* s, step_view* st) {
     feedback(s, sv);
 }
 
+void step_view_run(step_view* st, screen* s) {
+    if (st->job.active) {
+        drain_with(s, st, 0);
+    }
+}
+
 void step_view_hold(step_view* st, screen* s, uint32_t held, uint32_t long_enough) {
     screen_lone* l = &st->sv->gen.lone;
     if (long_enough && l->waiting == SCREEN_LONE_HELD_BACK && l->button == PANEL_BTN_ENV &&
@@ -1494,7 +1500,6 @@ static void leave(screen* s, void* state) {
         drain(s, st);
     }
     st->qn = 0u;
-    st->job.active = 0u;
     song_gen_stop(st->sv);
     st->sv->built = 0;
     st->held = STEP_VIEW_NONE;

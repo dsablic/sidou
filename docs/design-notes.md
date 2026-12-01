@@ -3969,8 +3969,12 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   revision; an undo after one puts back the locks the paste saw.
 - The code is 1,952 bytes of flash (566,068 to 568,020, 11,496 under the ceiling), `step_clip.c`
   built at `-Oz` like `step_view.c`.
-- Leaving STEP while a paste runs stops it where it is, as a roll in progress stops: a long
-  pattern paste takes about a second a hundred rows. The copy itself is instant.
+- The paste job is driven from `views_frame` (`step_view_run`), not from STEP's input or draw, so
+  it runs to the end whichever view is on top, and EDIT+LFO undoes it once STEP is back (the undo
+  waits on the editor's revision, not on the view). It takes one edit a frame: the worst case, a
+  128-row pattern of rows all different onto a pattern of another length, is 129 edits (the
+  resize and 128 rows), so 129 frames, about 5 s at the 40 ms frame; a page is at most 16 (0.6 s). Rows equal to what is there cost
+  no frame.
 - The toast says what happened (as SLIDE ON does), not a popup: the popup rule is for an
   encoder that changes a value; these are button actions.
 - STEP's help card holds 16 lines and the completeness test wants SEQ, SAVE and HOME on it, so

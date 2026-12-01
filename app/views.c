@@ -1484,6 +1484,7 @@ void views_frame(views* v, uint32_t now_ms) {
         tell(v);
     }
     learn_view_frame(&v->learn, &v->s, now_ms);
+    step_view_run(&v->step, &v->s);
     if (v->song.gen.lone.waiting && v->p) {
         step_view_hold(&v->step, &v->s, v->p->held, now_ms - v->step.lone_at >= VIEWS_LONG_PRESS_MS);
     }

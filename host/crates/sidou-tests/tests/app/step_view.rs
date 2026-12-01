@@ -2094,3 +2094,29 @@ fn a_pattern_with_more_locks_than_the_clipboard_holds_is_refused_not_cut() {
     paste(&mut s);
     assert_eq!(said(&mut s).as_deref(), Some("NOTHING COPIED"));
 }
+
+#[test]
+fn a_pattern_paste_runs_to_the_end_when_the_view_is_left_and_its_undo_still_works() {
+    let mut s = step_of(song_with_second_pattern_of(24));
+    lock_a_step(&mut s, 3, PANEL_ENC_K1);
+    let (rows, kept) = (pattern(&s, 0), locks(&s));
+    lane_and_page(&mut s, 1, 0);
+    env_hold(&mut s);
+    lane_and_page(&mut s, 0, 0);
+    s.ui.press(PANEL_BTN_LFO);
+    s.ui.frame();
+    s.ui.press(PANEL_BTN_SEQ);
+    s.ui.frames(200);
+    assert_ne!(s.ui.top(), "STEP");
+    assert_eq!(s.ui.v.step.job.active, 0, "the paste finished");
+    assert_eq!(pattern(&s, 0).len(), 24, "length");
+    assert_eq!(pattern(&s, 0), pattern(&s, 1), "rows");
+    assert!(locks(&s).is_empty(), "locks");
+    while s.ui.top() != "STEP" {
+        s.ui.press(PANEL_BTN_SEQ);
+        settle(&mut s.ui);
+    }
+    undo_paste(&mut s);
+    assert_eq!(pattern(&s, 0), rows);
+    assert_eq!(locks(&s), kept);
+}
