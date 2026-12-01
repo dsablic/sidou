@@ -219,8 +219,25 @@ static int going(uint32_t state) {
     return state == SONG_T_STARTING || state == SONG_T_PLAYING;
 }
 
+static int cue(song_view* sv) {
+    if (!sv->t->queue || sv->want != WANT_NONE) {
+        return 0;
+    }
+    sv->t->status(sv->t->ctx, &sv->st);
+    uint32_t playing = sv->st.order_pos[sv->voice];
+    if (sv->st.state != SONG_T_PLAYING || sv->st.subtune != sv->subtune ||
+        playing == SONG_T_NOWHERE || sv->order_pos == playing ||
+        sv->order_pos == song_view_queued(sv)) {
+        return 0;
+    }
+    sv->want = WANT_QUEUE;
+    send_play(sv);
+    return 1;
+}
+
 void song_view_play(song_view* sv, int resume) {
-    if (!sv->t) {
+    if (!sv->t || (!resume && sv->edit_screen &&
+                   screen_top(sv->edit_screen) == &song_pages_order_view && cue(sv))) {
         return;
     }
     if (sv->want == WANT_NONE) {
@@ -238,21 +255,6 @@ void song_view_play(song_view* sv, int resume) {
     send_play(sv);
 }
 
-int song_view_cue(song_view* sv) {
-    if (!sv->t || !sv->t->queue || sv->want != WANT_NONE) {
-        return 0;
-    }
-    sv->t->status(sv->t->ctx, &sv->st);
-    uint32_t playing = sv->st.order_pos[sv->voice];
-    if (sv->st.state != SONG_T_PLAYING || sv->st.subtune != sv->subtune ||
-        playing == SONG_T_NOWHERE || sv->order_pos == playing ||
-        sv->order_pos == song_view_queued(sv)) {
-        return 0;
-    }
-    sv->want = WANT_QUEUE;
-    send_play(sv);
-    return 1;
-}
 
 static void count_in(song_view* sv) {
     uint32_t calls = ((uint32_t)sv->st.speed[0] + sv->st.speed[1]) / 2u;

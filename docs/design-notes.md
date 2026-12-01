@@ -3346,6 +3346,10 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   with the play. While a queue holds the fast-forward player, edits wait (`WAITING`), as they do
   during any fast-forward, and each voice's lock set includes the queued pattern's row 0, so its
   locks apply on the jump's first row.
+- ORDER's PLAY decides in `song_view_play` (the screen's top is ORDER), not in `views.c`'s
+  `global`: any change to `global` moved its register allocation and added an instruction to every
+  input's path, which took the popup's input over its bound (emu-gate `screen.rs`, 256 against
+  256).
 - Proven in sidou-tests `tests/song_queue.rs` (the landing call against a plain twin, every voice
   equal to PLAY from the entry for 300 calls, the pattern's end first, a second queue, a changed
   call period, STOP, a seek after the jump) and emu-gate `tests/song.rs` (through ORDER's panel on

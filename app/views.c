@@ -403,8 +403,7 @@ int global(void* ctx, const screen_event* e) {
     }
     if (e->id == PANEL_BTN_PLAY) {
         int edit = (int)(e->held >> PANEL_BTN_EDIT & 1u);
-        if (!sid_view_play(&v->sids, edit, sid_view_is(views_shows(v))) &&
-            (edit || views_shows(v) != &song_pages_order_view || !song_view_cue(&v->song))) {
+        if (!sid_view_play(&v->sids, edit, sid_view_is(views_shows(v)))) {
             song_view_play(&v->song, edit);
         }
         return 1;

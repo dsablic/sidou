@@ -1538,7 +1538,7 @@ static void enter_page(song_pages* p, uint32_t page) {
 }
 
 static void order_enter(screen* s, void* state) {
-    (void)s;
+    ((song_pages*)state)->sv->edit_screen = s;
     enter_page(state, SONG_VIEW_ORDER);
 }
 

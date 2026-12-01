@@ -119,7 +119,6 @@ void song_view_ask_discard(song_view_big_text* big, void* ctx, const char* name,
 int song_view_is(const view* v);
 const view* song_view_next(const view* top);
 void song_view_play(song_view* sv, int resume);
-int song_view_cue(song_view* sv);
 uint32_t song_view_queued(const song_view* sv);
 uint32_t song_view_rows_beat(const song_view* sv);
 #define SONG_VIEW_TITLE 8u
