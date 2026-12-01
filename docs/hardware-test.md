@@ -3646,11 +3646,11 @@ controller without power of its own, if at hand.
 Everything here is proven in the emulator and the host tests; what only the device shows is
 the feel of the buttons and the pasted page by ear. Every step waits for the owner's yes.
 
-- [ ] **Copy and paste by ear:** SEQ to STEP on a song with notes and a few locks. Tap ENV (the
+- [x] **Copy and paste by ear:** SEQ to STEP on a song with notes and a few locks. Tap ENV (the
   toast says `COPIED 16 STEPS`), SELECT another lane, ALGORITHM to another page, tap LFO. Pass:
   the page's notes and its locks (the held steps sound with them) are on the new page, one row a
-  frame without a hiccup in the playing song; a held step's ENV is still the accent. *Result:*
-- [ ] **Undo:** EDIT+LFO right after the paste. Pass: the old page is back, locks too. *Result:*
+  frame without a hiccup in the playing song; a held step's ENV is still the accent. *Result:* passed on the owner's FM-1, 2026-12-01 (main 7a76364e).
+- [x] **Undo:** EDIT+LFO right after the paste. Pass: the old page is back, locks too. *Result:* passed on the owner's FM-1, 2026-12-01 (main 7a76364e).
 
 ## 49. The quality pass: PUNCH from LIVE, the slot popup, GLO's boxes, TRACKER's command at 2x
 
@@ -3664,19 +3664,19 @@ Every step waits for the owner's yes.
 Set up: a package from the branch (`tools/preflash` PASS), the recovery route ready
 ([section 0](#0-before-you-start-recovery)); SIDOU LOOP loaded.
 
-- [ ] **FX on LIVE:** with the song stopped, FX on LIVE opens LAB's FX page; HOME; PLAY, FX again.
+- [x] **FX on LIVE:** with the song stopped, FX on LIVE opens LAB's FX page; HOME; PLAY, FX again.
   Pass: PUNCH opens over LIVE with the song playing on, the pads work, HOME comes back to LIVE.
-  *Result:*
-- [ ] **SCL's popup:** SETTINGS (or STATUS), then SCL three times. Pass: each press shows the large
+  *Result:* passed on the owner's FM-1, 2026-12-01 (main 7a76364e).
+- [x] **SCL's popup:** SETTINGS (or STATUS), then SCL three times. Pass: each press shows the large
   popup `MOD SLOT` / `CHORUS`-style (the slot's name, then its effect or `OFF`), readable at arm's
-  length, and no small toast; on LIVE and on LAB's FX page SCL shows no popup. *Result:*
-- [ ] **GLO's boxes:** on STEP, TRACKER and ORDER hold GLO. Pass: the foot shows M1 M2 M3 S1 S2 S3
+  length, and no small toast; on LIVE and on LAB's FX page SCL shows no popup. *Result:* passed on the owner's FM-1, 2026-12-01 (main 7a76364e).
+- [x] **GLO's boxes:** on STEP, TRACKER and ORDER hold GLO. Pass: the foot shows M1 M2 M3 S1 S2 S3
   at 2x, readable without leaning in; GLO + key 2 lights M2 red, GLO + key 4 lights S1 yellow;
-  letting go of GLO clears them; two taps latch them. *Result:*
-- [ ] **TRACKER's command at 2x, playing:** PLAY on SIDOU LOOP in TRACKER, the unit at arm's
+  letting go of GLO clears them; two taps latch them. *Result:* passed on the owner's FM-1, 2026-12-01 (main 7a76364e).
+- [x] **TRACKER's command at 2x, playing:** PLAY on SIDOU LOOP in TRACKER, the unit at arm's
   length, then SELECT to a row with a command. Pass: the command on the bar is as large as its
   note and instrument and reads without leaning in, the fields are told apart by their gaps, and
-  the screen does not tear or lag at the loop's tempo (BAR and SCROLL). *Result:*
+  the screen does not tear or lag at the loop's tempo (BAR and SCROLL). *Result:* passed on the owner's FM-1, 2026-12-01 (main 7a76364e).
 
 ## 50. 2.1: the next entry queued on the bar
 
