@@ -3542,6 +3542,57 @@ b579c1a4…), `tools/preflash --stock` PASS; then the release package.
 - [x] **The release package** (`sidou-2.0.1.fwsc`) installed over the test build; ABOUT says
   2.0.1. *Result:* Passed 2026-11-28: "done: the FM-1 runs FM-1_964"; ABOUT 2.0.1 (the owner).
 
+## 46. The update loader's screen
+
+What it decides: that SIDOU's update loader (decision 0013: Felucca 1.6.1's core, SIDOU's glue
+and screen, the whole loader at `-Oz`, `ota.bin` 7,746 of the 7,936 bytes stock V15 stages)
+installs, resumes and hands back as 1.6.1's did, now that its USB and flash code runs at new
+flags, and that the screen shows what it does. fm1-emu proves an install with the bar and the
+percent moving forward to 100 % and SIDOU booting after it, an install cut off mid-write
+resumed from UPDATE MODE at power-on, and a damaged package refused with UPDATE FAILED, ERROR
+-12 and nothing written (`emu-gate` `update.rs`); the panel's timing, the real SPL, both flash
+chips and stock's staging are the device's. Every step waits for the owner's yes.
+
+Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's screen on Felucca
+1.6.1's core", `ota.bin` within 7,936), the recovery route ready ([section 0](#0-before-you-start-recovery)).
+
+- [x] **Install over 2.0.1** with Felucca 1.6.1's installer, watching the FM-1. Pass: SIDOU,
+  UPDATE MODE, then CHECKING, then WRITING with the bar and the percent rising to 100 % without
+  going back; the installer reports done; SIDOU boots. *Result:* First package (a5c4c367…,
+  2026-12-01): installed, "done: the FM-1 runs FM-1_964", SIDOU boots, but the screen stayed
+  blank through the update. The panel driver now follows Dinghy's and Skiff's (DMA parameters,
+  spin-timed waits, set up before TIMER4 starts; design notes, "Update loader screen"). Second
+  package (99808f69…, ota.bin 7,746 B), 2026-12-01: Passed (the owner: the screen works; the
+  install about a minute).
+- [ ] **Cut off mid-write:** run it again and unplug the USB cable at about half the bar. Pass:
+  the unit stays dark or on the screen; on power-on it shows UPDATE MODE (not a half-written
+  SIDOU); the same install run again finishes (CHECKING, WRITING to 100 %) and SIDOU boots.
+  *Result:* Not proven, with a finding (2026-12-01). The cable came out at the installer's 45 %
+  ("the loader was disconnected after 1685 requests"); the FM-1 came back on running SIDOU, not
+  UPDATE MODE. At 45 % the core was still in its read-only check (2b), and the package was the
+  one installed, so every sector matched and nothing would have been written: SIDOU was intact.
+  But the unit booted the app with the install unfinished, where Felucca's loader notes and
+  fm1-emu's test expect the loader again at power-on: on this unit the SPL does not bring the
+  loader back after such a cut. A cut while sectors are really rewritten (another package) could
+  then boot a half-written app; that holds for 1.6.1's loader as before. Skiff's core writes the
+  first sector last for this. To run again only with the rescue kit ready, with a different
+  package and the cut inside the write pass.
+- [x] **A refused install:** the wrong-size test package (`sidou-pack --test-wrong-size`).
+  Pass: step 1 stages it, the loader shows UPDATE FAILED, ERROR -14, RUN THE INSTALLER, nothing
+  is erased; the right package installed after it finishes. *Result:* Passed 2026-12-01
+  (wrong-size package 5b373054…): the screen UPDATE FAILED, ERROR -14 (the owner); the unit
+  waited in the loader as "Felucca Update"; the right package then installed from there, "done:
+  the FM-1 runs FM-1_964".
+- [ ] **Back to V15, then V16** ([section 9](#9-reinstall-back-to-stock-v15-or-v16-and-sidou-again)),
+  each through SIDOU's loader. Pass: stock boots and plays; SIDOU installs again from each.
+  *Result:*
+- [ ] **The OCT- rescue** ([section 1](#1-install)): the gesture from SIDOU and from a unit
+  left in UPDATE MODE. Pass: `WL82 UBOOT1.00` listed; a power cycle without the key goes back
+  to where it was. *Result:*
+- [ ] **A first install from stock V15** (only if the owner agrees to go to stock and back):
+  V15 stages the 7,746-byte `ota.bin`. Pass: the screen as above and SIDOU boots, so the 7,936
+  bytes hold. *Result:*
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3593,3 +3644,4 @@ b579c1a4…), `tools/preflash --stock` PASS; then the release package.
 | 43 2.0: the features on the device | | |
 | 44 2.0.0: the release package | | |
 | 45 2.0.1: the panel's setup, USB MIDI after audio | | |
+| 46 The update loader's screen | | |

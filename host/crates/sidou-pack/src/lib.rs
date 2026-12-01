@@ -17,10 +17,17 @@ pub const CHIP_KEY: u16 = 0x980F;
 pub const LOADER_LOAD: u32 = 0x01C0_A800;
 pub const LOADER_MAX: usize = 0x14000;
 pub const LOADER_MARK: &[u8; 16] = b"FELUCCA-LOADER-1";
-pub const FELUCCA_LOADER_SHA256: &str =
-    "2cde42b729d787a3e591ed4eaaffbbf33cebee7d58421d33bf6b6d27cc03f1aa";
-pub const FELUCCA_LOADER_RELEASE: &str = "Felucca 1.6.1";
-pub const FELUCCA_LOADER_ID: &str = "ota-FM-1_900";
+pub const LOADER_SHA256: &str = "ca055fc10e63e9830658c9e36c0bc04876c613ef2b2ab9656da61ffb2dc8632f";
+pub const LOADER_RELEASE: &str = "SIDOU's screen on Felucca 1.6.1's core";
+pub const LOADER_ID: &str = "ota-FM-1_900";
+pub const LOADER_STAGE_MAX: usize = 0xE7F00 - 0xE6000;
+const KNOWN_LOADERS: [(&str, &str); 2] = [
+    (LOADER_SHA256, LOADER_RELEASE),
+    (
+        "2cde42b729d787a3e591ed4eaaffbbf33cebee7d58421d33bf6b6d27cc03f1aa",
+        "Felucca 1.6.1",
+    ),
+];
 pub const OTA_BODY_MAX: usize = 0x5000 - 0x200;
 pub const DEFAULT_PRODUCT: &str = "FM-1_900";
 
@@ -414,7 +421,18 @@ pub fn wrap_loader(image: &[u8]) -> Result<Vec<u8>> {
     }
     let mut ota = ldr_head(crc16(&body, 0), 0x20, len32(body.len()), 0x41).to_vec();
     ota.extend_from_slice(&body);
-    Ok(ota)
+    match stage_problem(ota.len()) {
+        Some(p) => err(p),
+        None => Ok(ota),
+    }
+}
+
+fn stage_problem(ota_len: usize) -> Option<String> {
+    (ota_len > LOADER_STAGE_MAX).then(|| {
+        format!(
+            "ota.bin is {ota_len} bytes, over the {LOADER_STAGE_MAX} stock V15 stages for a loader"
+        )
+    })
 }
 
 pub fn unwrap_loader(ota: &[u8]) -> Result<Vec<u8>> {
@@ -624,6 +642,7 @@ pub struct Verified {
     pub flash_len: usize,
     pub app_len: usize,
     pub loader_len: usize,
+    pub ota_len: usize,
     pub loader_sha256: String,
     pub loader_identity: String,
     pub marker: bool,
@@ -680,6 +699,8 @@ pub fn verify(package: &[u8]) -> Verified {
     } else {
         verify_flash(&flash, &mut v);
     }
+    v.ota_len = ota.len();
+    v.problems.extend(stage_problem(ota.len()));
     match unwrap_loader(&ota) {
         Ok(image) => {
             v.loader_len = image.len();
@@ -720,7 +741,10 @@ pub fn loader_identity(image: &[u8]) -> String {
 }
 
 pub fn loader_release(sha256: &str) -> Option<&'static str> {
-    (sha256 == FELUCCA_LOADER_SHA256).then_some(FELUCCA_LOADER_RELEASE)
+    KNOWN_LOADERS
+        .iter()
+        .find(|(known, _)| *known == sha256)
+        .map(|&(_, release)| release)
 }
 
 fn verify_flash(flash: &[u8], v: &mut Verified) {
@@ -1039,6 +1063,24 @@ mod tests {
         assert_eq!(u16::from_le_bytes([e[0], e[1]]), crc16(&e[2..], 0));
         assert_eq!(&e[16..24], b"app.bin\0");
         assert!(e[24..32].iter().all(|&b| b == 0xFF));
+    }
+
+    #[test]
+    fn a_loader_over_the_stock_staging_is_refused() {
+        let mut state = 0x1234_5678u32;
+        let mut image = b"\x04\x88FELUCCA-LOADER-1".to_vec();
+        for _ in 0..1250 {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let word = state.to_le_bytes();
+            image.extend_from_slice(&word);
+            image.extend_from_slice(&word);
+        }
+        let e = wrap_loader(&image).unwrap_err();
+        assert!(e.0.contains("over the 7936"), "{}", e.0);
+        assert_eq!(stage_problem(LOADER_STAGE_MAX), None);
+        assert!(stage_problem(LOADER_STAGE_MAX + 1).is_some());
     }
 
     #[test]

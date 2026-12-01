@@ -296,3 +296,15 @@ few seconds while the flash changed, and offer a "reset" that clears the kept co
 package's own flash image would overwrite the kept bytes (the app and loader regions), the
 kept copy should be applied around it, not over it, or a new firmware version would run
 against the old image.
+
+## 10. fm1-emu: the core reset through PWR_CON
+
+**Title:** fm1-soc: a write of bit 4 to PWR_CON (0x10000) could reset the chip
+
+Felucca's update loader restarts into the new app with `fm1_core_reset()` (`hal/fm1_sys.h`:
+`FM1_PWR_CON |= 0x10`, then a loop). fm1-soc resets on the watchdog and on P33's `PR_PWR`, not
+on this, so an emulated loader that finishes waits in its loop. SIDOU's loader tests check the
+request instead (`emu-gate` `update.rs`: the bit set after the installer's "success").
+
+**Request:** treat bit 4 of PWR_CON as a core reset, as `PR_PWR` is, so a firmware's restart
+after an update can be followed in the emulator.

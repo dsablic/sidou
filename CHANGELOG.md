@@ -8,6 +8,16 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **A progress bar on the FM-1 during an update.** The update loader now draws SIDOU's own
+  screen: UPDATE MODE while it waits for the installer (also at power-on after an install was
+  cut off: run the installer again and it finishes), CHECKING while it reads and checks the
+  package (nothing is erased yet), WRITING with a bar and a percent while it writes, and UPDATE
+  FAILED with the error code if the installer has to try again. The loader's core stays Felucca
+  1.6.1's; SIDOU's glue and screen replace its board file, and the loader builds smaller (`-Oz`)
+  to stay within what stock V15 can stage for a first install (`ota.bin` 7,746 of 7,936 bytes;
+  decision 0013).
+
 ### Changed
 - **felucca-bsp `fdd709fd`** (from `18eadadb`): a computer that stops reading SIDOU's USB MIDI
   (no app has the port open) no longer gets a stale burst of notes, clock and frames when an app

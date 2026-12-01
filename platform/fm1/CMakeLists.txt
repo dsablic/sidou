@@ -145,20 +145,33 @@ add_custom_command(TARGET ${t} POST_BUILD
 
 set(ldr ${CMAKE_CURRENT_BINARY_DIR}/loader)
 set(ldr_src ${CMAKE_CURRENT_SOURCE_DIR}/loader)
-set(ldr_flags -Os -ffunction-sections -fno-builtin -Wall -Wno-unused-function
-    -I${CMAKE_CURRENT_SOURCE_DIR}/hal -I${CMAKE_CURRENT_SOURCE_DIR}/src)
+set(ldr_flags -Oz -ffunction-sections -fno-builtin -Wall -Wno-unused-function
+    -I${CMAKE_CURRENT_SOURCE_DIR}/hal -I${CMAKE_CURRENT_SOURCE_DIR}/src -I${CMAKE_CURRENT_SOURCE_DIR}
+    -I${bsp}/boards/fm1)
+set(ldr_units loader ldr_screen ldr_font ldr_panel)
+set(ldr_objects)
+foreach(unit ${ldr_units})
+    list(APPEND ldr_objects ${ldr}/${unit}.o)
+endforeach()
 add_custom_command(
     OUTPUT ${ldr}/loader.bin ${ldr}/loader.elf ${ldr}/loader.dis
     COMMAND ${CMAKE_COMMAND} -E make_directory ${ldr}
     COMMAND ${CMAKE_C_COMPILER} -target pi32v2 -c ${ldr_src}/crt0_ldr.S -o ${ldr}/crt0_ldr.o
-    COMMAND ${CMAKE_C_COMPILER} -target pi32v2 ${ldr_flags} -c ${ldr_src}/loader.c
-        -o ${ldr}/loader.o
+    COMMAND ${CMAKE_C_COMPILER} -target pi32v2 ${ldr_flags} -c ${ldr_src}/loader.c -o ${ldr}/loader.o
+    COMMAND ${CMAKE_C_COMPILER} -target pi32v2 ${ldr_flags} -c ${ldr_src}/ldr_screen.c
+        -o ${ldr}/ldr_screen.o
+    COMMAND ${CMAKE_C_COMPILER} -target pi32v2 ${ldr_flags} -c ${ldr_src}/ldr_font.c
+        -o ${ldr}/ldr_font.o
+    COMMAND ${CMAKE_C_COMPILER} -target pi32v2 ${ldr_flags} -c ${ldr_src}/ldr_panel.c
+        -o ${ldr}/ldr_panel.o
     COMMAND ${CMAKE_LINKER} --gc-sections -e _start -T ${ldr_src}/loader.ld ${ldr}/crt0_ldr.o
-        ${ldr}/loader.o -o ${ldr}/loader.elf
+        ${ldr_objects} -o ${ldr}/loader.elf
     COMMAND ${CMAKE_OBJCOPY} -O binary -j .text ${ldr}/loader.elf ${ldr}/loader.bin
     COMMAND ${CMAKE_OBJDUMP} -d ${ldr}/loader.elf > ${ldr}/loader.dis
     DEPENDS ${ldr_src}/crt0_ldr.S ${ldr_src}/loader.c ${ldr_src}/ldr_core.c ${ldr_src}/loader.ld
+        ${ldr_src}/ldr_screen.c ${ldr_src}/ldr_font.c ${ldr_src}/ldr_screen.h ${ldr_src}/ldr_panel.c ${ldr_src}/ldr_panel.h
+        ${CMAKE_CURRENT_SOURCE_DIR}/lcd_panel.h ${bsp}/boards/fm1/fm1_lcd_hw.h
         ${CMAKE_CURRENT_SOURCE_DIR}/src/usb.c ${CMAKE_CURRENT_SOURCE_DIR}/src/ota.c
         ${CMAKE_CURRENT_SOURCE_DIR}/src/libc.c
     VERBATIM)
-add_custom_target(felucca_loader ALL DEPENDS ${ldr}/loader.bin)
+add_custom_target(sidou_loader ALL DEPENDS ${ldr}/loader.bin)

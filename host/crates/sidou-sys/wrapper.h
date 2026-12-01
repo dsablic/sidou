@@ -112,3 +112,4 @@
 #include "workload_scene.h"
 #include "song/gt2_ins.h"
 #include "ble_keyboard.h"
+#include "loader/ldr_screen.h"

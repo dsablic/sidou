@@ -221,6 +221,50 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
   firmware includes them; it is built as an object library and never linked. `fm1_irq.h` needs the
   including file to define `fm1_fault`, and `fm1_sys.h` first (its `FM1_RESET_PREP`).
 
+### Update loader screen
+
+Decision [0013](decisions/0013-update-loader-screen.md). The loader (step 2 of an install, and
+every power-on after a cut-off one) draws its own screen; its core is Felucca 1.6.1's.
+
+- **Size is the constraint.** Stock V15 stages `ota.bin` in 7,936 bytes (0xE6000 to its record at
+  0xE7F00), and `sidou-pack` refuses a bigger one. The whole loader builds at `-Oz`, and a
+  `#define used` around 1.6.1's `fm1_flash.h` lets two RAM entry points it never calls drop out
+  (they share one section, so the linker cannot). `ota.bin` is 7,746 bytes, 190 under; the screen
+  and its panel driver are about 1 KB, which LZ4 hardly shrinks.
+- **The panel driver follows the loaders that draw on devices** (Dinghy's, Skiff's): commands
+  through SPI1's buffer register, their parameters and the pixels by DMA from RAM (a row buffer
+  sent once per row), chip select raised after each, the same setup as the app (`lcd_panel.h`,
+  shared with `lcd.c`, whose image is unchanged by the move). The first version wrote every
+  parameter and pixel byte through the buffer register and timed the waits with TIMER4; on the
+  owner's FM-1 it installed but the screen stayed blank (hardware-test.md section 46).
+- **The panel's waits are CPU spins, and the panel is set up before TIMER4 starts.** After the
+  boot stage TIMER4's rate in the loader is not known to be the app's, so the waits cannot rest
+  on it. `SPINS_PER_MS` is 90,000 iterations: fm1-emu runs about 80,000 an emulated millisecond,
+  Dinghy measured about 25,000 on a device, so the waits hold in both and on the device run up
+  to about 3.5 times the panel's minimums (about 1.2 s in all, before USB starts). `update.rs`
+  checks the waits in emulated time and that TIMER4 is started only after the panel is on; the
+  device's real clock in the loader is beyond the emulator.
+- **Drawn before USB starts.** USB is polled; the panel's setup takes over a second of waits,
+  and a host enumerating meanwhile would get no answers. The waiting screen is up before
+  `usb_start`; later redraws are short and the poll follows each.
+- **Text is 5x7 dots, scaled**, each dot one filled square, centred; only the 32 glyphs the
+  screens use (`ldr_font.c`). Colours are the app's palette (the title is the C64 cyan, the
+  site's accent; FAILED light red; the track dark grey), so the loader looks like SIDOU.
+- **CHECKING** is shown from the session's start until the first sector: the core reads and
+  checks the whole package before it erases anything (half the install's time), and the
+  waiting screen's "RUN THE INSTALLER" would be wrong while the installer runs.
+- **The bar and percent only move forward:** each is drawn only when it grows; a session that
+  fails shows UPDATE FAILED, and the next one starts WRITING at 0 again. Both come from
+  `ldr_progress(done, total)` in 32-bit arithmetic: `done * 200` fits for a total below
+  2^32 / 200 (the app area is 0x8F000).
+- **In fm1-emu** the tests run the package's own loader from RAM with the emulator's USB host as
+  the installer, under the JIT once enumerated (about ten times faster; the panel's commands
+  are noted before). fm1-soc has no core reset through PWR_CON (docs/upstream-reports.md, 10),
+  so a finished install is the reset's request, and the installed flash then boots on a new
+  machine.
+- **Failure codes** are `ldr_session`'s own (-3 to -14, -41 to -44; the core's header comment),
+  shown as "ERROR -14"; the loader stays in its loop for the installer to try again.
+
 ### Audio
 
 - `platform/fm1/audio.h` sets `AUDIO_SAMPLE_RATE` to 44118 Hz (not 44100): the I2S frame rate,
