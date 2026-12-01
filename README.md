@@ -157,10 +157,11 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   Bluetooth MIDI keyboard you pick on DEVICES: it pairs when the keyboard asks, keeps the bond and
   connects again after a power cycle or when the keyboard comes back in range. It is off by
   default, and while it is off the radio never starts.
-- **Plug in a USB keyboard.** Set SETTINGS' USB to KEYBOARD and the FM-1's port hosts a
-  class-compliant USB-MIDI keyboard, controller or synth, directly or behind a hub (a powered hub
-  or OTG adapter: the FM-1 does not power the port); the toast names it, and it plays like any
-  MIDI input. Every power-on starts as COMPUTER, so installs always find the FM-1.
+- **Plug in a USB keyboard (experimental).** Set SETTINGS' USB to KEYBOARD and the FM-1's port
+  hosts a class-compliant USB-MIDI keyboard, controller or synth through a USB-C OTG adapter
+  (one with a charging socket powers it: the FM-1 does not); the toast names it, and it plays
+  like any MIDI input. USB-C docks and hubs on a USB-C cable do not work; not yet proven with a
+  keyboard on a real FM-1. Every power-on starts as COMPUTER, so installs always find the FM-1.
 - **Record over USB.** The FM-1 is also a USB audio input, with no driver, on a computer or an
   iPad: a DAW records what the line out plays, in stereo at 44.1 kHz, over the same cable
   as USB-MIDI.

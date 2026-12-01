@@ -71,8 +71,11 @@ A class-compliant USB-MIDI keyboard or controller plugs into the FM-1's USB port
 
 1. On the FM-1, **HOME**, **SETTINGS**, SELECT to **USB** (the last item) and turn ALGORITHM
    clockwise: the popup says **KEYBOARD**. The computer loses the FM-1 meanwhile.
-2. Plug a powered hub or a powered OTG adapter into the FM-1 (it does not power the port), and
-   the keyboard into it. The toast says **USB** and the keyboard's name.
+2. Plug a USB-C OTG adapter (USB-C plug, USB-A socket) into the FM-1 and the keyboard into it;
+   the FM-1 does not power the port, so use one with a charging socket unless the keyboard has
+   batteries. A USB-C dock or hub on a USB-C to USB-C cable does not work: it waits for a
+   laptop's USB-C negotiation. This is experimental, not yet proven with a keyboard on a real
+   FM-1. The toast says **USB** and the keyboard's name.
 3. Play: its notes, knobs and clock reach SIDOU as from a computer over USB. The map above and
    MIDI learn work the same.
 

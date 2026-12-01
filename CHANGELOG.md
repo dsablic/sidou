@@ -22,13 +22,15 @@ All notable changes are documented here. The format follows
   included (`PASTED`, `PASTED 8 STEPS` where a shorter pattern ends, `NOTHING COPIED` with
   nothing copied). A step comes with its locks, its ratchet and its SET. EDIT+LFO right after a
   paste undoes all of it, rows, locks and length. One copy is kept until power-off.
-- **A USB keyboard on the FM-1's own port.** SETTINGS' new last row, USB, is COMPUTER or
+- **A USB keyboard on the FM-1's own port (experimental).** SETTINGS' new last row, USB, is COMPUTER or
   KEYBOARD. KEYBOARD hosts a class-compliant USB-MIDI keyboard, controller or synth, plugged in
-  directly or behind one hub (a powered hub or a powered OTG adapter: the FM-1 does not power the
-  port); it plays as any MIDI input, with MIDI learn and its clock. Toasts name the device when it
+  through a USB-C OTG adapter (USB-C plug, USB-A socket; one with a charging socket powers the
+  keyboard, as the FM-1 does not); it plays as any MIDI input, with MIDI learn and its clock. Toasts name the device when it
   connects and say NO MIDI DEVICE, LOW SPEED USB or USB LOST. While a host there is no computer
   over USB; the row is not saved, so every power-on starts as COMPUTER and installs always find
-  the FM-1. felucca-bsp's host, byte for byte (decision 0014); 4,496 bytes of flash.
+  the FM-1. Not yet proven with a keyboard on a real FM-1: a USB-C dock or hub over a USB-C to
+  USB-C cable does not work (it expects a laptop's USB-C negotiation; hardware-test §47).
+  felucca-bsp's host, byte for byte (decision 0014); 4,496 bytes of flash.
 - **A progress bar on the FM-1 during an update.** The update loader now draws SIDOU's own
   screen: UPDATE MODE while it waits for the installer (also at power-on after an install was
   cut off: run the installer again and it finishes), CHECKING while it reads and checks the

@@ -1581,8 +1581,10 @@ power-on starts as COMPUTER, so the installer always finds the FM-1.
 - **COMPUTER**: the FM-1 is a computer's USB device: USB-MIDI, the USB audio input, the
   Library, Live Link and installs.
 - **KEYBOARD**: the USB port hosts a class-compliant USB-MIDI keyboard, controller or synth,
-  plugged in directly or behind one hub. The FM-1 does not power the port: use a powered hub or a
-  powered OTG adapter. There is no computer meanwhile (no USB audio, USB-MIDI, Library or install
+  through a USB-C OTG adapter (USB-C plug, USB-A socket), directly or behind one USB-A hub. The
+  FM-1 does not power the port: an adapter with a charging socket, or a keyboard on batteries. A
+  USB-C dock or hub on a USB-C to USB-C cable does not work (it waits for a laptop's USB-C
+  negotiation). Experimental: not yet proven with a keyboard on a real FM-1 (hardware-test §47). There is no computer meanwhile (no USB audio, USB-MIDI, Library or install
   over USB); turn back to COMPUTER and the computer finds the FM-1 within about two seconds.
 - **Playing**: the device is one more MIDI input, through the same parser and routing as USB from
   a computer, TRS and Bluetooth (channels, MIDI learn, the clock). Its SysEx is ignored; nothing is
