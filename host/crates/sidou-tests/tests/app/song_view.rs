@@ -6,7 +6,7 @@ use std::ffi::c_void;
 use sidou_sys::*;
 
 use crate::drain;
-use crate::views::Ui;
+use crate::views::{Ui, FRAME_MS};
 
 const COLS: usize = GRID_COLS as usize;
 
@@ -228,6 +228,17 @@ impl Song {
     pub(crate) fn calls(&mut self) -> Vec<Call> {
         std::mem::take(&mut self.f.calls)
     }
+}
+
+pub(crate) fn to_song_view(ui: &mut Ui, name: &str) {
+    for _ in 0..=SONG_VIEW_COUNT {
+        if ui.top() == name {
+            return;
+        }
+        ui.press(PANEL_BTN_SEQ);
+        settle(ui);
+    }
+    panic!("no song view {name}");
 }
 
 pub(crate) fn settle(ui: &mut Ui) {
@@ -919,6 +930,66 @@ fn live_shows_the_song_and_the_mutes() {
     s.ui.press(PANEL_BTN_GLO);
     s.ui.settle();
     assert_eq!(s.ui.small(21, 0, 6), "FILTER");
+}
+
+const GLO_BOXES: [&str; 6] = ["M1", "M2", "M3", "S1", "S2", "S3"];
+
+fn glo_box(ui: &Ui, row: usize, i: usize) -> (String, u8) {
+    let col = LIVE_VIEW_GLO_STEP as usize * i;
+    (ui.big(row, col, 2, 2), attr(ui, col, row))
+}
+
+#[test]
+fn glo_held_or_latched_shows_the_mute_and_solo_boxes_at_2x_at_the_foot_of_step_tracker_and_order() {
+    let t = unsafe { &*theme_get(THEME_HIGH_CONTRAST) };
+    let unlit = attr_of(u32::from(t.label), u32::from(t.bg));
+    let lit = |color: u8| attr_of(u32::from(t.bg), u32::from(color));
+    for (view, row) in [
+        ("STEP", STEP_VIEW_GLO_ROW),
+        ("TRACKER", TRACKER_VIEW_SAY_ROW),
+        ("ORDER", SONG_PAGES_GLO_ROW),
+    ] {
+        let row = row as usize;
+        let mut s = Song::new();
+        to_song_view(&mut s.ui, view);
+        assert_ne!(s.ui.big(row, 0, 2, 2), "M1", "{view}: no boxes without GLO");
+        s.ui.hold(PANEL_BTN_GLO, true);
+        settle(&mut s.ui);
+        for (i, name) in GLO_BOXES.iter().enumerate() {
+            assert_eq!(
+                glo_box(&s.ui, row, i),
+                (name.to_string(), unlit),
+                "{view} {name}"
+            );
+        }
+        s.ui.note_keys(key(1) | key(3), key(1) | key(3));
+        s.ui.note_keys(0, 0);
+        settle(&mut s.ui);
+        assert_eq!(
+            glo_box(&s.ui, row, 1).1,
+            lit(t.alert),
+            "{view}: voice 2 muted"
+        );
+        assert_eq!(
+            glo_box(&s.ui, row, 3).1,
+            lit(t.hot),
+            "{view}: voice 1 soloed"
+        );
+        assert_eq!(glo_box(&s.ui, row, 0).1, unlit, "{view}: voice 1 not muted");
+        s.ui.hold(PANEL_BTN_GLO, false);
+        settle(&mut s.ui);
+        assert_ne!(s.ui.big(row, 0, 2, 2), "M1", "{view}: let go, the boxes go");
+        s.ui.press(PANEL_BTN_GLO);
+        s.ui.press(PANEL_BTN_GLO);
+        settle(&mut s.ui);
+        s.ui.frames(SCREEN_TOAST_MS.div_ceil(FRAME_MS));
+        settle(&mut s.ui);
+        assert_eq!(
+            glo_box(&s.ui, row, 3).0,
+            "S1",
+            "{view}: latched, the boxes stay"
+        );
+    }
 }
 
 const ENTRIES: u8 = 6;

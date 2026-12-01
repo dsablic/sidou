@@ -41,6 +41,22 @@ All notable changes are documented here. The format follows
   decision 0013).
 
 ### Changed
+- **FX on LIVE is PUNCH while a song plays.** FX is PUNCH wherever the song is in charge: on a
+  song view, and now on LIVE while a song plays; with the song stopped it opens LAB's FX page as
+  before.
+- **SCL's change of effect slot is a large popup.** On every view that does not show the slot
+  itself, SCL brings up the popup with the slot and its effect (`MOD SLOT` over `CHORUS`), not the
+  small `SLOT MOD` toast that read as a fault. LIVE's band and LAB's FX page already show the
+  slot, so they stay quiet; EDIT + SCL (DICE) is unchanged.
+- **GLO shows its layer on STEP, TRACKER and ORDER.** While GLO is held or latched, the foot of
+  those views shows LIVE's boxes at 2x, **M1 M2 M3 S1 S2 S3**, lit red for a mute and yellow for a
+  solo (LIVE's drawing, shared).
+- **TRACKER's command is 2x on the bar.** The current row's command (`422`) is drawn at 2x like
+  its note and instrument, the bar growing to hold it (three columns wider on a row that has one);
+  the other rows keep it small. The row layout, `PAT 04` and the BPM caption are as before. The
+  footer's `ORD xx ROW xx` stays at 1x: at 2x its row digits are one more screen window a bar
+  step, which took SIDOU LOOP's playing frame to 26.9k instructions against its 26.6k bound
+  (design notes); SIDOU LOOP playing is 25.9k (main 25.8k).
 - **felucca-bsp `fdd709fd`** (from `18eadadb`): a computer that stops reading SIDOU's USB MIDI
   (no app has the port open) no longer gets a stale burst of notes, clock and frames when an app
   opens it again: what waits is dropped after 50 ms, as Felucca does (`4649f1e`, `7f86288`); a

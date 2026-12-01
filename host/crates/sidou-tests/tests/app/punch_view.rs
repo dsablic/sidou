@@ -5,24 +5,12 @@ use sidou_sys::*;
 
 use crate::drain;
 use crate::sid_view::golden;
-use crate::song_view::{settle, Call, Song};
-use crate::views::Ui;
+use crate::song_view::{settle, to_song_view, Call, Song};
 
 const SONG_VIEWS: [&str; 5] = ["STEP", "TRACKER", "ORDER", "INSTR", "TABLE"];
 const BEAT_AT_SPEED_6: u32 = 4 * 6;
 const PAD_KEYS: u32 = PUNCH_VIEW_ALL;
 const OTHER_KEYS: u32 = ((1 << PANEL_NOTE_KEYS) - 1) & !PAD_KEYS;
-
-fn to_song_view(ui: &mut Ui, name: &str) {
-    for _ in 0..=SONG_VIEWS.len() {
-        if ui.top() == name {
-            return;
-        }
-        ui.press(PANEL_BTN_SEQ);
-        settle(ui);
-    }
-    panic!("no song view {name}");
-}
 
 fn punch_over(s: &mut Song, view: &str) {
     to_song_view(&mut s.ui, view);
@@ -80,9 +68,27 @@ fn fx_on_every_song_view_opens_punch_and_home_goes_back_with_the_song_playing_on
     s.ui.press(PANEL_BTN_HOME);
     settle(&mut s.ui);
     assert_eq!(s.ui.top(), "LIVE");
+}
+
+#[test]
+fn fx_on_live_opens_punch_while_a_song_plays_and_lab_when_it_is_stopped() {
+    let mut s = Song::new();
+    s.ui.settle();
+    assert_eq!(s.ui.top(), "LIVE");
     s.ui.press(PANEL_BTN_FX);
     settle(&mut s.ui);
-    assert_ne!(s.ui.top(), "PUNCH", "LIVE's FX opens LAB as before");
+    assert_eq!(s.ui.top(), "LAB", "stopped: LAB's FX page");
+    s.ui.press(PANEL_BTN_HOME);
+    settle(&mut s.ui);
+    assert_eq!(s.ui.top(), "LIVE");
+    s.ui.press(PANEL_BTN_PLAY);
+    settle(&mut s.ui);
+    s.ui.press(PANEL_BTN_FX);
+    settle(&mut s.ui);
+    assert_eq!(s.ui.top(), "PUNCH", "playing: PUNCH, as on every song view");
+    s.ui.press(PANEL_BTN_HOME);
+    settle(&mut s.ui);
+    assert_eq!(s.ui.top(), "LIVE", "HOME comes back to LIVE");
 }
 
 #[test]

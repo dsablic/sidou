@@ -498,8 +498,36 @@ fn every_knob_and_algorithm_shows_its_name_and_value_as_the_views_say_them() {
     ui.up(PANEL_BTN_EDIT);
     ui.popup_gone();
     ui.press(PANEL_BTN_SCL);
-    frames_of_a_swap(&mut ui);
-    assert!(!shown(&ui) && ui.toast().is_some());
+    frames_until_whole(&mut ui);
+    assert_eq!(says(&ui), ("MOD SLOT".to_owned(), "OFF".to_owned()));
+    assert_eq!(ui.toast(), None);
+}
+
+#[test]
+fn scl_names_the_slot_and_its_effect_in_the_large_popup_on_a_view_that_does_not_show_it() {
+    let mut ui = status_ui();
+    unsafe { live_slot_set(&mut *ui.rig.live, 2, LIVE_SLOT_ALGORITHM, 4) };
+    ui.frames(SCREEN_TOAST_MS.div_ceil(crate::views::FRAME_MS));
+    for (slot, effect) in [
+        ("MOD SLOT", "OFF"),
+        ("FX SLOT", "LUSH"),
+        ("DIST SLOT", "OFF"),
+    ] {
+        ui.press(PANEL_BTN_SCL);
+        frames_until_whole(&mut ui);
+        frames_of_a_swap(&mut ui);
+        assert_eq!(says(&ui), (slot.to_owned(), effect.to_owned()));
+        assert_eq!(ui.toast(), None, "{slot}: no toast under the popup");
+    }
+}
+
+#[test]
+fn scl_on_live_opens_no_popup_because_the_band_shows_the_slot() {
+    let mut ui = Ui::new();
+    ui.settle();
+    ui.press(PANEL_BTN_SCL);
+    ui.frames(8);
+    assert!(!shown(&ui));
 }
 
 #[test]
