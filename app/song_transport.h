@@ -58,7 +58,7 @@ typedef struct {
     uint32_t period_q16;
 } song_clock;
 
-enum { SONG_EDIT_ROW = 1, SONG_EDIT_PUSH, SONG_EDIT_PULL };
+enum { SONG_EDIT_ROW = 1, SONG_EDIT_PUSH, SONG_EDIT_PULL, SONG_EDIT_RESIZE };
 typedef struct {
     uint32_t kind;
     uint32_t pattern, row;
