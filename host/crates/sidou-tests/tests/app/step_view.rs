@@ -11,7 +11,6 @@ use sidou_tests::song::{SngSpec, Song as Model, REST as R};
 use sidou_tests::transport::Transport;
 
 use crate::song_view::{attr, ch, Song};
-use crate::views::FRAME_MS;
 use crate::{PANEL_ENC_K2, PANEL_ENC_K3};
 
 pub(crate) fn settle(ui: &mut crate::views::Ui) {
