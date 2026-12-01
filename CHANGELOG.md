@@ -15,7 +15,7 @@ All notable changes are documented here. The format follows
   port); it plays as any MIDI input, with MIDI learn and its clock. Toasts name the device when it
   connects and say NO MIDI DEVICE, LOW SPEED USB or USB LOST. While a host there is no computer
   over USB; the row is not saved, so every power-on starts as COMPUTER and installs always find
-  the FM-1. felucca-bsp's host, byte for byte (decision 0014); 4,448 bytes of flash.
+  the FM-1. felucca-bsp's host, byte for byte (decision 0014); 4,496 bytes of flash.
 - **A progress bar on the FM-1 during an update.** The update loader now draws SIDOU's own
   screen: UPDATE MODE while it waits for the installer (also at power-on after an install was
   cut off: run the installer again and it finishes), CHECKING while it reads and checks the

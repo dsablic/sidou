@@ -239,8 +239,8 @@ is unchanged: **no fork of `usb.c`**; everything SIDOU needs goes in `midi.c`, a
     ends the try;
   - if the SIE answered, 25 ms more in reset, then `usb_retry`.
 
-  While the port is a host (`usb_host_active`), `midi_service` skips it: its probe resets
-  the SIE the host is using.
+  While the port is a host it is in a fourth step, HOSTING, where it runs the host's
+  service instead: its probe would reset the SIE the host is using.
 
   `midi.c` routes `usb.c`'s one `fm1_delay_ms` through `usb_reset_wait`, with a
   macro around the include. So `usb_start` there resets again (the same three
@@ -474,9 +474,10 @@ descriptors are the same either way). Upstream's contract is its `docs/USB_HOST.
   waits advance on the clock `usb_host_task` is given;
 - the same poll pours the BSP's `midi_in_q` into SIDOU's ring as `MIDI_SRC_USB` while a device is
   connected and no `midi_usb_lost` is pending (`midi_ring_pour`, keeping `EP1_ROOM` free);
-- `midi_drain` consumes `midi_usb_lost`: the BSP's ring is emptied, SIDOU's breaks for USB;
-- `midi_service` calls `usb_host_task`, hands `usb_host_message` and `usb_host_name` to the
-  views (`ui_usb_tell`), and runs the quiet retry only while the port is a device;
+- `usb_host_service` runs `usb_host_task`, consumes `midi_usb_lost` (the BSP's ring emptied,
+  SIDOU's broken for USB) and hands `usb_host_message` and `usb_host_name` to the views
+  (`ui_usb_tell`): from the row's setter, and every main-loop pass while the quiet retry is in its
+  HOSTING step, so a pass with the port the computer's pays nothing for the host;
 - `midi_usb_host_mode`/`midi_usb_host_set` are the SETTINGS row's hooks (`views_usb`), over
   `uh.want` and `usb_host_switch`. Nothing is saved: every power-on is a device.
 

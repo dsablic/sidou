@@ -5847,11 +5847,20 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   whose fill holds the device's packet back (`uh_poll` leaves it, the device is NAKed). So a USB
   keyboard plays, learns and clocks as USB input does from a computer, through the same parser.
 - **`midi_usb_lost`** (a session ending, by unplugging, a fault or the row going back to
-  COMPUTER) is consumed in `midi_drain`: the BSP's ring is emptied and SIDOU's ring breaks for
-  USB, so its parser restarts and every note is released, as a lost Bluetooth link does. The pour
-  waits for the flag to be consumed, so stale entries never cross.
-- **`midi_service`** calls `usb_host_task` then, unless the port is a host, the quiet retry
-  (`usb_retry_quiet`, which probes the SIE: it must not run while hosting). The host's message
+  COMPUTER) is consumed right after `usb_host_task`, which sets it: the BSP's ring is emptied and
+  SIDOU's ring breaks for USB, so its parser restarts and every note is released, as a lost
+  Bluetooth link does. The pour waits for the flag to be consumed, so stale entries never cross.
+- **The main loop pays nothing for it while the port is the computer's.** `midi.c`'s MIDI budgets
+  (`midi.rs`: the floods' main-loop instructions a second) had a few instructions a pass to
+  spare; a test of the host's state in `midi_service` and `midi_drain` broke four of them. So the
+  quiet retry (`usb_retry_quiet`) has a fourth step, HOSTING, which the row's setter enters after
+  running `usb_host_task` itself (the switch happens there, at once); in that step each pass runs
+  the host's service (`usb_host_task`, the lost flag, the message), and the retry's probe, which
+  would reset the SIE the host uses, never runs. Leaving it, the retry starts over. The device
+  path's drain tests the host only where it would hold or drop the BSP's ring, which never
+  happens on its fast path. The idle main loop costs 10,000 instructions a second more than
+  before (2.376M against 2.366M).
+- The host's message
   (`usb_host_message`, one latest) goes to the views as a toast: `USB <name>` (or `USB MIDI
   DEVICE` for a device without a product string), `NO MIDI DEVICE`, `LOW SPEED USB` (`UH_MSG_LOW`
   is a low-speed device, which the host does not support, not low power), `USB LOST`. The row's
@@ -5866,8 +5875,12 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The row is a platform hook (`views_usb`, as BLUETOOTH's `views_radio`): host builds without
   the BSP have no row. The platform rows follow RESET in a fixed order, BLUETOOTH then USB; a
   platform with a USB port binds the radio too (every FM-1 build does).
-- Cost: 4,448 bytes of flash (566,068 to 570,516; `.text` +4,272), 736 bytes of the RAM region
-  (`uh_cfg`'s 320, the host's state and buffers, the name), no RAMTEXT, no NOINIT.
+- Cost: 4,496 bytes of flash (566,068 to 570,564), no RAMTEXT. RAM: 736 bytes more in the RAM
+  region (`uh_cfg`'s 320, `uh_rx`, the name, the host's state, and the BSP's input ring, which the
+  linker dropped while nothing read it), merged by the compiler with the BSP's other statics, so
+  the linker script cannot pick them out. The region had 148 bytes over its 5,120-byte floor, so
+  `midi.c`'s `syncing` (the clock follower's 928 bytes, zeroed whole by `midi_sync_init` before
+  the interrupts start) moved to NOINIT: the region keeps 5,460 free (5,268 before), POOL 5,264.
 - Tests: sidou-tests `midi_ring.rs` (the pour: order, source, stamp, the queue's wrap, the room it
   keeps) and `views_usb.rs` (the row, its popup, the toasts); emu-gate `usb.rs` (KEYBOARD lets go
   of the computer and COMPUTER brings it back with the updater answering; a power-on after

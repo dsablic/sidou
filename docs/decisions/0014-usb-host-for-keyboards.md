@@ -32,6 +32,7 @@ host of a class-compliant device, alone or behind one hub; while it hosts, there
 - The port is not powered by the FM-1: a powered hub or a powered OTG adapter.
 - Enumeration blocks the main loop for up to seconds on a plug-in: the screen and the panel
   pause, the sound and the song player (interrupts) do not.
-- 4,448 bytes of flash and 736 of RAM, of the 13,448 bytes 2.1 started with.
+- 4,496 bytes of flash, of the 13,448 bytes 2.1 started with; 736 bytes of RAM, made up by
+  moving the clock follower's state to NOINIT.
 - Output to a hosted synth, SysEx to a device, low-speed devices and nested hubs are not part of
   it (the BSP's host does not do the last three; the first is left for later).
