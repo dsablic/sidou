@@ -79,7 +79,6 @@ enum {
     VIEWS_KEYBOARD_LOST,
     VIEWS_KEYBOARD_PASSKEY
 };
-#define VIEWS_LONG_PRESS_MS 600u
 #define VIEWS_PASSKEY_MS 30000u
 
 typedef struct {
