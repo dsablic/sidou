@@ -766,6 +766,33 @@ fn instr_retries_the_latest_preview_on_the_same_note_until_the_key_is_released()
 }
 
 #[test]
+fn tracker_rec_previews_the_new_instrument_on_the_held_note() {
+    let mut s = Song::playing(Some(sidou_tests::song::Song::device()));
+    open_tracker(&mut s.ui);
+    s.ui.press(PANEL_BTN_REC);
+    s.ui.note_keys(key(16), key(16));
+    settle(&mut s.ui);
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 1)]);
+    assert_eq!(s.ui.v.song.row, 1);
+    assert_eq!(s.f.cell_writes, 1);
+
+    s.ui.turn(PANEL_ENC_PRESETS, -1);
+    assert!(s.calls().is_empty(), "the selection is already at 01");
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    settle(&mut s.ui);
+    assert_eq!(s.ui.v.song.instr, 2);
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 2)]);
+    assert_eq!(s.ui.v.song.row, 1);
+    assert_eq!(s.f.cell_writes, 1);
+
+    s.ui.note_keys(0, 0);
+    assert_eq!(s.calls(), [Call::Jam(0, SONG_T_RELEASE, 2)]);
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    settle(&mut s.ui);
+    assert!(s.calls().is_empty(), "no key is held");
+}
+
+#[test]
 fn a_key_held_into_a_song_view_plays_on_and_a_jam_key_releases_outside() {
     let mut s = Song::new();
     s.ui.note_keys(key(10), key(10));

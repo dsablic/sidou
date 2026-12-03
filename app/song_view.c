@@ -234,7 +234,13 @@ static void send_jam_replay(song_view* sv) {
     sv->jam_replay = (uint8_t)!sv->t->jam(sv->t->ctx, sv->jam_voice, sv->jam_note, sv->instr);
 }
 
-void song_view_replay_instrument(song_view* sv) {
+void song_view_select_instrument(song_view* sv, int32_t instr) {
+    int32_t last = (int32_t)GT2_MAX_INSTR;
+    uint8_t selected = (uint8_t)(instr < 1 ? 1 : instr > last ? last : instr);
+    if (selected == sv->instr) {
+        return;
+    }
+    sv->instr = selected;
     sv->jam_replay = 1u;
     send_jam_replay(sv);
 }

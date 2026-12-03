@@ -141,7 +141,7 @@ int song_view_loading(const song_view* sv);
 uint32_t song_view_mute_mask(const song_view* sv);
 uint32_t song_view_keys(song_view* sv, uint32_t down, uint32_t pressed, uint32_t owned,
                         int take, screen* recording_screen, screen* live_screen);
-void song_view_replay_instrument(song_view* sv);
+void song_view_select_instrument(song_view* sv, int32_t instr);
 void song_view_frame(song_view* sv, int shows);
 int song_view_playing(const song_view* sv);
 #define SONG_VIEW_NO_BPM 0xFFFFu

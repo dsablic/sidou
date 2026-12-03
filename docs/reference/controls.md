@@ -536,7 +536,7 @@ field expands to 2× in reverse yellow. Other voices remain activity strips.
 | K1 | instrument number, 00–3F (00 leaves the playing instrument unchanged) |
 | K2 | command, 0–F |
 | K3 / K4 | data's high / low nibble, independently clamped to 0–F |
-| PRESETS | current instrument for note entry and audition, 01–3F, its name in the popup |
+| PRESETS | current instrument for note entry and audition, 01–3F, its name in the popup. With the song stopped, a held note key plays the newly selected instrument with a fresh attack |
 | EDIT + PRESETS | clockwise inserts an empty row and drops the tail; counter-clockwise removes this row and appends a rest; pattern length stays fixed and locks follow their rows |
 | EDIT + ALGORITHM | edit step, 0–16; 0 stays on the same row |
 
