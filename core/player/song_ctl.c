@@ -118,13 +118,20 @@ __attribute__((noinline)) static void song_held(song_ctl* sc, const song_cmd* c)
     uint32_t ch = c->a, n = c->b;
     const uint8_t* h = c->u.held;
     song_row_lock* d = sc->lock_cur[ch];
-    for (uint32_t i = 0u; i < n; i++, d++, h += 3) {
+    uint32_t held = 0u, bit = 1u << ch;
+    for (uint32_t i = 0u; i < n; i++, h += 3) {
+        if (h[0] == SONG_LOCK_ACCENT && sc->isr_playing)
+            continue;
         d->param = h[0];
         d->lo = h[1];
         d->hi = h[2];
+        d++;
+        held++;
     }
-    sc->lock_n[ch] = (uint8_t)n;
-    sc->lock_pin = (uint8_t)(n ? sc->lock_pin | 1u << ch : sc->lock_pin & ~(1u << ch));
+    if (held || (sc->lock_pin & bit)) {
+        sc->lock_n[ch] = (uint8_t)held;
+        sc->lock_pin = (uint8_t)(held ? sc->lock_pin | bit : sc->lock_pin & ~bit);
+    }
     if (sc->held_wave[ch] != c->c) {
         sc->held_wave[ch] = c->c;
         if (sc->audition) {
@@ -201,6 +208,7 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
         sc->period.den = (uint32_t)(uintptr_t)c->u.p.ptr2;
         sc->armed = 0u;
         sc->lock_regs = 0u;
+        sc->lock_pin = 0u;
         sc->slide_now = 0u;
         sc->gliding = 0u;
         for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
@@ -1192,7 +1200,7 @@ int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n, u
     cmd_init(&c, SONG_CMD_HELD);
     c.a = (uint8_t)ch;
     for (uint32_t i = 0u; i < n; i++) {
-        if (locks[3u * i] > SONG_LOCK_PULSE)
+        if (!song_lock_in_preview(locks[3u * i]))
             return 0;
         c.u.held[3u * i] = locks[3u * i];
         c.u.held[3u * i + 1u] = locks[3u * i + 1u];

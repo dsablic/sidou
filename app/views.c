@@ -1503,7 +1503,6 @@ void views_frame(views* v, uint32_t now_ms) {
         tell(v);
     }
     learn_view_frame(&v->learn, &v->s, now_ms);
-    step_view_run(&v->step, &v->s);
     if (v->home_down | v->help.done | v->tour) {
         views_flow(v, now_ms);
     }
@@ -1516,6 +1515,7 @@ void views_frame(views* v, uint32_t now_ms) {
         v->song_last = top;
     }
     song_view_frame(&v->song, in_song);
+    step_view_run(&v->step, &v->s);
     int punching = top == &punch_view_view;
     if (punching && v->p) {
         punch_view_keys(&punch_view_state, v->p->quiet);

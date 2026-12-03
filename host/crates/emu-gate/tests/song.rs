@@ -2475,6 +2475,70 @@ fn the_step_waveform_set_is_heard_while_held_and_when_auditioned_again() {
 }
 
 #[test]
+fn the_held_step_previews_accent_with_its_locks_and_releases_it() {
+    let Some((_, fw)) = build_and_firmware("the held STEP accent preview") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(
+        &mut m,
+        &fw,
+        &device_song(&sustained_saw_song().encode(), None),
+    );
+    press(&mut m, SEQ);
+    m.run_ms(200);
+    let settings = |m: &mut Machine| {
+        let chip = rendered_sid(m, &fw, 0);
+        let env = chip + ilp32::sid::env as u32;
+        (
+            m.soc.read32(chip + ilp32::sid::fc as u32),
+            m.soc.read8(chip + ilp32::sid::res as u32),
+            m.soc.read8(env + ilp32::sid_env::sustain as u32) & 15,
+        )
+    };
+    let plain = (1056, 7, 8);
+    let accented = (1440, 11, 15);
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(350);
+        turn(m, K1, 1);
+        turn(m, K2, -1);
+        m.run_ms(100);
+        assert_eq!(settings(m), plain);
+        let voice = chip_a_voice(m, &fw, 0);
+        assert_eq!(voice.2, 1);
+
+        for expected in [accented, plain, accented] {
+            for down in [true, false] {
+                m.key(ENV, down);
+                for _ in 0..50 {
+                    m.run_ms(1);
+                    assert_eq!(chip_a_voice(m, &fw, 0), voice);
+                }
+            }
+            assert_eq!(settings(m), expected);
+        }
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0);
+    assert_eq!(
+        m.soc
+            .read8(transport(&fw) + ilp32::song_ctl::lock_pin as u32),
+        0
+    );
+    assert_ne!(settings(&mut m).0, accented.0);
+
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(150);
+        assert_eq!(settings(m), accented, "the stored accent plays on re-press");
+        press(m, LFO);
+        m.run_ms(100);
+        assert_eq!(settings(m).2, plain.2, "clearing locks removes the accent");
+        assert_eq!(chip_a_voice(m, &fw, 0).2, 1);
+    });
+}
+
+#[test]
 fn a_held_step_sounds_its_cutoff_lock_on_chip_a_only_while_held() {
     let Some((_, fw)) = build_and_firmware("the held step's audition") else {
         return;

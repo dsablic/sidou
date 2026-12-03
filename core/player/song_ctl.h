@@ -55,8 +55,6 @@ enum {
 #define SONG_PUNCH_BEAT_MAX 0xffffu
 enum { SONG_STUTTER_OFF, SONG_STUTTER_HOLD, SONG_STUTTER_LEAVING };
 
-#define SONG_HELD_LOCKS (SONG_LOCK_PULSE + 1u)
-
 typedef struct {
     uint8_t kind;
     uint8_t a, b, c;

@@ -41,6 +41,9 @@ typedef struct {
     uint8_t held;
     uint8_t heard;
     uint8_t heard_off;
+    uint8_t preview_pattern, preview_row, preview_voice, preview_note;
+    uint8_t heard_lock_rev;
+    uint32_t heard_edit_rev;
     uint8_t gate;
     uint8_t groove, pick;
     uint8_t ratchet, ratchet_given, ratchet_turned, ratchet_refused, ratchet_wait, ratchet_due;
