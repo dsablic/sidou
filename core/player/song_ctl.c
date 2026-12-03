@@ -209,6 +209,7 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
         sc->armed = 0u;
         sc->lock_regs = 0u;
         sc->lock_pin = 0u;
+        sc->preview_accent_sustain = 0u;
         sc->slide_now = 0u;
         sc->gliding = 0u;
         for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
@@ -235,6 +236,7 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
             cancel |= sc->player.jam_voices;
         sc->isr_playing = 0u;
         sc->audition = 0u;
+        sc->preview_accent_sustain = 0u;
         SIDOU_FAR(song_punch)(sc, 0u, 0, 0u);
         sc->armed = 0u;
         sc->player.jam_voices = 0u;
@@ -257,6 +259,7 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
         sc->rem = 0u;
         song_set_gate_reset(sc, c->a);
         sc->audition = 0u;
+        sc->preview_accent_sustain = 0u;
         sc->isr_playing = 1u;
         break;
     case SONG_CMD_MUTE:
@@ -481,15 +484,14 @@ pinned:
     sc->row_seq[ch] = (uint8_t)(sc->row_seq[ch] + 1u);
 }
 
-__attribute__((noinline)) static uint32_t accent(uint8_t r[GT2_SID_REGS], uint32_t x) {
+__attribute__((noinline)) static uint32_t accent_filter(uint8_t r[GT2_SID_REGS]) {
     uint32_t fc = ((uint32_t)r[0x16] << 3 | (r[0x15] & 7u)) + SONG_ACCENT_CUTOFF;
     fc = fc > 2047u ? 2047u : fc;
     r[0x15] = (uint8_t)((r[0x15] & 0xf8u) | (fc & 7u));
     r[0x16] = (uint8_t)(fc >> 3);
     uint32_t res = (r[0x17] >> 4) + SONG_ACCENT_RESONANCE;
     r[0x17] = (uint8_t)((r[0x17] & 0x0fu) | (res > 15u ? 15u : res) << 4);
-    r[x + 6u] = (uint8_t)(r[x + 6u] | 0xf0u);
-    return 3u << 0x15 | 1u << 0x17 | 1u << (x + 6u);
+    return 3u << 0x15 | 1u << 0x17;
 }
 
 __attribute__((noinline)) static uint32_t slide(song_ctl* sc, uint8_t r[GT2_SID_REGS], uint32_t ch) {
@@ -547,8 +549,9 @@ __attribute__((noinline)) static uint32_t punch_dive(const song_ctl* sc, uint8_t
 
 static void song_lock_apply(song_ctl* sc) {
     uint32_t punch = sc->punch & (SONG_PUNCH_SLAM | SONG_PUNCH_DIVE);
+    uint32_t sustain = sc->audition ? sc->preview_accent_sustain : 0u;
     if (!(sc->lock_n[0] | sc->lock_n[1] | sc->lock_n[2] | sc->lock_regs | sc->slide_now |
-          sc->gliding | punch))
+          sc->gliding | punch | sustain))
         return;
     _Alignas(4) uint8_t r[REG_WORDS * 4u];
     uint32_t mask = 0u;
@@ -563,6 +566,7 @@ static void song_lock_apply(song_ctl* sc) {
     }
     for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
         uint32_t x = ch * 7u;
+        uint32_t bit = 1u << ch;
         for (uint32_t i = 0u; i < sc->lock_n[ch]; i++) {
             const song_row_lock* l = &sc->lock_cur[ch][i];
             uint32_t v = (uint32_t)l->lo | (uint32_t)l->hi << 8;
@@ -592,13 +596,19 @@ static void song_lock_apply(song_ctl* sc) {
                 mask |= 3u << (x + 2u);
                 break;
             case SONG_LOCK_ACCENT:
-                if (v && !((drop >> ch) & 1u)) {
-                    mask |= accent(r, x);
+                if (v && !(drop & bit)) {
+                    mask |= accent_filter(r);
+                    if (!(sc->lock_pin & bit))
+                        sustain |= bit;
                 }
                 break;
             default:
                 break;
             }
+        }
+        if (sustain & bit & ~drop) {
+            r[x + 6u] |= 0xf0u;
+            mask |= 1u << (x + 6u);
         }
     }
     if (punch & SONG_PUNCH_SLAM)
@@ -625,7 +635,10 @@ void song_ctl_call(song_ctl* sc) {
         if (sc->jam[ch][0] && !(frozen && sc->player.initsong)) {
             sc->jam[ch][0] = 0u;
             gt2_channel* channel = &sc->player.chn[ch];
-            if (sc->jam[ch][1] == SONG_JAM_RELEASE) {
+            uint32_t bit = 1u << ch;
+            uint8_t note = sc->jam[ch][1];
+            sc->preview_accent_sustain &= (uint8_t)~bit;
+            if (note == SONG_JAM_RELEASE) {
                 channel->gate = 0xfeu;
                 if (frozen)
                     channel->newnote = 0u;
@@ -634,7 +647,9 @@ void song_ctl_call(song_ctl* sc) {
             uint8_t instr = sc->jam[ch][2];
             int restart = frozen && instr && instr != channel->instr && (channel->gate & 1u) &&
                           ((sc->player.jam_voices >> ch) & 1u);
-            gt2_play_jam(&sc->player, ch, sc->jam[ch][1], instr, song_sink, sc);
+            if (frozen && (note & SONG_JAM_ACCENT))
+                sc->preview_accent_sustain |= (uint8_t)bit;
+            gt2_play_jam(&sc->player, ch, (uint8_t)(note & ~SONG_JAM_ACCENT), instr, song_sink, sc);
             if (frozen) {
                 // Give an instrument change one gate-off tick before the new attack.
                 channel->counter = restart ? 2u : 1u;
@@ -1008,7 +1023,8 @@ static void jam_include_note(song_ctl* sc, uint32_t note) {
 }
 
 int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr) {
-    if (voice >= GT2_PLAY_CHANNELS || (note > 95u && note != SONG_JAM_RELEASE) ||
+    uint32_t pitch = note & ~SONG_JAM_ACCENT;
+    if (voice >= GT2_PLAY_CHANNELS || (pitch > GT2_NOTE_MAX && note != SONG_JAM_RELEASE) ||
         instr > GT2_MAX_INSTR)
         return 0;
     uint8_t bit = (uint8_t)(1u << voice);
@@ -1035,13 +1051,13 @@ int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr) {
             used = 0u;
         const gt2_shape* sh = sc->shapes[sc->active];
         int ready = sc->shapes_used && sc->state != SONG_LOADING && !sc->ff_on &&
-                    !sc->deriving && !sc->draft_grow && note >= sh->first_note && note <= sh->last_note &&
+                    !sc->deriving && !sc->draft_grow && pitch >= sh->first_note && pitch <= sh->last_note &&
                     (used == 0u || sh->ins_num[used] != 0u);
         if (ready && room(sc) < 1u)
             return 0;
         if (used)
             sc->jam_instruments[used >> 5] |= 1u << (used & 31u);
-        jam_include_note(sc, note);
+        jam_include_note(sc, pitch);
         if (!ready) {
             sc->jam_wait[voice][0] = 1u;
             sc->jam_wait[voice][1] = (uint8_t)note;
@@ -1068,7 +1084,7 @@ void song_ctl_jam_retune(song_ctl* sc, uint32_t voice, uint32_t note) {
         return;
     jam_include_note(sc, note);
     if (sc->jam_wait[voice][0] == 1u)
-        sc->jam_wait[voice][1] = (uint8_t)note;
+        sc->jam_wait[voice][1] = (uint8_t)((sc->jam_wait[voice][1] & SONG_JAM_ACCENT) | note);
     else
         sc->jam_retune_wait[voice] = (uint8_t)(note + 1u);
 }

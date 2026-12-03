@@ -146,6 +146,7 @@ typedef struct song_ctl {
     uint8_t lock_n[GT2_PLAY_CHANNELS];
     uint8_t lock_pin;
     uint8_t held_wave[GT2_PLAY_CHANNELS];
+    uint8_t preview_accent_sustain;
     song_row_lock lock_cur[GT2_PLAY_CHANNELS][SONG_ROW_LOCKS];
     uint32_t lock_regs;
     uint32_t chance_seed, chance_n;
@@ -268,6 +269,7 @@ int song_ctl_take(song_ctl* sc, uint32_t mask);
 int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr);
 void song_ctl_jam_retune(song_ctl* sc, uint32_t voice, uint32_t note);
 #define SONG_JAM_RELEASE 0xffu
+#define SONG_JAM_ACCENT 0x80u
 int song_ctl_audition(song_ctl* sc);
 int song_ctl_audition_end(song_ctl* sc);
 uint32_t song_ctl_shown_state(const song_ctl* sc);

@@ -3415,8 +3415,10 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   row's, which the model then has none of.
 - STEP remembers the row that started the held preview. A row edit or lock change refreshes its
   pitch, waveform and locks through the same path. The player pins the filter and pulse locks and,
-  while stopped, Accent, using the same register updates as song playback. Releasing the key clears
-  the preview's locks and waveform override.
+  while stopped, Accent's filter boost. The preview note carries its Accent sustain setting at
+  key-down, so edits leave that envelope's sustain alone. Raising the target after decay passes it
+  would let the SID's envelope count down to zero. Release clears the preview's locks, waveform
+  override and sustain boost.
 - Per-step chance (`SONG_LOCK_CHANCE`) is rolled by the main loop for the steps a channel may read
   next, as it resolves the locks, and it tells the player the ones that lose; a pattern's end may
   lead to two rows. The seed is the app's (the time at PLAY), and the roll's count restarts at each

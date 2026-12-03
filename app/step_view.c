@@ -998,7 +998,10 @@ static void key_down(step_view* st, screen* s, uint32_t k) {
     const uint8_t* c = cell_in(gt2_pattern_data(sv->song, t.pattern), t.row);
     uint32_t instr = is_note(c[0]) && c[1] ? c[1] : st->instr[t.voice];
     uint32_t note = is_note(c[0]) ? c[0] - GT2_FIRSTNOTE : sv->gen.root[t.voice];
-    if (sv->t->jam(sv->t->ctx, t.voice, note, instr)) {
+    uint32_t jam = note, accent;
+    if (!song_view_playing(sv) && song_lock_get(sv->song, t.pattern, t.row, SONG_LOCK_ACCENT, &accent) && accent)
+        jam |= SONG_T_JAM_ACCENT;
+    if (sv->t->jam(sv->t->ctx, t.voice, jam, instr)) {
         sv->jam_voice = t.voice;
         sv->jam_key = SONG_VIEW_NO_KEY;
         st->preview_pattern = t.pattern;

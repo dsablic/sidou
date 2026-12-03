@@ -27,6 +27,7 @@ extern "C" {
 #define SONG_T_PUNCH_PADS 6u
 
 #define SONG_T_RELEASE 0xffu
+#define SONG_T_JAM_ACCENT 0x80u
 #define SONG_T_NOWHERE 0xffu
 #define SONG_T_NEXT_NONE 0u
 #define SONG_T_NEXT_OF(entry) ((uint8_t)((entry) + 1u))

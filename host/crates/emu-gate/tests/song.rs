@@ -2603,13 +2603,12 @@ fn the_held_step_previews_accent_with_its_locks_and_releases_it() {
     let Some((_, fw)) = build_and_firmware("the held STEP accent preview") else {
         return;
     };
+    let mut spec = sustained_saw_song();
+    spec.instr[0][GT2_INS_FILTER as usize] = 1;
+    spec.tables[2] = vec![(0x90, 0xf1), (0, 0x56), (0xff, 0)];
     let mut m = Machine::boot(&fw.image);
     run_past_boot(&mut m, &fw);
-    inject(
-        &mut m,
-        &fw,
-        &device_song(&sustained_saw_song().encode(), None),
-    );
+    inject(&mut m, &fw, &device_song(&spec.encode(), None));
     press(&mut m, SEQ);
     m.run_ms(200);
     let settings = |m: &mut Machine| {
@@ -2621,8 +2620,16 @@ fn the_held_step_previews_accent_with_its_locks_and_releases_it() {
             m.soc.read8(env + ilp32::sid_env::sustain as u32) & 15,
         )
     };
+    let level = |m: &mut Machine| {
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        m.soc.read8(env + ilp32::sid_env::counter as u32)
+    };
+    let rms = |samples: &[f32]| {
+        (samples.iter().map(|&x| x * x).sum::<f32>() / samples.len() as f32).sqrt()
+    };
     let plain = (1056, 7, 8);
-    let accented = (1440, 11, 15);
+    let filter_accent = (1440, 11, 8);
+    let full_accent = (1440, 11, 15);
     holding(&mut m, KEY0, |m| {
         m.run_ms(350);
         turn(m, K1, 1);
@@ -2631,8 +2638,12 @@ fn the_held_step_previews_accent_with_its_locks_and_releases_it() {
         assert_eq!(settings(m), plain);
         let voice = chip_a_voice(m, &fw, 0);
         assert_eq!(voice.2, 1);
+        let baseline = rms(&record(m, 180));
+        assert!(baseline > 32.0, "the filter fixture is audible");
+        let sustain = level(m);
+        assert!(sustain > 0);
 
-        for expected in [accented, plain, accented] {
+        for expected in [filter_accent, plain, filter_accent] {
             for down in [true, false] {
                 m.key(ENV, down);
                 for _ in 0..50 {
@@ -2640,6 +2651,12 @@ fn the_held_step_previews_accent_with_its_locks_and_releases_it() {
                     assert_eq!(chip_a_voice(m, &fw, 0), voice);
                 }
             }
+            let sounding = rms(&record(m, 220));
+            assert!(
+                sounding > baseline * 0.15,
+                "the preview faded out: RMS {baseline} to {sounding}"
+            );
+            assert_eq!(level(m), sustain, "the held envelope is still at sustain");
             assert_eq!(settings(m), expected);
         }
     });
@@ -2650,16 +2667,44 @@ fn the_held_step_previews_accent_with_its_locks_and_releases_it() {
             .read8(transport(&fw) + ilp32::song_ctl::lock_pin as u32),
         0
     );
-    assert_ne!(settings(&mut m).0, accented.0);
+    assert_ne!(settings(&mut m).0, filter_accent.0);
 
     holding(&mut m, KEY0, |m| {
-        m.run_ms(150);
-        assert_eq!(settings(m), accented, "the stored accent plays on re-press");
-        press(m, LFO);
-        m.run_ms(100);
-        assert_eq!(settings(m).2, plain.2, "clearing locks removes the accent");
+        m.run_ms(350);
+        assert_eq!(
+            settings(m),
+            full_accent,
+            "an accented step starts at full sustain"
+        );
+        assert_eq!(level(m), 255);
+        let baseline = rms(&record(m, 180));
+        press(m, ENV);
+        assert!(rms(&record(m, 220)) > baseline * 0.15);
+        assert_eq!(settings(m), (plain.0, plain.1, 15));
+        assert_eq!(
+            level(m),
+            255,
+            "turning Accent off keeps this note's sustain"
+        );
         assert_eq!(chip_a_voice(m, &fw, 0).2, 1);
     });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0);
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(350);
+        assert_eq!(settings(m), plain, "the next note starts unaccented");
+        assert_eq!(level(m), 136);
+        press(m, ENV);
+    });
+    m.run_ms(100);
+    press(&mut m, PLAY);
+    assert!(
+        (0..160).any(|_| {
+            m.run_ms(5);
+            chip_a_voice(&mut m, &fw, 0).2 == 1 && settings(&mut m) == full_accent
+        }),
+        "song playback still applies the full accent"
+    );
 }
 
 #[test]

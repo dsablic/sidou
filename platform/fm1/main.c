@@ -1085,6 +1085,8 @@ static int st_mute(void* ctx, uint32_t mask) {
     return song_ctl_mute(ctx, mask);
 }
 
+_Static_assert(SONG_T_JAM_ACCENT == SONG_JAM_ACCENT, "the jam commands agree on the Accent flag");
+
 static int st_jam(void* ctx, uint32_t voice, uint32_t note, uint32_t instr) {
     song_ctl* sc = ctx;
     if (song_away) {
@@ -1133,7 +1135,7 @@ static void st_retune(void* ctx, uint32_t voice, uint32_t note) {
     }
     if (jam_wait[0]) {
         if (jam_wait[1] == voice) {
-            jam_wait[2] = (uint8_t)note;
+            jam_wait[2] = (uint8_t)((jam_wait[2] & SONG_JAM_ACCENT) | note);
         }
     } else {
         song_ctl_jam_retune(ctx, voice, note);
