@@ -1085,6 +1085,8 @@ static int st_mute(void* ctx, uint32_t mask) {
     return song_ctl_mute(ctx, mask);
 }
 
+_Static_assert(SONG_T_JAM_ACCENT == SONG_JAM_ACCENT, "the jam commands agree on the Accent flag");
+
 static int st_jam(void* ctx, uint32_t voice, uint32_t note, uint32_t instr) {
     song_ctl* sc = ctx;
     if (song_away) {
@@ -1123,12 +1125,25 @@ static int st_jam(void* ctx, uint32_t voice, uint32_t note, uint32_t instr) {
 }
 
 static int st_draft(void* ctx, uint32_t voice, uint32_t first, uint32_t n, const uint8_t* left,
-                    const uint8_t* right) {
-    return song_away ? 0 : song_ctl_draft(ctx, voice, first, n, left, right);
+                    const uint8_t* right, uint32_t loop_entry) {
+    return song_away ? 0 : song_ctl_draft(ctx, voice, first, n, left, right, loop_entry);
 }
 
-static int st_held(void* ctx, uint32_t voice, const uint8_t* locks, uint32_t n) {
-    return song_away ? 0 : song_ctl_held(ctx, voice, locks, n);
+static void st_retune(void* ctx, uint32_t voice, uint32_t note) {
+    if (!jam_held || song_away || (midi_object.owned && midi_object.target == 1u)) {
+        return;
+    }
+    if (jam_wait[0]) {
+        if (jam_wait[1] == voice) {
+            jam_wait[2] = (uint8_t)((jam_wait[2] & SONG_JAM_ACCENT) | note);
+        }
+    } else {
+        song_ctl_jam_retune(ctx, voice, note);
+    }
+}
+
+static int st_held(void* ctx, uint32_t voice, const uint8_t* locks, uint32_t n, uint8_t wave) {
+    return song_away ? 0 : song_ctl_held(ctx, voice, locks, n, wave);
 }
 
 static int st_funktempo(void* ctx, uint32_t left, uint32_t right) {
@@ -1376,6 +1391,7 @@ static const song_transport song_binding = {
     .resume = st_resume,
     .mute = st_mute,
     .jam = st_jam,
+    .retune = st_retune,
     .status = st_status,
     .hold = st_hold,
     .align = st_align,

@@ -4,13 +4,13 @@
 mod common;
 
 use common::panel::{
-    chord, holding, press, select_menu_item, A4_KEY, ALGORITHM, ARP, ENV, GLO, HOME, K1, K2, K4,
-    KEY0, LFO, PLAY, REC, SELECT, SEQ, UI_WAIT_MS,
+    chord, holding, press, select_menu_item, turn, turn_time, A4_KEY, ALGORITHM, ARP, ENV, GLO,
+    HOME, K1, K2, K3, K4, KEY0, LFO, PLAY, PRESETS, REC, SELECT, SEQ, UI_WAIT_MS,
 };
 use common::*;
 use fm1_core::Bus;
 use sidou_sys::*;
-use sidou_tests::song::Song;
+use sidou_tests::song::{SngSpec, Song};
 use sidou_tests::song_embed;
 
 const PLAY_MS: u64 = 10_000;
@@ -712,7 +712,7 @@ fn every_swing_level_moves_sidou_loops_offbeat_eighths_at_once_and_straight_brin
 #[test]
 fn every_swing_level_moves_a_sixteenth_songs_offbeat_sixteenths_at_once() {
     const OFFBEAT_SIXTEENTH: u8 = 1;
-    let mut spec = sidou_tests::song::SngSpec::new();
+    let mut spec = SngSpec::new();
     let mut ins = [0u8; 25];
     ins[..9].copy_from_slice(&[0x09, 0xa0, 1, 1, 0, 0, 0, 2, 0x09]);
     spec.instr = vec![ins];
@@ -2015,7 +2015,6 @@ fn the_play_led_is_dim_between_beats_and_lit_on_each_beat() {
 }
 
 fn kit_digi_song(every_row: bool) -> Song {
-    use sidou_tests::song::SngSpec;
     let kit = |d: u32| unsafe {
         std::mem::transmute::<gt2_kit_drum, [u8; 25]>(gt2_kit_instr[d as usize])
     };
@@ -2210,6 +2209,502 @@ fn the_arp_helpers_draft_plays_on_chip_a_before_save_and_home_takes_it_off_unwri
         .map(|i| m.soc.read8(region + i))
         .collect();
     assert!(before == after, "nothing written");
+}
+
+fn sustained_saw_song() -> SngSpec {
+    let mut spec = SngSpec::new();
+    let mut saw = [0; 25];
+    saw[GT2_INS_AD as usize] = 0x70;
+    saw[GT2_INS_SR as usize] = 0x84;
+    saw[GT2_INS_WAVE as usize] = 1;
+    saw[GT2_INS_FIRSTWAVE as usize] = 0x21;
+    spec.instr.push(saw);
+    spec.tables[0] = vec![(0x21, 0), (0xff, 0)];
+    spec.patterns[0].0[0] = [GT2_FIRSTNOTE as u8 + C3, 1, 0, 0];
+    spec
+}
+
+#[test]
+fn instr_presets_replays_a_held_key_with_the_new_instruments_attack() {
+    let Some((_, fw)) = build_and_firmware("the held INSTR preview") else {
+        return;
+    };
+    let mut spec = sustained_saw_song();
+    let mut triangle = spec.instr[0];
+    triangle[GT2_INS_AD as usize] = 0x90;
+    triangle[GT2_INS_WAVE as usize] = 3;
+    triangle[GT2_INS_FIRSTWAVE as usize] = 0x11;
+    spec.instr.push(triangle);
+    spec.tables[0].extend([(0x11, 0), (0xff, 0)]);
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(&mut m, &fw, &device_song(&spec.encode(), None));
+    open_song_pages(&mut m, PAGES_TO_INSTR, 300);
+
+    holding(&mut m, A4_KEY, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        let (pitch, wave, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!((wave, gate), (0x21, 1));
+        assert!(sustain > 0);
+
+        m.turn(PRESETS, 1);
+        let mut released = false;
+        let mut restarted = false;
+        for _ in 0..800 {
+            m.run_ms(1);
+            let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+            released |= gate == 0;
+            if ctrl == 0x11 && gate == 1 {
+                assert!(released, "the first instrument's gate went low");
+                assert_eq!(freq, pitch, "the same key started the new instrument");
+                assert_eq!(m.soc.read8(env + ilp32::sid_env::attack as u32), 9);
+                assert!(level(m) < sustain, "the new attack starts below sustain");
+                restarted = true;
+                break;
+            }
+        }
+        assert!(restarted, "PRESETS sounds an instrument unused by the song");
+    });
+    m.run_ms(100);
+    assert_eq!(
+        chip_a_voice(&mut m, &fw, 0).2,
+        0,
+        "the held key still releases it"
+    );
+    turn(&mut m, PRESETS, -1);
+    m.run_ms(300);
+    assert_eq!(
+        chip_a_voice(&mut m, &fw, 0).2,
+        0,
+        "browsing without a key is silent"
+    );
+}
+
+#[test]
+fn presets_changes_the_wave_of_a_held_arp_draft_without_restarting_it() {
+    let Some((_, fw)) = build_and_firmware("the ARP helper's waveform preview") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(
+        &mut m,
+        &fw,
+        &device_song(&sustained_saw_song().encode(), None),
+    );
+    open_song_pages(&mut m, PAGES_TO_TABLE, 300);
+    press(&mut m, ARP);
+    m.run_ms(200);
+    turn(&mut m, ALGORITHM, 1);
+    turn(&mut m, SELECT, 1);
+    turn(&mut m, K1, 1);
+    turn(&mut m, K3, 10);
+    turn(&mut m, K4, 1);
+    assert_eq!(
+        draft_of(&mut m, &fw),
+        (0, 1, 4),
+        "delayed loop back to step 1"
+    );
+
+    holding(&mut m, A4_KEY, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        assert!(sustain > 0);
+        let (original, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(
+            (control, gate),
+            (0x21, 1),
+            "the octave step is sounding as SAW"
+        );
+
+        turn(m, PRESETS, -1);
+        assert_eq!(chip_a_voice(m, &fw, 0), (original, 0x11, 1));
+        assert_eq!(level(m), sustain, "the turn kept the envelope");
+
+        let mut pitches = std::collections::BTreeSet::new();
+        for _ in 0..100 {
+            m.run_ms(5);
+            let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+            assert_eq!((ctrl, gate, level(m)), (0x11, 1, sustain));
+            pitches.insert(freq);
+        }
+        assert_eq!(pitches.len(), 2, "the octave loop keeps running");
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+}
+
+#[test]
+fn the_arp_helpers_hold_retunes_its_last_step_without_restarting_the_note() {
+    let Some((_, fw)) = build_and_firmware("the ARP helper's HOLD preview") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(
+        &mut m,
+        &fw,
+        &device_song(&sustained_saw_song().encode(), None),
+    );
+    open_song_pages(&mut m, PAGES_TO_TABLE, 300);
+    press(&mut m, ARP);
+    m.run_ms(200);
+    turn(&mut m, ALGORITHM, 1);
+    turn(&mut m, SELECT, 1);
+    turn(&mut m, K1, 1);
+    turn(&mut m, K4, -1);
+    assert_eq!(draft_of(&mut m, &fw), (0, 1, 3), "two steps, then HOLD");
+
+    holding(&mut m, A4_KEY, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        let (original, wave, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(gate, 1);
+        assert!(sustain > 0);
+        let original_hz = pitch(&record(m, 100));
+        assert!(
+            (original_hz / 880.0 - 1.0).abs() < 0.01,
+            "heard {original_hz} Hz"
+        );
+
+        let mut current = original;
+        for (detents, semitones) in [(2, 2), (-2, 0)] {
+            let ratio = 2f64.powf(f64::from(semitones) / 12.0);
+            let want = (f64::from(original) * ratio).round() as u32;
+            m.turn(K2, detents);
+            for _ in 0..turn_time(detents) + 60 {
+                m.run_ms(1);
+                let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+                assert_eq!((ctrl, gate, level(m)), (wave, 1, sustain));
+                assert!(
+                    freq >= current.min(want) - 2 && freq <= current.max(want) + 2,
+                    "the arpeggio restarted: {freq} outside {current}..{want}"
+                );
+            }
+            let freq = chip_a_voice(m, &fw, 0).0;
+            assert!(
+                freq.abs_diff(want) <= 2,
+                "HOLD stayed at {freq}, expected {want}"
+            );
+            let heard = pitch(&record(m, 100));
+            assert!(
+                (heard / original_hz - ratio).abs() < 0.01,
+                "heard {heard} Hz"
+            );
+            current = freq;
+        }
+        turn(m, SELECT, -1);
+        turn(m, K2, 3);
+        assert_eq!(chip_a_voice(m, &fw, 0), (current, wave, 1));
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+}
+
+#[test]
+fn k4_resumes_a_held_arp_at_the_loop_step_without_retriggering() {
+    let Some((_, fw)) = build_and_firmware("the ARP helper resuming from HOLD") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(
+        &mut m,
+        &fw,
+        &device_song(&sustained_saw_song().encode(), None),
+    );
+    open_song_pages(&mut m, PAGES_TO_TABLE, 300);
+    turn(&mut m, SELECT, 3);
+    press(&mut m, ARP);
+    turn(&mut m, K4, -1);
+    assert_eq!(draft_of(&mut m, &fw), (0, 4, 5), "four steps, then HOLD");
+
+    holding(&mut m, A4_KEY, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        assert!(sustain > 0);
+        let (held, wave, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(gate, 1);
+
+        for (detents, wait_ms) in [(6, 1100), (-7, 300)] {
+            turn(m, K3, detents);
+            assert_eq!(chip_a_voice(m, &fw, 0), (held, wave, 1));
+            m.turn(K4, 1);
+            let mut heard = Vec::new();
+            for elapsed in (0..wait_ms).step_by(2) {
+                m.run_ms(2);
+                let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+                assert_eq!((ctrl, gate, level(m)), (wave, 1, sustain));
+                if heard.is_empty() && freq == held {
+                    continue;
+                }
+                if heard.is_empty() {
+                    assert!(elapsed < 100, "resume waited through the old step");
+                }
+                if heard.last() != Some(&freq) {
+                    heard.push(freq);
+                }
+                if heard.len() == 5 {
+                    break;
+                }
+            }
+            assert_eq!(heard.len(), 5, "the held arpeggio resumes and loops");
+            for (freq, semitones) in heard.into_iter().zip([0, 4, 7, 12, 0]) {
+                let expected = f64::from(held) * 2f64.powf(f64::from(semitones - 12) / 12.0);
+                assert!(freq.abs_diff(expected.round() as u32) <= 2);
+            }
+
+            turn(m, K4, -1);
+            m.run_ms(wait_ms);
+            assert_eq!(chip_a_voice(m, &fw, 0), (held, wave, 1));
+            assert_eq!(level(m), sustain);
+        }
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+}
+
+#[test]
+fn presets_retunes_a_held_step_without_restarting_its_envelope() {
+    let Some((_, fw)) = build_and_firmware("the held STEP pitch preview") else {
+        return;
+    };
+    let spec = sustained_saw_song();
+    let song = device_song(&spec.encode(), None);
+
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(&mut m, &fw, &song);
+    press(&mut m, SEQ);
+    m.run_ms(200);
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        assert!(sustain > 0);
+        let (original, wave, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(gate, 1);
+        let original_hz = pitch(&record(m, 100));
+        assert!(original_hz > 100.0);
+
+        for (detents, semitones) in [(1, 1), (11, 12), (-12, 0)] {
+            let ratio = 2f64.powf(f64::from(semitones) / 12.0);
+            m.turn(PRESETS, detents);
+            let mut settled = false;
+            for _ in 0..turn_time(detents) + 40 {
+                m.run_ms(1);
+                let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+                assert_eq!((ctrl, gate, level(m)), (wave, 1, sustain));
+                settled |= (f64::from(freq) / f64::from(original) - ratio).abs() < 0.005;
+            }
+            assert!(settled, "the held oscillator did not retune to {ratio}x");
+            let heard = pitch(&record(m, 100));
+            assert!(
+                (heard / original_hz - ratio).abs() < 0.01,
+                "heard {heard} Hz"
+            );
+            assert_eq!(
+                cell_of(&region_song(m, &fw), 0, 0)[0],
+                GT2_FIRSTNOTE as u8 + C3 + semitones as u8
+            );
+        }
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+    assert_eq!(
+        cell_of(&region_song(&mut m, &fw), 0, 0),
+        spec.patterns[0].0[0]
+    );
+}
+
+#[test]
+fn the_step_waveform_set_is_heard_while_held_and_when_auditioned_again() {
+    let Some((_, fw)) = build_and_firmware("the held STEP waveform preview") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(
+        &mut m,
+        &fw,
+        &device_song(&sustained_saw_song().encode(), None),
+    );
+    press(&mut m, SEQ);
+    m.run_ms(200);
+    const WAVE_MASK: u8 = 0xf0;
+    const SAW: u8 = 0x20;
+
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        let (pitch, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!((control & WAVE_MASK, gate), (SAW, 1));
+        assert!(sustain > 0);
+
+        for wave in [0x10, SAW, 0x40, 0x80] {
+            m.turn(K4, 1);
+            for _ in 0..turn_time(1) + 60 {
+                m.run_ms(1);
+                let (freq, _, gate) = chip_a_voice(m, &fw, 0);
+                assert_eq!((freq, gate, level(m)), (pitch, 1, sustain));
+            }
+            assert_eq!(chip_a_voice(m, &fw, 0).1 & WAVE_MASK, wave);
+            assert_eq!(cell_of(&region_song(m, &fw), 0, 0)[2..], [7, wave | 1]);
+        }
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+
+    holding(&mut m, KEY0 + 1, |m| {
+        m.run_ms(150);
+        let (_, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(
+            (control & WAVE_MASK, gate),
+            (SAW, 1),
+            "the next step uses its own wave"
+        );
+    });
+    m.run_ms(100);
+
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(150);
+        let (_, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(
+            (control & WAVE_MASK, gate),
+            (0x80, 1),
+            "the stored SET is heard on re-press"
+        );
+        turn(m, K4, -4);
+        m.run_ms(100);
+        let (_, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(
+            (control & WAVE_MASK, gate),
+            (SAW, 1),
+            "OFF restores the instrument's wave"
+        );
+        assert_eq!(cell_of(&region_song(m, &fw), 0, 0)[2..], [0, 0]);
+    });
+}
+
+#[test]
+fn the_held_step_previews_accent_with_its_locks_and_releases_it() {
+    let Some((_, fw)) = build_and_firmware("the held STEP accent preview") else {
+        return;
+    };
+    let mut spec = sustained_saw_song();
+    spec.instr[0][GT2_INS_FILTER as usize] = 1;
+    spec.tables[2] = vec![(0x90, 0xf1), (0, 0x56), (0xff, 0)];
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(&mut m, &fw, &device_song(&spec.encode(), None));
+    press(&mut m, SEQ);
+    m.run_ms(200);
+    let settings = |m: &mut Machine| {
+        let chip = rendered_sid(m, &fw, 0);
+        let env = chip + ilp32::sid::env as u32;
+        (
+            m.soc.read32(chip + ilp32::sid::fc as u32),
+            m.soc.read8(chip + ilp32::sid::res as u32),
+            m.soc.read8(env + ilp32::sid_env::sustain as u32) & 15,
+        )
+    };
+    let level = |m: &mut Machine| {
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        m.soc.read8(env + ilp32::sid_env::counter as u32)
+    };
+    let rms = |samples: &[f32]| {
+        (samples.iter().map(|&x| x * x).sum::<f32>() / samples.len() as f32).sqrt()
+    };
+    let plain = (1056, 7, 8);
+    let filter_accent = (1440, 11, 8);
+    let full_accent = (1440, 11, 15);
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(350);
+        turn(m, K1, 1);
+        turn(m, K2, -1);
+        m.run_ms(100);
+        assert_eq!(settings(m), plain);
+        let voice = chip_a_voice(m, &fw, 0);
+        assert_eq!(voice.2, 1);
+        let baseline = rms(&record(m, 180));
+        assert!(baseline > 32.0, "the filter fixture is audible");
+        let sustain = level(m);
+        assert!(sustain > 0);
+
+        for expected in [filter_accent, plain, filter_accent] {
+            for down in [true, false] {
+                m.key(ENV, down);
+                for _ in 0..50 {
+                    m.run_ms(1);
+                    assert_eq!(chip_a_voice(m, &fw, 0), voice);
+                }
+            }
+            let sounding = rms(&record(m, 220));
+            assert!(
+                sounding > baseline * 0.15,
+                "the preview faded out: RMS {baseline} to {sounding}"
+            );
+            assert_eq!(level(m), sustain, "the held envelope is still at sustain");
+            assert_eq!(settings(m), expected);
+        }
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0);
+    assert_eq!(
+        m.soc
+            .read8(transport(&fw) + ilp32::song_ctl::lock_pin as u32),
+        0
+    );
+    assert_ne!(settings(&mut m).0, filter_accent.0);
+
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(350);
+        assert_eq!(
+            settings(m),
+            full_accent,
+            "an accented step starts at full sustain"
+        );
+        assert_eq!(level(m), 255);
+        let baseline = rms(&record(m, 180));
+        press(m, ENV);
+        assert!(rms(&record(m, 220)) > baseline * 0.15);
+        assert_eq!(settings(m), (plain.0, plain.1, 15));
+        assert_eq!(
+            level(m),
+            255,
+            "turning Accent off keeps this note's sustain"
+        );
+        assert_eq!(chip_a_voice(m, &fw, 0).2, 1);
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0);
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(350);
+        assert_eq!(settings(m), plain, "the next note starts unaccented");
+        assert_eq!(level(m), 136);
+        press(m, ENV);
+    });
+    m.run_ms(100);
+    press(&mut m, PLAY);
+    assert!(
+        (0..160).any(|_| {
+            m.run_ms(5);
+            chip_a_voice(&mut m, &fw, 0).2 == 1 && settings(&mut m) == full_accent
+        }),
+        "song playback still applies the full accent"
+    );
 }
 
 #[test]

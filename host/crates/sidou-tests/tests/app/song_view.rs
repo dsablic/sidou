@@ -97,7 +97,13 @@ unsafe extern "C" fn punch(ctx: *mut c_void, pads: u32, beat_calls: u32) -> i32 
 unsafe extern "C" fn queue(ctx: *mut c_void, pos: u32, voice: u32, bar_rows: u32) -> i32 {
     fake(ctx).cmd(Call::Queue(pos, voice, bar_rows))
 }
-unsafe extern "C" fn held(ctx: *mut c_void, voice: u32, locks: *const u8, n: u32) -> i32 {
+unsafe extern "C" fn held(
+    ctx: *mut c_void,
+    voice: u32,
+    locks: *const u8,
+    n: u32,
+    _wave: u8,
+) -> i32 {
     let f = fake(ctx);
     if f.refuse {
         return 0;
@@ -731,6 +737,59 @@ fn a_key_in_a_song_view_jams_the_current_instrument_on_the_cursors_voice() {
         "{:?}",
         s.ui.rig.log()
     );
+}
+
+#[test]
+fn instr_retries_the_latest_preview_on_the_same_note_until_the_key_is_released() {
+    let mut s = Song::playing(Some(sidou_tests::song::Song::device()));
+    to_song_view(&mut s.ui, "INSTR");
+    s.ui.note_keys(key(16), key(16));
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 1)]);
+    s.ui.press(PANEL_BTN_OCT_UP);
+    s.f.refuse = true;
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    assert!(s.calls().is_empty());
+    s.f.refuse = false;
+    s.ui.frame();
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 3)]);
+
+    s.f.refuse = true;
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    s.ui.note_keys(0, 0);
+    s.f.refuse = false;
+    s.ui.frame();
+    assert_eq!(s.calls(), [Call::Jam(0, SONG_T_RELEASE, 4)]);
+    s.ui.turn(PANEL_ENC_PRESETS, -1);
+    s.ui.frame();
+    assert!(s.calls().is_empty());
+}
+
+#[test]
+fn tracker_rec_previews_the_new_instrument_on_the_held_note() {
+    let mut s = Song::playing(Some(sidou_tests::song::Song::device()));
+    open_tracker(&mut s.ui);
+    s.ui.press(PANEL_BTN_REC);
+    s.ui.note_keys(key(16), key(16));
+    settle(&mut s.ui);
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 1)]);
+    assert_eq!(s.ui.v.song.row, 1);
+    assert_eq!(s.f.cell_writes, 1);
+
+    s.ui.turn(PANEL_ENC_PRESETS, -1);
+    assert!(s.calls().is_empty(), "the selection is already at 01");
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    settle(&mut s.ui);
+    assert_eq!(s.ui.v.song.instr, 2);
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 2)]);
+    assert_eq!(s.ui.v.song.row, 1);
+    assert_eq!(s.f.cell_writes, 1);
+
+    s.ui.note_keys(0, 0);
+    assert_eq!(s.calls(), [Call::Jam(0, SONG_T_RELEASE, 2)]);
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    settle(&mut s.ui);
+    assert!(s.calls().is_empty(), "no key is held");
 }
 
 #[test]

@@ -3369,6 +3369,11 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   as PLAY does. With no song played yet the analysis runs first, then a paused start; an audition
   after a stop, with chip A handed back meanwhile, takes chip A again and leaves the song where it
   stopped.
+- PRESETS retunes a held STEP audition through the song command ring. The main loop includes the
+  new note in the player's frequency range before sending it. The player moves the base note and
+  any sounding relative wavetable pitch in place, keeping the gate, envelope and table position.
+  A jam still waiting in the main loop takes the new pitch from its queue entry. Absolute
+  wavetable notes keep their own pitch.
 - `SONG_LOADING` ends in one of four states: a PLAY command (the song plays), a paused PLAY (an
   audition, no song played yet), chip A taken again for an audition of a stopped song, or chip A
   taken again and then CONTINUE.
@@ -3385,6 +3390,15 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   notes count from 0) and the highest relative note. A fresh analysis reads the draft's rows and
   covers what they need; a draft wider than the shape sets a flag, and the shape is derived again
   before the next jam.
+- After a draft reaches HOLD, a pitch edit retunes the voice that started the draft, using its
+  original key and the final offset. It uses the full pitch table so the edit reaches the oscillator
+  even when the new pitch needs the shape to widen. The gate and wavetable position stay where they
+  are.
+- PRESETS sends the new waveform to the voice auditioning the draft. The player updates the waveform
+  bits in place, so loops made of delay rows pick up the change without running the first row again.
+- After HOLD, the draft supplies the row at which to resume looping. For a delayed loop starting at
+  step 1 this is the duplicate of step 1 before the jump. The player consumes the entry's delay on
+  its next tick and continues the table with the same gate.
 
 ### Parameter locks and chance
 
@@ -3399,8 +3413,12 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   of the pattern and of the next, each with up to one lock of each of the five filter and pulse
   parameters and its chance. A row holds one lock a parameter; undo's restored locks are the cut
   row's, which the model then has none of.
-- A held STEP step plays n locks (`SONG_HELD_LOCKS`, 5 at most) over the player's after each call,
-  whatever its rows lock, until a call with n 0. The locks are pinned while held.
+- STEP remembers the row that started the held preview. A row edit or lock change refreshes its
+  pitch, waveform and locks through the same path. The player pins the filter and pulse locks and,
+  while stopped, Accent's filter boost. The preview note carries its Accent sustain setting at
+  key-down, so edits leave that envelope's sustain alone. Raising the target after decay passes it
+  would let the SID's envelope count down to zero. Release clears the preview's locks, waveform
+  override and sustain boost.
 - Per-step chance (`SONG_LOCK_CHANCE`) is rolled by the main loop for the steps a channel may read
   next, as it resolves the locks, and it tells the player the ones that lose; a pattern's end may
   lead to two rows. The seed is the app's (the time at PLAY), and the roll's count restarts at each
@@ -3497,6 +3515,9 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - A held STEP step plays its locks: its audition gives the same registers call for call as the
   sequencer playing the row; while held its locks stay over the rows the song plays, and at its
   release they go from the next call.
+- STEP's waveform SET travels with the held locks to the audio interrupt. With the song stopped,
+  the SID control write takes the SET waveform and the player's gate bit. The player's wavetable
+  keeps running, so clearing SET on the held step restores the instrument at its current position.
 
 ### Tests: the player on the device (emu-gate `tests/song.rs`)
 

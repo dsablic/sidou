@@ -132,7 +132,7 @@ the sound. Off, they write nothing and chip B stays out of use.
 | K2 (encoder 3) | resonance (CHIP: the second) |
 | K3 (encoder 4) | **the sound's own control**: RATIO on a sync sound (SYNC LEAD: the sync ratio, -12..+12 semitones from the preset's, a semitone a detent; the panel's alone, with no CC), PULSE on a sound with the pulse waveform (PWM BASS: the pulse width, 31 positions from 3 % to 50 %, 1.6 % a detent, clockwise wider; its modulation sweeps around that width, shallower near 3 % so it never goes thinner than 3 %), DECAY on the others (SAW LEAD, NOISE PERC: 0-15) (CHIP: the third) |
 | K4 (encoder 5) | the release, 0-15 (CHIP: the fourth) |
-| **PRESETS (encoder 6)** | the preset: clockwise the next (DICE after NOISE PERC, then the USER sounds [LAB kept](#lab), the empty slots skipped), clamped at both ends; with EDIT held it puts the current preset back to its factory settings (a USER sound, to the sound as kept); in every view but where the view takes the encoder: TRACKER with REC on, STEP and INSTR always (the lane's or the song's instrument), ORDER with EDIT held (inserts or deletes an entry), TABLE's ARP helper (the waveform) |
+| **PRESETS (encoder 6)** | clockwise selects the next preset (DICE after NOISE PERC, then the USER sounds [LAB kept](#lab), skipping empty slots), clamped at both ends. In LIVE and on LAB's sound-editing pages, changing the sound plays held panel keys again with a fresh attack. With EDIT held, PRESETS restores the current preset to its factory settings or a USER sound to its saved settings. TRACKER takes the encoder with REC on, STEP and INSTR always use it to pick an instrument, ORDER uses it with EDIT held to insert or delete an entry, and the TABLE ARP helper uses it to pick a waveform. |
 | MASTER (pot) | volume: a digital gain on the final output, for everything that plays (the keys, a song on either chip, UI sounds), on an audio taper from -60 dB to full in even steps of dB, shown in percent of the pot's travel |
 | **EDIT (button 6) held** + K1 / K2 / K3 / K4 | the selected effect slot's **Amount / A / B / Mix** (32 detents end to end, along each control's [curve](#knob-curves)), in every view but TRACKER with REC on, STEP with a step held or on its GROOVE page, and K1 and K2 on ORDER, INSTR and TABLE (the view's own, [below](#song-views)); K1-K4 are the knobs above again once EDIT is let go. EDIT is lit while the selected slot has an algorithm |
 | **SCL (button 3)** | selects the next effect slot: Distortion, Modulation, FX; a large popup names the slot and its effect (`MOD SLOT`, `CHORUS`) on every view that does not show it |
@@ -324,11 +324,11 @@ HELD STEP frame (`HELD STEP 22`).
 | Step held + K1 | cutoff **LOCK** on that step: 32 of 2047 a detent, from the middle (1024) |
 | Step held + K2 | resonance LOCK, 0-15 |
 | Step held + K3 | pulse width LOCK, 64 of 4095 a detent from the middle (2048) |
-| Step held + K4 | waveform **SET**: OFF, TRI, SAW, PULSE, NOISE |
+| Step held + K4 | waveform **SET**: OFF, TRI, SAW, PULSE, NOISE. With the song stopped, the held preview follows the turn. OFF restores the instrument's waveform |
 | Step held + EDIT + K1-K4 | the character's LOCKs: age/heat, DAC, thump, bleed (0-127) |
 | Step held + ALGORITHM (EDIT or not) | the step's **chance** to play on each pass, 100 % (always) down to 0 in steps of 5; the popup says `CHANCE 75%`, the frame the number beside the note, the notch is yellow (it is a lock) |
 | Step held + FX | **SLIDE** on that step, on and off (toast `SLIDE ON`, `SLIDE OFF`; a lock: the yellow notch): the note's gate is held through the rows up to the next note, GoatTracker's hard restart skipped, and the next note glides from this pitch over 4 frames, as a 303's slide |
-| Step held + ENV | **ACCENT** on that step, on and off (`ACCENT ON`, `ACCENT OFF`): for its row the cutoff is 384 higher, the resonance 4 higher (each clamped) and the voice's sustain full |
+| Step held + ENV | **ACCENT** on that step, on and off (`ACCENT ON`, `ACCENT OFF`): for its row the cutoff is 384 higher, the resonance 4 higher (each clamped) and the voice's sustain full. While stopped, the held preview follows the cutoff and resonance immediately. The sustain boost is set when the key is pressed and lasts for that note |
 | Step held + LFO | clears that step's locks, its chance, its SET, its slide, its accent and its ratchet |
 | ENV (no step held, on a pattern page) | **COPY** the shown lane's 16 steps of this page (a last page shorter than 16 copies the steps it has): the toast says `COPIED 16 STEPS`. A step is its row (note, instrument, command and data, so a ratchet, which is the row's instrument, and a SET, which is the row's `7XY`, come along) and every LOCK on it (chance, slide and accent too). The clipboard holds one copy, kept until power-off, in a lane of any pattern and of any song; a page whose locks do not fit it (64) is refused, `TOO MANY LOCKS`, not cut |
 | LFO (no step held, on a pattern page) | **PASTE** the copy onto the shown lane's shown page (rows and locks; a page cut off by a shorter pattern pastes the steps that exist: `PASTED 8 STEPS`). Nothing copied: `NOTHING COPIED`. The rows go in one a frame like any STEP edit; leaving STEP before the toast lets the paste finish |
@@ -342,7 +342,7 @@ HELD STEP frame (`HELD STEP 22`).
 | EDIT + SCL held + a note key | the selected lane's **root**, the note DICE and MUTATE build on (a step key too: it toggles nothing then); the frame says `ROOT` and the note. The key sounds nothing and does not spoil the roll: letting SCL go still rolls, on the new root. Roots are not saved (C-3 when a song loads) |
 | EDIT + ENV | **SWEEP**: a filter sweep on the lane's pattern, GoatTracker's `C` command (FILTER CUTOFF) every second row from the first, `10` to `F0` or `F0` to `10` (the seed picks; toast `SWEEP UP` or `SWEEP DOWN`). A row that has a command keeps it; the sweep writes only empty command cells, one row a turn, and undo steps back one cell. It moves the filter of every voice routed through it (the instrument's filter table or a LOCK), as in GoatTracker |
 | EDIT + LFO | undoes the last cell edit, then redoes it (one step, as TRACKER's; the help card says E+LFO ONE UNDO); either finger may land first. Right after a paste it undoes the paste, rows and locks (once: there is no redo of a paste); any edit after the paste makes it the last cell edit again |
-| Keys 17-27 | audition, as in the other song views |
+| Keys 17-27 | audition the lane's instrument. With the song stopped, turning PRESETS while holding one of these keys plays the newly selected instrument with a fresh attack |
 | GLO + a step key | the mute or solo of the layer; no step toggles |
 
 **Two kinds, one meaning each.** A **SET** is GoatTracker's own `7XY` command written into the
@@ -536,7 +536,7 @@ field expands to 2× in reverse yellow. Other voices remain activity strips.
 | K1 | instrument number, 00–3F (00 leaves the playing instrument unchanged) |
 | K2 | command, 0–F |
 | K3 / K4 | data's high / low nibble, independently clamped to 0–F |
-| PRESETS | current instrument for note entry and audition, 01–3F, its name in the popup |
+| PRESETS | current instrument for note entry and audition, 01–3F, its name in the popup. With the song stopped, a held note key plays the newly selected instrument with a fresh attack |
 | EDIT + PRESETS | clockwise inserts an empty row and drops the tail; counter-clockwise removes this row and appends a rest; pattern length stays fixed and locks follow their rows |
 | EDIT + ALGORITHM | edit step, 0–16; 0 stays on the same row |
 
@@ -576,7 +576,7 @@ refusals use the large toast. K1/K2 show the actual edited value in the value po
 | ORDER | EDIT + PRESETS | clockwise inserts an entry; counter-clockwise deletes it |
 | ORDER | ARP | sets the restart to the cursor's entry |
 | ORDER | PLAY | plays from the selected subtune and cursor entry; while it plays, on another entry, **queues** that entry for the bar's end ([below](#the-next-entry-queued-on-the-bar)); on the playing entry or the queued one it stops |
-| INSTR | PRESETS | selects instrument 01–3F |
+| INSTR | PRESETS | selects instrument 01–3F. With the song stopped, a held note key plays the newly selected instrument with a fresh attack |
 | INSTR | SELECT | selects one of the nine parameters, then a character of its 16-byte GT2 name; with EDIT held, 8 (ATK/DEC to 1ST WAVE, then the same character on the name's other line) |
 | INSTR | K1 / K2 | coarse (16) / fine (1) adjustment of the selected byte or name character |
 | INSTR | EDIT + SEQ | on WAVE/PULSE/FILTER/VIBRATO pointer, opens that table at its pointer; otherwise asks SELECT A PTR |
@@ -630,8 +630,8 @@ the song.
 | ALGORITHM | the number of steps, 1-8 (a new step copies the last) |
 | K1 / K2 | the step's offset over the played note: an octave / a semitone, -64 to +63 |
 | K3 | the speed: ticks a step lasts, 1-16 |
-| K4 | the loop step: where the arpeggio returns to after the last (1 loops all of it); **HOLD** plays the steps once and holds the last |
-| PRESETS | the waveform the rows carry: TRI, SAW, PULSE, NOISE, TRI+SAW, TRI+PUL, SAW+PUL, ALL 3 (the gate stays; a hand-made row's sync or ring bit stays too, and a byte the list lacks shows as hex until PRESETS picks one) |
+| K4 | the loop step: where the arpeggio returns to after the last (1 loops all of it); **HOLD** plays the steps once and holds the last. Turning back to a numbered loop resumes at that step on a held key without restarting the note |
+| PRESETS | the waveform the rows carry: TRI, SAW, PULSE, NOISE, TRI+SAW, TRI+PUL, SAW+PUL, ALL 3 (the gate stays; a hand-made row's sync or ring bit stays too, and a byte the list lacks shows as hex until PRESETS picks one). Combined waveforms can be very quiet on 6581 profiles, and pulse combinations also depend on the instrument's pulse width |
 | SAVE | writes the rows and closes the helper (**ARP SAVED**); the keys play the draft until the rows are written, then the song's rows, which are now the same |
 | HOME | closes it without writing; the keys play the song's own rows again |
 | keys | play the draft: the current instrument on the cursor's voice, its wave program starting at the helper's first row, whatever the instrument's WAVE PTR says. Every turn is heard at once on a held note. Nothing is written until SAVE |

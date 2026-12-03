@@ -508,7 +508,7 @@ static int instr_input(screen* s, void* state, const screen_event* e) {
         return 1;
     }
     if (e->id == SONG_PAGES_ENC_PRESETS) {
-        sv->instr = (uint8_t)clamp((int32_t)sv->instr + e->steps, 1u, GT2_MAX_INSTR);
+        song_view_select_instrument(sv, (int32_t)sv->instr + e->steps);
         return 1;
     }
     if (e->id != PANEL_ENC_K1 && e->id != SONG_PAGES_ENC_K2)
@@ -930,10 +930,15 @@ static void arp_hear(song_pages* p) {
         return;
     }
     uint8_t left[SONG_PAGES_ARP_ROWS] = {0}, right[SONG_PAGES_ARP_ROWS] = {0};
-    uint32_t n = p->arp ? song_pages_arp_encode(&p->arp_draft, p->arp_start + 1u, left, right) : 0u;
+    uint32_t first = p->arp_start + 1u;
+    uint32_t n = p->arp ? song_pages_arp_encode(&p->arp_draft, first, left, right) : 0u;
     if (p->arp_start + n > GT2_TABLE_ROWS)
         n = 0u;
-    if (!t->draft(t->ctx, p->sv->voice, p->arp_start + 1u, n, left, right))
+    uint32_t loop_entry = n ? right[n - 1u] : 0u;
+    // At speeds above 1, the last delay row plays step 1 before the jump to step 2.
+    if (loop_entry && p->arp_draft.loop == 1u && p->arp_draft.speed > 1u)
+        loop_entry = first + n - 2u;
+    if (!t->draft(t->ctx, p->sv->voice, first, n, left, right, loop_entry))
         return;
     p->arp_dirty = 0u;
     p->arp_heard = (uint8_t)(n != 0u);
@@ -1563,6 +1568,7 @@ static void leave(screen* s, void* state) {
     (void)s;
     song_pages* p = state;
     p->unbuilt = 0u;
+    p->sv->jam_replay = 0u;
     (void)song_pages_arp_close(p);
 }
 

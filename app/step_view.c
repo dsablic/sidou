@@ -46,6 +46,7 @@ void step_view_init(step_view* st, song_view* sv) {
     memset(st, 0, sizeof *st);
     st->sv = sv;
     st->held = STEP_VIEW_NONE;
+    st->preview_pattern = STEP_VIEW_NONE;
     for (uint32_t v = 0; v < SONG_T_VOICES; v++) {
         st->instr[v] = 1u;
     }
@@ -641,13 +642,26 @@ __attribute__((noinline, unused)) static int read_cell(const step_view* st, cons
     return st->sv->editor && song_edit_read_row(st->sv->editor, t->pattern, row, cell);
 }
 
+static void hear_step(step_view* st);
+
+static void refresh_step(step_view* st, uint32_t pattern, uint32_t row) {
+    const song_view* sv = st->sv;
+    if (pattern == st->preview_pattern && row == st->preview_row && !sv->jam_off &&
+        sv->jam_voice == st->preview_voice && sv->jam_key == SONG_VIEW_NO_KEY) {
+        hear_step(st);
+    }
+}
+
 __attribute__((noinline, unused)) static int write_cell(screen* s, step_view* st, const target* t,
                                                     uint32_t row, const uint8_t cell[4]) {
     song_view* sv = st->sv;
-    int ok = song_edit_row(sv->editor, t->pattern, row, cell);
-    sv->edit_pending = sv->editor->pending;
-    if (!ok || sv->editor->status == SONG_EDIT_TIDYING) {
+    song_editor* editor = sv->editor;
+    int ok = song_edit_row(editor, t->pattern, row, cell);
+    sv->edit_pending = editor->pending;
+    if (!ok || editor->status == SONG_EDIT_TIDYING) {
         feedback(s, sv);
+    } else if (editor->sent || !editor->pending) {
+        refresh_step(st, t->pattern, row);
     }
     return ok;
 }
@@ -690,6 +704,15 @@ static void toggle_now(screen* s, step_view* st, const target* t, uint32_t note)
     }
 }
 
+static uint32_t wave_choice(const uint8_t cell[4]) {
+    for (uint32_t w = 1u; cell[2] == 7u && w < STEP_VIEW_WAVES; w++) {
+        if (cell[3] == WAVES[w]) {
+            return w;
+        }
+    }
+    return 0u;
+}
+
 static void wave_now(screen* s, step_view* st, const target* t, int32_t steps) {
     uint8_t cell[4];
     if (!read_cell(st, t, t->row, cell)) {
@@ -700,11 +723,7 @@ static void wave_now(screen* s, step_view* st, const target* t, int32_t steps) {
         refuse(s, "ROW HAS A COMMAND");
         return;
     }
-    int32_t choice = 0;
-    for (uint32_t w = 1; cell[2] == 7u && w < STEP_VIEW_WAVES; w++) {
-        choice = cell[3] == WAVES[w] ? (int32_t)w : choice;
-    }
-    choice += steps;
+    int32_t choice = (int32_t)wave_choice(cell) + steps;
     choice = choice < 0 ? 0 : choice > (int32_t)(STEP_VIEW_WAVES - 1u) ? (int32_t)(STEP_VIEW_WAVES - 1u) : choice;
     cell[2] = choice ? 7u : 0u;
     cell[3] = WAVES[choice];
@@ -712,18 +731,19 @@ static void wave_now(screen* s, step_view* st, const target* t, int32_t steps) {
 }
 
 static void note_now(screen* s, step_view* st, const target* t, int32_t steps) {
+    song_view* sv = st->sv;
     uint8_t cell[4];
     if (!read_cell(st, t, t->row, cell)) {
-        feedback(s, st->sv);
+        feedback(s, sv);
         return;
     }
     int32_t base = is_note(cell[0]) ? (int32_t)cell[0] - (int32_t)GT2_FIRSTNOTE
-                                    : (int32_t)st->sv->gen.root[t->voice];
+                                    : (int32_t)sv->gen.root[t->voice];
     base += steps;
     base = base < 0 ? 0 : base > (int32_t)GT2_NOTE_MAX ? (int32_t)GT2_NOTE_MAX : base;
     cell[0] = (uint8_t)(GT2_FIRSTNOTE + (uint32_t)base);
     cell[1] = cell[1] ? cell[1] : st->instr[t->voice];
-    st->sv->gen.root[t->voice] = (uint8_t)base;
+    sv->gen.root[t->voice] = (uint8_t)base;
     (void)write_cell(s, st, t, t->row, cell);
 }
 
@@ -903,42 +923,57 @@ static void act(screen* s, step_view* st, uint32_t kind, const target* t, int32_
     drain(s, st);
 }
 
-static void hear_locks(step_view* st, const target* t) {
+static void hear_step(step_view* st) {
     song_view* sv = st->sv;
+    uint32_t pattern = st->preview_pattern, row = st->preview_row, voice = st->preview_voice;
+    st->heard_edit_rev = sv->editor ? sv->editor->revision : 0u;
+    st->heard_lock_rev = st->rev;
+    const uint8_t* cell = cell_in(gt2_pattern_data(sv->song, pattern), row);
+    uint8_t pending[4];
+    if (sv->editor && sv->editor->sent && !sv->editor->compacting &&
+        song_edit_read_row(sv->editor, pattern, row, pending)) {
+        cell = pending;
+    }
+    if (is_note(cell[0]) && sv->t && sv->t->retune) {
+        uint32_t note = cell[0] - GT2_FIRSTNOTE;
+        if (note != st->preview_note) {
+            sv->t->retune(sv->t->ctx, voice, note);
+            st->preview_note = (uint8_t)note;
+        }
+    }
     if (!sv->t || !sv->t->held) {
         return;
     }
-    uint8_t h[3u * (SONG_LOCK_PULSE + 1u)];
+    uint8_t locks[3u * SONG_HELD_LOCKS];
     uint32_t n = 0u, count = 0u;
-    const uint8_t* r = song_locks_row(sv->song, t->pattern, t->row, &count);
-    for (uint32_t i = 0; r && i < count && n <= SONG_LOCK_PULSE; i++, r += SONG_LOCK_BYTES) {
-        if (r[2] <= SONG_LOCK_PULSE) {
-            memcpy(h + 3u * n++, r + 2, 3u);
+    const uint8_t* r = song_locks_row(sv->song, pattern, row, &count);
+    for (uint32_t i = 0; r && i < count && n < SONG_HELD_LOCKS; i++, r += SONG_LOCK_BYTES) {
+        if (song_lock_in_preview(r[2])) {
+            memcpy(locks + 3u * n++, r + 2, 3u);
         }
     }
-    if (st->heard && st->heard != t->voice + 1u) {
-        (void)sv->t->held(sv->t->ctx, st->heard - 1u, NULL, 0u);
+    if (st->heard && st->heard != voice + 1u &&
+        !sv->t->held(sv->t->ctx, st->heard - 1u, NULL, 0u, 0u)) {
+        st->heard_off = 1u;
+        return;
     }
-    st->heard_off = (uint8_t)!sv->t->held(sv->t->ctx, t->voice, h, n);
-    st->heard = (uint8_t)(t->voice + 1u);
+    st->heard_off = (uint8_t)!sv->t->held(sv->t->ctx, voice, locks, n, WAVES[wave_choice(cell)]);
+    st->heard = (uint8_t)(voice + 1u);
 }
 
 static void heard_end(step_view* st) {
     song_view* sv = st->sv;
-    if (st->heard && (!sv->t || !sv->t->held || sv->t->held(sv->t->ctx, st->heard - 1u, NULL, 0u))) {
+    if (st->heard && (!sv->t || !sv->t->held || sv->t->held(sv->t->ctx, st->heard - 1u, NULL, 0u, 0u))) {
         st->heard = st->heard_off = 0u;
     } else {
         st->heard_off = (uint8_t)(st->heard != 0u);
     }
 }
 
-static uint32_t audition_note(const step_view* st, const target* t, const uint8_t* cell) {
-    return is_note(cell[0]) ? cell[0] - GT2_FIRSTNOTE : st->sv->gen.root[t->voice];
-}
-
 static void key_down(step_view* st, screen* s, uint32_t k) {
     song_view* sv = st->sv;
     st->held = (uint8_t)k;
+    st->preview_pattern = STEP_VIEW_NONE;
     st->ratchet_turned = 0u;
     target t;
     if (sv->t && song_view_rec_playing(sv)) {
@@ -962,9 +997,19 @@ static void key_down(step_view* st, screen* s, uint32_t k) {
     sv->jam_off = 0;
     const uint8_t* c = cell_in(gt2_pattern_data(sv->song, t.pattern), t.row);
     uint32_t instr = is_note(c[0]) && c[1] ? c[1] : st->instr[t.voice];
-    (void)sv->t->jam(sv->t->ctx, t.voice, audition_note(st, &t, c), instr);
-    sv->jam_voice = t.voice;
-    hear_locks(st, &t);
+    uint32_t note = is_note(c[0]) ? c[0] - GT2_FIRSTNOTE : sv->gen.root[t.voice];
+    uint32_t jam = note, accent;
+    if (!song_view_playing(sv) && song_lock_get(sv->song, t.pattern, t.row, SONG_LOCK_ACCENT, &accent) && accent)
+        jam |= SONG_T_JAM_ACCENT;
+    if (sv->t->jam(sv->t->ctx, t.voice, jam, instr)) {
+        sv->jam_voice = t.voice;
+        sv->jam_key = SONG_VIEW_NO_KEY;
+        st->preview_pattern = t.pattern;
+        st->preview_row = t.row;
+        st->preview_voice = t.voice;
+        st->preview_note = (uint8_t)note;
+        hear_step(st);
+    }
 }
 
 static void pick_keys(step_view* st, uint32_t pressed) {
@@ -989,6 +1034,9 @@ uint32_t step_view_keys(step_view* st, screen* s, uint32_t down, uint32_t presse
         return pressed16 | now;
     }
     uint32_t gone = st->down & (~now | pressed16);
+    if (gone) {
+        st->preview_pattern = STEP_VIEW_NONE;
+    }
     for (uint32_t k = 0; gone >> k; k++) {
         if (!(gone >> k & 1u)) {
             continue;
@@ -1013,7 +1061,7 @@ uint32_t step_view_keys(step_view* st, screen* s, uint32_t down, uint32_t presse
             key_down(st, s, k);
         }
     }
-    if (!st->down && (st->heard_off || (st->heard && gone))) {
+    if (st->preview_pattern == STEP_VIEW_NONE && st->heard) {
         heard_end(st);
     }
     if (!st->down || (take && song_view_rec_playing(sv))) {
@@ -1040,9 +1088,7 @@ static void set_lock(screen* s, step_view* st, const target* t, uint32_t param, 
                                                   : song_lock_put(song, t->pattern, t->row, param, (uint32_t)v);
     if (r >= 0) {
         st->rev++;
-        if (param <= SONG_LOCK_PULSE) {
-            hear_locks(st, t);
-        }
+        refresh_step(st, t->pattern, t->row);
     } else {
         refuse(s, song_view_lock_refusal(r));
     }
@@ -1060,6 +1106,7 @@ static void toggle_lock(screen* s, step_view* st, const target* t, uint32_t para
         return;
     }
     st->rev++;
+    refresh_step(st, t->pattern, t->row);
     screen_toast(s, SAYS[param == SONG_LOCK_ACCENT][on], SCREEN_TOAST_MS);
 }
 
@@ -1073,7 +1120,7 @@ static void clear_step(screen* s, step_view* st, const target* t) {
         }
         st->rev = (uint8_t)(st->rev + (r > 0));
     }
-    hear_locks(st, t);
+    refresh_step(st, t->pattern, t->row);
     act(s, st, ACT_UNSET, t, 0);
 }
 
@@ -1131,6 +1178,21 @@ static void undo(screen* s, step_view* st) {
 }
 
 void step_view_run(step_view* st, screen* s) {
+    song_view* sv = st->sv;
+    if (st->preview_pattern != STEP_VIEW_NONE &&
+        (!sv->song || st->preview_row + 1u >= gt2_pattern_rows(sv->song, st->preview_pattern) ||
+         sv->jam_voice != st->preview_voice || sv->jam_key != SONG_VIEW_NO_KEY)) {
+        st->preview_pattern = STEP_VIEW_NONE;
+    }
+    if (st->preview_pattern == STEP_VIEW_NONE) {
+        if (st->heard) {
+            heard_end(st);
+        }
+    } else if (st->heard_off || st->heard_lock_rev != st->rev ||
+               (sv->editor && st->heard_edit_rev != sv->editor->revision)) {
+        // Both row edits and direct lock edits refresh the step that started the audition.
+        hear_step(st);
+    }
     if (st->job.active) {
         drain_with(s, st, 0);
     }
@@ -1143,17 +1205,22 @@ void step_view_buttons(step_view* st, screen* s, uint32_t held) {
     }
 }
 
-static void groove_enter(step_view* st, uint32_t from) {
-    song_view* sv = st->sv;
-    st->groove = 1u;
-    st->pick = (uint8_t)(from * STEP_VIEW_STEPS + st->pick % STEP_VIEW_STEPS);
-    st->ratchet_turned = 0u;
-    sv->gen.swing_turned = 0u;
-    if (st->down && sv->t) {
-        sv->jam_off = 1;
+static void release_steps(step_view* st) {
+    if (st->down && st->sv->t) {
+        st->sv->jam_off = 1;
     }
     st->down = st->touched = 0u;
     st->held = STEP_VIEW_NONE;
+    st->preview_pattern = STEP_VIEW_NONE;
+    heard_end(st);
+}
+
+static void groove_enter(step_view* st, uint32_t from) {
+    st->groove = 1u;
+    st->pick = (uint8_t)(from * STEP_VIEW_STEPS + st->pick % STEP_VIEW_STEPS);
+    st->ratchet_turned = 0u;
+    st->sv->gen.swing_turned = 0u;
+    release_steps(st);
 }
 
 static void page_turn(step_view* st, int32_t steps) {
@@ -1301,9 +1368,8 @@ static int input(screen* s, void* state, const screen_event* e) {
             st->touched = st->down;
             act(s, st, ACT_NOTE, &t, e->steps);
         } else if (!held) {
-            int32_t i = (int32_t)st->instr[sv->voice] + e->steps;
-            st->instr[sv->voice] = (uint8_t)(i < 1 ? 1 : i > (int32_t)GT2_MAX_INSTR ? (int32_t)GT2_MAX_INSTR : i);
-            sv->instr = st->instr[sv->voice];
+            song_view_select_instrument(sv, (int32_t)st->instr[sv->voice] + e->steps);
+            st->instr[sv->voice] = sv->instr;
             sv->instr_from_lab = 0;
         }
         return 1;
@@ -1497,8 +1563,7 @@ static void leave(screen* s, void* state) {
     st->qn = 0u;
     song_gen_stop(st->sv);
     st->sv->built = 0;
-    st->held = STEP_VIEW_NONE;
-    st->down = st->touched = 0u;
+    release_steps(st);
 }
 
 #define ZONE_HEAD 1u

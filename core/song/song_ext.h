@@ -114,6 +114,10 @@ enum {
     SONG_LOCK_PARAMS
 };
 #define SONG_LOCK_BYTES 5u
+#define SONG_HELD_LOCKS (SONG_LOCK_PULSE + 2u)
+static inline int song_lock_in_preview(uint32_t param) {
+    return param <= SONG_LOCK_PULSE || param == SONG_LOCK_ACCENT;
+}
 uint32_t song_lock_max(uint32_t param);
 uint32_t song_mix(uint32_t x);
 int song_chance_plays(uint32_t seed, uint32_t n, uint32_t chance);

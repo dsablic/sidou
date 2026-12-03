@@ -1356,8 +1356,19 @@ fn draft_song(saved: Option<&(Vec<u8>, Vec<u8>)>) -> Vec<u8> {
 
 fn draft(t: &mut Transport, ch: u32, first: u32, rows: &(Vec<u8>, Vec<u8>)) {
     let n = rows.0.len() as u32;
+    let loop_entry = u32::from(rows.1.last().copied().unwrap_or(0));
     assert_eq!(
-        unsafe { song_ctl_draft(&mut *t.sc, ch, first, n, rows.0.as_ptr(), rows.1.as_ptr()) },
+        unsafe {
+            song_ctl_draft(
+                &mut *t.sc,
+                ch,
+                first,
+                n,
+                rows.0.as_ptr(),
+                rows.1.as_ptr(),
+                loop_entry,
+            )
+        },
         1
     );
 }
@@ -1433,7 +1444,7 @@ fn a_drafts_jam_sounds_as_the_saved_rows_do() {
     auditioning(&mut t2);
     let plain = jam_heard(&mut t2, 36, 30);
     assert_eq!(
-        unsafe { song_ctl_draft(&mut *t.sc, 0, 0, 0, std::ptr::null(), std::ptr::null()) },
+        unsafe { song_ctl_draft(&mut *t.sc, 0, 0, 0, std::ptr::null(), std::ptr::null(), 0) },
         1
     );
     t.run_until(20, |t| t.sc.draft.channel == GT2_DRAFT_OFF as u8);

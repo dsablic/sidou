@@ -1237,6 +1237,14 @@ void views_encoder(views* v, panel* p, uint32_t enc, int32_t steps) {
         v->s.layers = 1;
     }
     if (!screen_input(&v->s, &e)) {
+        if (enc == PANEL_ENC_PRESETS && !(e.held >> PANEL_BTN_EDIT & 1u)) {
+            const view* top = views_shows(v);
+            if (top == &live_view_view ||
+                (top == &lab_view_view && v->lab.mode == LAB_VIEW_MODE_PAGES)) {
+                panel_preview_preset(p, v->l, steps);
+                return;
+            }
+        }
         panel_encoder(p, v->l, enc, steps);
     }
 }
@@ -1503,7 +1511,6 @@ void views_frame(views* v, uint32_t now_ms) {
         tell(v);
     }
     learn_view_frame(&v->learn, &v->s, now_ms);
-    step_view_run(&v->step, &v->s);
     if (v->home_down | v->help.done | v->tour) {
         views_flow(v, now_ms);
     }
@@ -1516,6 +1523,7 @@ void views_frame(views* v, uint32_t now_ms) {
         v->song_last = top;
     }
     song_view_frame(&v->song, in_song);
+    step_view_run(&v->step, &v->s);
     int punching = top == &punch_view_view;
     if (punching && v->p) {
         punch_view_keys(&punch_view_state, v->p->quiet);

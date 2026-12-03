@@ -43,6 +43,13 @@ _Static_assert(SONG_DIGI_SAMPLES == SONG_DIGI_KINDS - 1u, "a built-in sample for
      1u << SONG_LOCK_ACCENT)
 #define IS_PLAYER_LOCK(param) ((PLAYER_LOCKS >> (param)) & 1u)
 
+static inline __attribute__((always_inline)) uint8_t audition_reg(const song_ctl* sc, uint32_t voice,
+                                                                uint32_t reg, uint8_t value) {
+    if (sc->audition && reg == voice * 7u + 4u && sc->held_wave[voice])
+        return (uint8_t)(sc->held_wave[voice] | (value & 1u));
+    return value;
+}
+
 static void song_sink(void* ctx, uint8_t reg, uint8_t value) {
     song_ctl* sc = ctx;
     sc->shadow[reg] = value;
@@ -51,24 +58,28 @@ static void song_sink(void* ctx, uint8_t reg, uint8_t value) {
         if ((((sc->mute | sc->taken) >> v) & 1u) ||
             (!sc->isr_playing && !((sc->player.jam_voices >> v) & 1u)))
             return;
+        value = audition_reg(sc, v, reg, value);
     }
     sid_write(sc->chip, reg, value);
 }
 
 static void song_rewrite(song_ctl* sc, sid* s) {
     for (uint32_t r = 0u; r < GT2_SID_REGS; r++) {
+        uint8_t value = sc->shadow[r];
         if (r < 21u) {
             uint32_t v = r / 7u;
             if ((((sc->mute | sc->taken) >> v) & 1u) ||
                 (!sc->isr_playing && !((sc->player.jam_voices >> v) & 1u)))
                 continue;
+            value = audition_reg(sc, v, r, value);
         }
-        sid_write(s, (uint8_t)r, sc->shadow[r]);
+        sid_write(s, (uint8_t)r, value);
     }
 }
 
 static void song_gate_off(song_ctl* sc, uint32_t v) {
-    sid_write(sc->chip, (uint8_t)(v * 7u + 4u), (uint8_t)(sc->shadow[v * 7u + 4u] & 0xfeu));
+    uint8_t reg = (uint8_t)(v * 7u + 4u);
+    sid_write(sc->chip, reg, audition_reg(sc, v, reg, (uint8_t)(sc->shadow[reg] & 0xfeu)));
 }
 
 static void song_set_gate_reset(song_ctl* sc, uint8_t g) {
@@ -90,29 +101,44 @@ static void song_voices(song_ctl* sc, uint8_t mute, uint8_t taken) {
         } else if (!(now & bit) && (was & bit) &&
                    (sc->isr_playing || ((sc->player.jam_voices >> v) & 1u))) {
             for (uint32_t r = v * 7u; r < v * 7u + 7u; r++)
-                sid_write(sc->chip, (uint8_t)r, sc->shadow[r]);
+                sid_write(sc->chip, (uint8_t)r, audition_reg(sc, v, r, sc->shadow[r]));
         }
     }
 }
 
 __attribute__((noinline)) static void song_draft(song_ctl* sc, const song_cmd* c) {
+    int wave_changed = sc->draft.rows[0] != c->u.draft.rows[0];
     const uint32_t* from = (const uint32_t*)(const void*)&c->u.draft;
     for (uint32_t i = 0u; i < sizeof(gt2_draft) / 4u; i++)
         ((volatile uint32_t*)(void*)&sc->draft)[i] = from[i];
-    SIDOU_FAR(gt2_play_draft)(&sc->player, &sc->draft);
+    SIDOU_FAR(gt2_play_draft)(&sc->player, &sc->draft, wave_changed, song_sink, sc);
 }
 
 __attribute__((noinline)) static void song_held(song_ctl* sc, const song_cmd* c) {
     uint32_t ch = c->a, n = c->b;
     const uint8_t* h = c->u.held;
     song_row_lock* d = sc->lock_cur[ch];
-    for (uint32_t i = 0u; i < n; i++, d++, h += 3) {
+    uint32_t held = 0u, bit = 1u << ch;
+    for (uint32_t i = 0u; i < n; i++, h += 3) {
+        if (h[0] == SONG_LOCK_ACCENT && sc->isr_playing)
+            continue;
         d->param = h[0];
         d->lo = h[1];
         d->hi = h[2];
+        d++;
+        held++;
     }
-    sc->lock_n[ch] = (uint8_t)n;
-    sc->lock_pin = (uint8_t)(n ? sc->lock_pin | 1u << ch : sc->lock_pin & ~(1u << ch));
+    if (held || (sc->lock_pin & bit)) {
+        sc->lock_n[ch] = (uint8_t)held;
+        sc->lock_pin = (uint8_t)(held ? sc->lock_pin | bit : sc->lock_pin & ~bit);
+    }
+    if (sc->held_wave[ch] != c->c) {
+        sc->held_wave[ch] = c->c;
+        if (sc->audition) {
+            uint8_t reg = (uint8_t)(ch * 7u + 4u);
+            song_sink(sc, reg, sc->shadow[reg]);
+        }
+    }
 }
 
 static void copy_player(gt2_player* to, const gt2_player* from) {
@@ -182,10 +208,13 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
         sc->period.den = (uint32_t)(uintptr_t)c->u.p.ptr2;
         sc->armed = 0u;
         sc->lock_regs = 0u;
+        sc->lock_pin = 0u;
+        sc->preview_accent_sustain = 0u;
         sc->slide_now = 0u;
         sc->gliding = 0u;
         for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
             sc->jam[ch][0] = 0u;
+            sc->jam_retune[ch] = 0u;
             sc->glide_left[ch] = 0u;
             sc->lock_n[ch] = 0u;
             sc->row_pat[ch] = 0xffu;
@@ -207,10 +236,12 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
             cancel |= sc->player.jam_voices;
         sc->isr_playing = 0u;
         sc->audition = 0u;
+        sc->preview_accent_sustain = 0u;
         SIDOU_FAR(song_punch)(sc, 0u, 0, 0u);
         sc->armed = 0u;
         sc->player.jam_voices = 0u;
         for (uint32_t v = 0u; v < GT2_PLAY_CHANNELS; v++) {
+            sc->jam_retune[v] = 0u;
             if (c->c && sc->jam[v][0] && sc->jam[v][1] != SONG_JAM_RELEASE)
                 cancel |= (uint8_t)(1u << v);
             if ((cancel >> v) & 1u)
@@ -228,6 +259,7 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
         sc->rem = 0u;
         song_set_gate_reset(sc, c->a);
         sc->audition = 0u;
+        sc->preview_accent_sustain = 0u;
         sc->isr_playing = 1u;
         break;
     case SONG_CMD_MUTE:
@@ -268,10 +300,15 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
             sc->rem = 0u;
         }
         if (c->a < GT2_PLAY_CHANNELS) {
+            sc->jam_retune[c->a] = 0u;
             sc->jam[c->a][0] = 1u;
             sc->jam[c->a][1] = c->b;
             sc->jam[c->a][2] = c->c;
         }
+        break;
+    case SONG_CMD_JAM_RETUNE:
+        if (sc->audition)
+            sc->jam_retune[c->a] = (uint8_t)(c->b + 1u);
         break;
     case SONG_CMD_EDIT:
         gt2_edit_apply(sc->song, &c->u.edit);
@@ -447,15 +484,14 @@ pinned:
     sc->row_seq[ch] = (uint8_t)(sc->row_seq[ch] + 1u);
 }
 
-__attribute__((noinline)) static uint32_t accent(uint8_t r[GT2_SID_REGS], uint32_t x) {
+__attribute__((noinline)) static uint32_t accent_filter(uint8_t r[GT2_SID_REGS]) {
     uint32_t fc = ((uint32_t)r[0x16] << 3 | (r[0x15] & 7u)) + SONG_ACCENT_CUTOFF;
     fc = fc > 2047u ? 2047u : fc;
     r[0x15] = (uint8_t)((r[0x15] & 0xf8u) | (fc & 7u));
     r[0x16] = (uint8_t)(fc >> 3);
     uint32_t res = (r[0x17] >> 4) + SONG_ACCENT_RESONANCE;
     r[0x17] = (uint8_t)((r[0x17] & 0x0fu) | (res > 15u ? 15u : res) << 4);
-    r[x + 6u] = (uint8_t)(r[x + 6u] | 0xf0u);
-    return 3u << 0x15 | 1u << 0x17 | 1u << (x + 6u);
+    return 3u << 0x15 | 1u << 0x17;
 }
 
 __attribute__((noinline)) static uint32_t slide(song_ctl* sc, uint8_t r[GT2_SID_REGS], uint32_t ch) {
@@ -513,8 +549,9 @@ __attribute__((noinline)) static uint32_t punch_dive(const song_ctl* sc, uint8_t
 
 static void song_lock_apply(song_ctl* sc) {
     uint32_t punch = sc->punch & (SONG_PUNCH_SLAM | SONG_PUNCH_DIVE);
+    uint32_t sustain = sc->audition ? sc->preview_accent_sustain : 0u;
     if (!(sc->lock_n[0] | sc->lock_n[1] | sc->lock_n[2] | sc->lock_regs | sc->slide_now |
-          sc->gliding | punch))
+          sc->gliding | punch | sustain))
         return;
     _Alignas(4) uint8_t r[REG_WORDS * 4u];
     uint32_t mask = 0u;
@@ -529,6 +566,7 @@ static void song_lock_apply(song_ctl* sc) {
     }
     for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
         uint32_t x = ch * 7u;
+        uint32_t bit = 1u << ch;
         for (uint32_t i = 0u; i < sc->lock_n[ch]; i++) {
             const song_row_lock* l = &sc->lock_cur[ch][i];
             uint32_t v = (uint32_t)l->lo | (uint32_t)l->hi << 8;
@@ -558,13 +596,19 @@ static void song_lock_apply(song_ctl* sc) {
                 mask |= 3u << (x + 2u);
                 break;
             case SONG_LOCK_ACCENT:
-                if (v && !((drop >> ch) & 1u)) {
-                    mask |= accent(r, x);
+                if (v && !(drop & bit)) {
+                    mask |= accent_filter(r);
+                    if (!(sc->lock_pin & bit))
+                        sustain |= bit;
                 }
                 break;
             default:
                 break;
             }
+        }
+        if (sustain & bit & ~drop) {
+            r[x + 6u] |= 0xf0u;
+            mask |= 1u << (x + 6u);
         }
     }
     if (punch & SONG_PUNCH_SLAM)
@@ -573,8 +617,12 @@ static void song_lock_apply(song_ctl* sc) {
         mask |= punch_dive(sc, r, drop);
     uint32_t all = mask | sc->lock_regs;
     for (uint32_t g = 0u; all != 0u; g++, all >>= 1) {
-        if (all & 1u)
-            SIDOU_FAR(sid_write)(sc->chip, (uint8_t)g, ((mask >> g) & 1u) ? r[g] : sc->shadow[g]);
+        if (all & 1u) {
+            uint8_t value = ((mask >> g) & 1u) ? r[g] : sc->shadow[g];
+            if (sc->audition && g < 21u)
+                value = audition_reg(sc, g / 7u, g, value);
+            SIDOU_FAR(sid_write)(sc->chip, (uint8_t)g, value);
+        }
     }
     sc->lock_regs = mask;
 }
@@ -586,13 +634,28 @@ void song_ctl_call(song_ctl* sc) {
     for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
         if (sc->jam[ch][0] && !(frozen && sc->player.initsong)) {
             sc->jam[ch][0] = 0u;
-            if (sc->jam[ch][1] == SONG_JAM_RELEASE) {
-                sc->player.chn[ch].gate = 0xfeu;
+            gt2_channel* channel = &sc->player.chn[ch];
+            uint32_t bit = 1u << ch;
+            uint8_t note = sc->jam[ch][1];
+            sc->preview_accent_sustain &= (uint8_t)~bit;
+            if (note == SONG_JAM_RELEASE) {
+                channel->gate = 0xfeu;
+                if (frozen)
+                    channel->newnote = 0u;
                 continue;
             }
-            gt2_play_jam(&sc->player, ch, sc->jam[ch][1], sc->jam[ch][2], song_sink, sc);
-            if (frozen)
-                sc->player.chn[ch].counter = 1u;
+            uint8_t instr = sc->jam[ch][2];
+            int restart = frozen && instr && instr != channel->instr && (channel->gate & 1u) &&
+                          ((sc->player.jam_voices >> ch) & 1u);
+            if (frozen && (note & SONG_JAM_ACCENT))
+                sc->preview_accent_sustain |= (uint8_t)bit;
+            gt2_play_jam(&sc->player, ch, (uint8_t)(note & ~SONG_JAM_ACCENT), instr, song_sink, sc);
+            if (frozen) {
+                // Give an instrument change one gate-off tick before the new attack.
+                channel->counter = restart ? 2u : 1u;
+                if (restart)
+                    channel->gate = 0xfeu;
+            }
         }
     }
     sc->call_sample = sc->samples + sc->next;
@@ -604,9 +667,16 @@ void song_ctl_call(song_ctl* sc) {
     gt2_play_frame(&sc->player, song_sink, sc);
     sc->past_b7 |= sc->player.freq_unknown;
     song_push_events(sc);
-    for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++)
+    for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
+        if (sc->jam_retune[ch] && !sc->jam[ch][0] && !sc->player.chn[ch].newnote) {
+            if (sc->audition && ((sc->player.jam_voices >> ch) & 1u) &&
+                (sc->player.chn[ch].gate & 1u))
+                gt2_play_retune(&sc->player, ch, (uint8_t)(sc->jam_retune[ch] - 1u), song_sink, sc);
+            sc->jam_retune[ch] = 0u;
+        }
         if (sc->player.ev[ch].flags & GT2_EV_ROW)
             song_lock_row(sc, ch, &sc->player.ev[ch]);
+    }
     song_lock_apply(sc);
     sc->calls++;
     sc->next += sc->period.q;
@@ -830,6 +900,7 @@ static uint8_t cancel_jams(song_ctl* sc) {
         if (sc->jam_wait[ch][0] == 2u)
             mask |= (uint8_t)(1u << ch);
         sc->jam_wait[ch][0] = 0u;
+        sc->jam_retune_wait[ch] = 0u;
     }
     sc->jam_release = sc->jam_timed = 0u;
     return mask;
@@ -941,11 +1012,23 @@ int song_ctl_take(song_ctl* sc, uint32_t mask) {
     return 1;
 }
 
+static void jam_include_note(song_ctl* sc, uint32_t note) {
+    if (note < sc->jam_lo)
+        sc->jam_lo = (uint8_t)note;
+    if (note > sc->jam_hi)
+        sc->jam_hi = (uint8_t)note;
+    sc->jam_live = 1u;
+    if (sc->bg_on)
+        sc->bg_dirty = 1u;
+}
+
 int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr) {
-    if (voice >= GT2_PLAY_CHANNELS || (note > 95u && note != SONG_JAM_RELEASE) ||
+    uint32_t pitch = note & ~SONG_JAM_ACCENT;
+    if (voice >= GT2_PLAY_CHANNELS || (pitch > GT2_NOTE_MAX && note != SONG_JAM_RELEASE) ||
         instr > GT2_MAX_INSTR)
         return 0;
     uint8_t bit = (uint8_t)(1u << voice);
+    sc->jam_retune_wait[voice] = 0u;
     if (note == SONG_JAM_RELEASE && sc->jam_wait[voice][0]) {
         if (!(sc->jam_release & bit))
             sc->jam_at[voice] = (sc->jam_timed & bit) ? sc->samples + sc->jam_at[voice]
@@ -968,19 +1051,13 @@ int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr) {
             used = 0u;
         const gt2_shape* sh = sc->shapes[sc->active];
         int ready = sc->shapes_used && sc->state != SONG_LOADING && !sc->ff_on &&
-                    !sc->deriving && !sc->draft_grow && note >= sh->first_note && note <= sh->last_note &&
+                    !sc->deriving && !sc->draft_grow && pitch >= sh->first_note && pitch <= sh->last_note &&
                     (used == 0u || sh->ins_num[used] != 0u);
         if (ready && room(sc) < 1u)
             return 0;
         if (used)
             sc->jam_instruments[used >> 5] |= 1u << (used & 31u);
-        if (note < sc->jam_lo)
-            sc->jam_lo = (uint8_t)note;
-        if (note > sc->jam_hi)
-            sc->jam_hi = (uint8_t)note;
-        sc->jam_live = 1u;
-        if (sc->bg_on)
-            sc->bg_dirty = 1u;
+        jam_include_note(sc, pitch);
         if (!ready) {
             sc->jam_wait[voice][0] = 1u;
             sc->jam_wait[voice][1] = (uint8_t)note;
@@ -999,6 +1076,17 @@ int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr) {
     c.c = (uint8_t)instr;
     push(sc, &c);
     return 1;
+}
+
+void song_ctl_jam_retune(song_ctl* sc, uint32_t voice, uint32_t note) {
+    if (voice >= GT2_PLAY_CHANNELS || note > GT2_NOTE_MAX || !sc->auditioning ||
+        ((sc->jam_release >> voice) & 1u))
+        return;
+    jam_include_note(sc, note);
+    if (sc->jam_wait[voice][0] == 1u)
+        sc->jam_wait[voice][1] = (uint8_t)((sc->jam_wait[voice][1] & SONG_JAM_ACCENT) | note);
+    else
+        sc->jam_retune_wait[voice] = (uint8_t)(note + 1u);
 }
 
 uint32_t song_ctl_shown_state(const song_ctl* sc) {
@@ -1094,7 +1182,7 @@ static void draft_fresh(song_ctl* sc, gt2_analysis* a) {
 }
 
 int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const uint8_t* left,
-                   const uint8_t* right) {
+                   const uint8_t* right, uint32_t loop_entry) {
     if (room(sc) < 1u)
         return 0;
     if (ch >= GT2_PLAY_CHANNELS || n == 0u || n > GT2_DRAFT_ROWS || first == 0u ||
@@ -1107,6 +1195,8 @@ int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const 
     c.u.draft.channel = (uint8_t)ch;
     c.u.draft.first = (uint8_t)first;
     c.u.draft.len = (uint8_t)n;
+    if (n > 1u && loop_entry - first < n - 1u)
+        c.u.draft.loop_entry = (uint8_t)loop_entry;
     for (uint32_t i = 0u; i < n; i++) {
         c.u.draft.rows[i] = left[i];
         c.u.draft.rows[i + GT2_DRAFT_ROWS] = right[i];
@@ -1131,20 +1221,21 @@ int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const 
     return 1;
 }
 
-int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n) {
+int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n, uint8_t wave) {
     if (ch >= GT2_PLAY_CHANNELS || n > SONG_HELD_LOCKS || room(sc) < 1u)
         return 0;
     song_cmd c;
     cmd_init(&c, SONG_CMD_HELD);
     c.a = (uint8_t)ch;
     for (uint32_t i = 0u; i < n; i++) {
-        if (locks[3u * i] > SONG_LOCK_PULSE)
+        if (!song_lock_in_preview(locks[3u * i]))
             return 0;
         c.u.held[3u * i] = locks[3u * i];
         c.u.held[3u * i + 1u] = locks[3u * i + 1u];
         c.u.held[3u * i + 2u] = locks[3u * i + 2u];
     }
     c.b = (uint8_t)n;
+    c.c = (uint8_t)(wave & 0xf0u);
     push(sc, &c);
     return 1;
 }
@@ -1301,6 +1392,16 @@ static void poll_jams(song_ctl* sc) {
         c.c = wait[2];
         sc->jam_seq[ch] = push(sc, &c);
         wait[0] = 2u;
+    }
+    for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS && room(sc); ch++) {
+        if (sc->jam_retune_wait[ch]) {
+            song_cmd c;
+            cmd_init(&c, SONG_CMD_JAM_RETUNE);
+            c.a = (uint8_t)ch;
+            c.b = (uint8_t)(sc->jam_retune_wait[ch] - 1u);
+            push(sc, &c);
+            sc->jam_retune_wait[ch] = 0u;
+        }
     }
 }
 

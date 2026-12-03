@@ -31,6 +31,7 @@ typedef struct {
     uint8_t ad, sr, gatetimer, lastnote;
     uint8_t orderpos;
     uint8_t ev_pending, ev_pattern, ev_row, ev_orderpos;
+    uint8_t pitch_relative;
     uint16_t skip[2];
     uint16_t encoding;
 } gt2_channel;
@@ -120,7 +121,7 @@ typedef struct {
 #define GT2_DRAFT_OFF 0xffu
 typedef struct {
     _Alignas(4) uint8_t channel;
-    uint8_t first, len, pad;
+    uint8_t first, len, loop_entry;
     uint8_t rows[2u * GT2_DRAFT_ROWS];
 } gt2_draft;
 
@@ -137,6 +138,7 @@ typedef struct {
     uint8_t frozen;
     uint8_t jam_voices;
     uint8_t draft_jam;
+    uint8_t draft_voice;
     uint8_t start[GT2_PLAY_CHANNELS];
     uint8_t regs[GT2_SID_REGS];
     gt2_channel chn[GT2_PLAY_CHANNELS];
@@ -158,8 +160,9 @@ void gt2_play_frame(gt2_player* p, gt2_sid_fn sink, void* ctx);
 
 void gt2_play_jam(gt2_player* p, uint32_t ch, uint8_t note, uint8_t instr, gt2_sid_fn sink,
                   void* ctx);
+void gt2_play_retune(gt2_player* p, uint32_t ch, uint8_t note, gt2_sid_fn sink, void* ctx);
 
-void gt2_play_draft(gt2_player* p, const gt2_draft* d);
+void gt2_play_draft(gt2_player* p, const gt2_draft* d, int wave_changed, gt2_sid_fn sink, void* ctx);
 
 #ifdef __cplusplus
 }

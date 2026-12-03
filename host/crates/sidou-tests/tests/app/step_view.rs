@@ -761,6 +761,31 @@ fn the_keys_above_the_sixteen_steps_audition_and_a_step_key_auditions_its_note()
 }
 
 #[test]
+fn presets_previews_the_new_lane_instrument_on_a_held_note_key() {
+    use crate::song_view::Call;
+
+    let mut s = step();
+    let note_key = 1 << 16;
+    s.calls();
+    s.ui.note_keys(note_key, note_key);
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 1)]);
+
+    s.ui.turn(PANEL_ENC_PRESETS, -1);
+    assert!(s.calls().is_empty(), "the selection is already at 01");
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    settle(&mut s.ui);
+    assert_eq!(s.ui.v.step.instr[0], 2);
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 2)]);
+
+    s.ui.note_keys(0, 0);
+    assert_eq!(s.calls(), [Call::Jam(0, SONG_T_RELEASE, 2)]);
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    settle(&mut s.ui);
+    assert!(s.calls().is_empty(), "no key is held");
+    assert_eq!(s.f.cell_writes, 0);
+}
+
+#[test]
 fn glo_and_a_step_key_mutes_and_toggles_no_step() {
     let mut s = step();
     s.ui.hold(PANEL_BTN_GLO, true);

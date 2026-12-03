@@ -1246,6 +1246,49 @@ fn the_panel_plays_the_instrument_as_before_in_every_view() {
 }
 
 #[test]
+fn live_preset_changes_replay_the_panel_chord_in_press_order() {
+    let mut ui = Ui::new();
+    let c = 1 << (60 - PANEL_BASE_NOTE);
+    let a = 1 << (69 - PANEL_BASE_NOTE);
+    let gated_notes = |ui: &Ui| {
+        let mut notes: Vec<_> = ui
+            .live()
+            .voice
+            .iter()
+            .filter(|v| v.gate != 0)
+            .map(|v| v.note)
+            .collect();
+        notes.sort_unstable();
+        notes
+    };
+
+    ui.note_keys(a, a);
+    ui.note_keys(a | c, c);
+    ui.rig.note_on(64);
+    assert_eq!(gated_notes(&ui), [60, 64, 69]);
+
+    let attacks = ui.live().note_ons;
+    ui.turn(PANEL_ENC_PRESETS, 1);
+    assert_eq!(ui.live().control, 0x40);
+    assert_eq!(gated_notes(&ui), [60, 69]);
+    assert_eq!(ui.live().note_ons, attacks + 2);
+
+    ui.turn(PANEL_ENC_PRESETS, 1);
+    assert_eq!(ui.live().mono_sync, 1);
+    assert_eq!(gated_notes(&ui), [60], "the last key pressed wins in mono");
+    ui.note_keys(a, 0);
+    assert!(gated_notes(&ui).is_empty());
+
+    ui.turn(PANEL_ENC_PRESETS, -2);
+    assert_eq!(gated_notes(&ui), [69]);
+    let attacks = ui.live().note_ons;
+    ui.turn(PANEL_ENC_PRESETS, -1);
+    assert_eq!(ui.live().note_ons, attacks, "the preset did not change");
+    ui.note_keys(0, 0);
+    assert!(gated_notes(&ui).is_empty());
+}
+
+#[test]
 fn a_change_of_octave_slot_or_algorithm_shows_a_toast() {
     let mod_algorithm_cc = LIVE_CC_SLOT_FIRST + 5;
     let mod_chorus = 32;

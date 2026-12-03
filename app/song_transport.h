@@ -27,6 +27,7 @@ extern "C" {
 #define SONG_T_PUNCH_PADS 6u
 
 #define SONG_T_RELEASE 0xffu
+#define SONG_T_JAM_ACCENT 0x80u
 #define SONG_T_NOWHERE 0xffu
 #define SONG_T_NEXT_NONE 0u
 #define SONG_T_NEXT_OF(entry) ((uint8_t)((entry) + 1u))
@@ -91,11 +92,12 @@ typedef struct {
                            uint32_t nlocks, uint32_t* ticket);
     int (*play_from)(void* ctx, uint32_t subtune, uint32_t order_pos);
     int (*draft)(void* ctx, uint32_t voice, uint32_t first, uint32_t n, const uint8_t* left,
-                 const uint8_t* right);
-    int (*held)(void* ctx, uint32_t voice, const uint8_t* locks, uint32_t n);
+                 const uint8_t* right, uint32_t loop_entry);
+    int (*held)(void* ctx, uint32_t voice, const uint8_t* locks, uint32_t n, uint8_t wave);
     int (*funktempo)(void* ctx, uint32_t left, uint32_t right);
     int (*punch)(void* ctx, uint32_t pads, uint32_t beat_calls);
     int (*queue)(void* ctx, uint32_t order_pos, uint32_t voice, uint32_t bar_rows);
+    void (*retune)(void* ctx, uint32_t voice, uint32_t note);
 } song_transport;
 
 #ifdef __cplusplus

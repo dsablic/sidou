@@ -42,7 +42,7 @@ typedef struct {
 enum {
     SONG_CMD_PLAY = 1, SONG_CMD_STOP, SONG_CMD_CONTINUE, SONG_CMD_MUTE, SONG_CMD_SHAPE,
     SONG_CMD_HANDOVER, SONG_CMD_JAM, SONG_CMD_EDIT, SONG_CMD_PERIOD, SONG_CMD_ALIGN,
-    SONG_CMD_DRAFT, SONG_CMD_HELD, SONG_CMD_FUNKTEMPO
+    SONG_CMD_DRAFT, SONG_CMD_HELD, SONG_CMD_FUNKTEMPO, SONG_CMD_JAM_RETUNE
 };
 
 #define SONG_PUNCH_MUTE (1u << 0)
@@ -54,8 +54,6 @@ enum {
 #define SONG_PUNCH_DIVE_STEPS 32u
 #define SONG_PUNCH_BEAT_MAX 0xffffu
 enum { SONG_STUTTER_OFF, SONG_STUTTER_HOLD, SONG_STUTTER_LEAVING };
-
-#define SONG_HELD_LOCKS (SONG_LOCK_PULSE + 1u)
 
 typedef struct {
     uint8_t kind;
@@ -139,6 +137,7 @@ typedef struct song_ctl {
     uint8_t armed, armed_now;
     uint8_t armed_rows, armed_voice, armed_lead;
     uint8_t jam[GT2_PLAY_CHANNELS][3];
+    uint8_t jam_retune[GT2_PLAY_CHANNELS];
     song_lock_set lock_next[GT2_PLAY_CHANNELS][2];
     volatile uint8_t lock_pub[GT2_PLAY_CHANNELS];
     volatile uint8_t row_seq[GT2_PLAY_CHANNELS];
@@ -146,6 +145,8 @@ typedef struct song_ctl {
     uint8_t row_ord[GT2_PLAY_CHANNELS];
     uint8_t lock_n[GT2_PLAY_CHANNELS];
     uint8_t lock_pin;
+    uint8_t held_wave[GT2_PLAY_CHANNELS];
+    uint8_t preview_accent_sustain;
     song_row_lock lock_cur[GT2_PLAY_CHANNELS][SONG_ROW_LOCKS];
     uint32_t lock_regs;
     uint32_t chance_seed, chance_n;
@@ -220,6 +221,7 @@ typedef struct song_ctl {
     uint32_t jam_instruments[2];
     uint32_t jam_seq[GT2_PLAY_CHANNELS];
     uint8_t jam_wait[GT2_PLAY_CHANNELS][3];
+    uint8_t jam_retune_wait[GT2_PLAY_CHANNELS];
     uint8_t jam_lo, jam_hi, jam_live, jam_release;
     uint8_t mute_user, mute_sent, digi_hold;
     uint8_t digi_any;
@@ -265,7 +267,9 @@ uint32_t song_ctl_queued(const song_ctl* sc);
 int song_ctl_mute(song_ctl* sc, uint32_t mask);
 int song_ctl_take(song_ctl* sc, uint32_t mask);
 int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr);
+void song_ctl_jam_retune(song_ctl* sc, uint32_t voice, uint32_t note);
 #define SONG_JAM_RELEASE 0xffu
+#define SONG_JAM_ACCENT 0x80u
 int song_ctl_audition(song_ctl* sc);
 int song_ctl_audition_end(song_ctl* sc);
 uint32_t song_ctl_shown_state(const song_ctl* sc);
@@ -286,8 +290,8 @@ void song_ctl_poll(song_ctl* sc, uint32_t flags);
 void song_ctl_commit(song_ctl* sc);
 uint32_t song_ctl_events(song_ctl* sc, song_event* out, uint32_t n);
 int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const uint8_t* left,
-                   const uint8_t* right);
-int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n);
+                   const uint8_t* right, uint32_t loop_entry);
+int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n, uint8_t wave);
 int song_ctl_funktempo(song_ctl* sc, uint32_t left, uint32_t right);
 int song_ctl_punch(song_ctl* sc, uint32_t pads, uint32_t beat_calls);
 
