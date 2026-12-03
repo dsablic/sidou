@@ -1237,7 +1237,12 @@ void views_encoder(views* v, panel* p, uint32_t enc, int32_t steps) {
         v->s.layers = 1;
     }
     if (!screen_input(&v->s, &e)) {
-        panel_encoder(p, v->l, enc, steps);
+        if (enc == PANEL_ENC_PRESETS && views_shows(v) == &live_view_view &&
+            !(e.held >> PANEL_BTN_EDIT & 1u)) {
+            panel_preview_preset(p, v->l, steps);
+        } else {
+            panel_encoder(p, v->l, enc, steps);
+        }
     }
 }
 

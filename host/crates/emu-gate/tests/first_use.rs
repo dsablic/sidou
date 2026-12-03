@@ -1623,6 +1623,45 @@ fn chance_dice_and_mutate_on_step_do_what_they_say() {
 }
 
 #[test]
+fn live_presets_replays_a_held_panel_key_on_the_new_preset() {
+    let Some(fw) = firmware("the held LIVE preset preview") else {
+        return;
+    };
+    let mut m = booted(&fw);
+    let live = ui_live(&mut m, &fw);
+    let starts = live + ilp32::live::note_ons as u32;
+    holding(&mut m, A4_KEY, |m| {
+        m.run_ms(350);
+        let before = chip_a_voice(m, &fw, 0);
+        assert_eq!((before.control & 0xf0, before.gate), (0x20, 1));
+        let first = record(m, 180);
+        let attacks = m.soc.read32(starts);
+
+        turn(m, PRESETS, 1);
+        m.run_ms(180);
+        let notes: Vec<_> = (0..3)
+            .map(|v| chip_a_voice(m, &fw, v))
+            .filter(|v| v.gate != 0)
+            .collect();
+        assert_eq!(
+            notes.len(),
+            1,
+            "the already held key sounds on the new preset"
+        );
+        assert_eq!(notes[0].control & 0xf0, 0x40, "PWM BASS took over");
+        assert_eq!(notes[0].freq, before.freq);
+        assert_eq!(m.soc.read32(starts), attacks + 1, "one fresh attack");
+        let second = record(m, 180);
+        assert!(rms(&first) > SILENT_RMS && rms(&second) > SILENT_RMS);
+        assert!(cents_off(pitch(&second), pitch(&first)).abs() < 15.0);
+    });
+    m.run_ms(120);
+    assert!((0..3).all(|v| chip_a_voice(&mut m, &fw, v).gate == 0));
+    turn(&mut m, PRESETS, -1);
+    assert!((0..3).all(|v| chip_a_voice(&mut m, &fw, v).gate == 0));
+}
+
+#[test]
 fn every_note_key_sounds_its_note_and_lights_while_held() {
     let Some(fw) = firmware("the first-use tests") else {
         return;

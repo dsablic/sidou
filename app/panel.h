@@ -57,6 +57,8 @@ extern "C" {
 
 typedef struct {
     uint8_t key_note[PANEL_NOTE_KEYS];
+    uint8_t key_order[PANEL_NOTE_KEYS];
+    uint8_t key_count;
     int16_t master_raw;
     int16_t master_shown;
     uint8_t master_follow;
@@ -115,6 +117,7 @@ void panel_quiet_keys(panel* p, live* l, uint32_t mask);
 void panel_buttons(panel* p, live* l, uint32_t pressed, uint32_t held);
 uint32_t panel_knob_param(const panel* p, const live* l, uint32_t held, uint32_t enc);
 uint32_t panel_lab_param(const live* l, uint32_t page, uint32_t k);
+void panel_preview_preset(const panel* p, live* l, int32_t steps);
 void panel_encoder(panel* p, live* l, uint32_t enc, int32_t steps);
 void panel_master(panel* p, live* l, int32_t raw);
 panel_leds panel_get_leds(const panel* p, const live* l, const panel_led_in* in);

@@ -10,6 +10,7 @@ void panel_init(panel* p) {
     for (uint32_t k = 0; k < PANEL_NOTE_KEYS; ++k) {
         p->key_note[k] = LIVE_NO_NOTE;
     }
+    p->key_count = 0u;
     p->master_raw = -1;
     p->master_shown = -1;
     p->master_follow = 0;
@@ -30,6 +31,15 @@ static void key_up(panel* p, live* l, uint32_t k) {
     live_note_off(l, p->key_note[k]);
     p->key_note[k] = LIVE_NO_NOTE;
     p->sounding ^= 1u << k;
+    for (uint32_t i = 0; i < p->key_count; ++i) {
+        if (p->key_order[i] == k) {
+            p->key_count--;
+            for (; i < p->key_count; ++i) {
+                p->key_order[i] = p->key_order[i + 1u];
+            }
+            break;
+        }
+    }
 }
 
 void panel_note_keys(panel* p, live* l, uint32_t down, uint32_t pressed) {
@@ -63,6 +73,7 @@ void panel_note_keys(panel* p, live* l, uint32_t down, uint32_t pressed) {
             if (n != LIVE_NO_NOTE) {
                 live_note_on(l, n, PANEL_VELOCITY);
                 p->key_note[k] = n;
+                p->key_order[p->key_count++] = (uint8_t)k;
                 p->sounding |= bit;
             }
         }
@@ -190,6 +201,17 @@ __attribute__((noinline, unused)) static void expert_turn(live* l, uint32_t para
 _Static_assert(LIVE_PARAM_BLEED - LIVE_PARAM_AGE + 1u == PANEL_ENC_K4 - PANEL_ENC_K1 + 1u &&
                    LIVE_PARAM_BLEED - LIVE_PARAM_AGE + 1u <= sizeof ((live*)0)->character,
                "the CHARACTER page's knobs are live's character fields, age first");
+
+void panel_preview_preset(const panel* p, live* l, int32_t steps) {
+    uint8_t loads = l->loads;
+    live_preset_step(l, steps, 0);
+    if (l->loads != loads) {
+        // The new preset allocates the same notes in the order the keys were pressed.
+        for (uint32_t i = 0; i < p->key_count; ++i) {
+            live_note_on(l, p->key_note[p->key_order[i]], PANEL_VELOCITY);
+        }
+    }
+}
 
 void panel_encoder(panel* p, live* l, uint32_t enc, int32_t steps) {
     uint32_t k = enc - PANEL_ENC_K1;
