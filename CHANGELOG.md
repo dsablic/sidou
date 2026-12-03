@@ -8,6 +8,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Live previews follow held keys.** STEP previews follow pitch, waveform and Accent's cutoff
+  and resonance edits as you make them. Accent sustain is set at the start of each note. The
+  TABLE ARP helper previews waveform and pitch edits and resumes the chosen loop when you leave
+  HOLD. Changing presets in LIVE or LAB plays the held keys with a fresh attack. With the song
+  stopped, instrument changes in INSTR, TRACKER with REC on, and STEP's keys 17–27 do the same.
+
 ## [2.1.0] - 2026-12-01
 
 For playing live: the next ORDER entry queued on the bar, copy and paste in STEP, a USB keyboard on the FM-1's own port (experimental), an update progress screen, and clearer FX, SCL, GLO and TRACKER.
