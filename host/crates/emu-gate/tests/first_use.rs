@@ -1628,11 +1628,27 @@ fn live_presets_replays_a_held_panel_key_on_the_new_preset() {
         return;
     };
     let mut m = booted(&fw);
-    let live = ui_live(&mut m, &fw);
+    check_held_preset_preview(&mut m, &fw);
+}
+
+#[test]
+fn lab_presets_replays_a_held_panel_key_on_the_new_preset() {
+    let Some(fw) = firmware("the held LAB preset preview") else {
+        return;
+    };
+    let mut m = booted(&fw);
+    press(&mut m, ENV);
+    m.run_ms(WIPE_MS);
+    assert_view(&mut m, &fw, "lab_view_view", "ENV opens LAB");
+    check_held_preset_preview(&mut m, &fw);
+}
+
+fn check_held_preset_preview(m: &mut Machine, fw: &Firmware) {
+    let live = ui_live(m, fw);
     let starts = live + ilp32::live::note_ons as u32;
-    holding(&mut m, A4_KEY, |m| {
+    holding(m, A4_KEY, |m| {
         m.run_ms(350);
-        let before = chip_a_voice(m, &fw, 0);
+        let before = chip_a_voice(m, fw, 0);
         assert_eq!((before.control & 0xf0, before.gate), (0x20, 1));
         let first = record(m, 180);
         let attacks = m.soc.read32(starts);
@@ -1640,7 +1656,7 @@ fn live_presets_replays_a_held_panel_key_on_the_new_preset() {
         turn(m, PRESETS, 1);
         m.run_ms(180);
         let notes: Vec<_> = (0..3)
-            .map(|v| chip_a_voice(m, &fw, v))
+            .map(|v| chip_a_voice(m, fw, v))
             .filter(|v| v.gate != 0)
             .collect();
         assert_eq!(
@@ -1656,9 +1672,9 @@ fn live_presets_replays_a_held_panel_key_on_the_new_preset() {
         assert!(cents_off(pitch(&second), pitch(&first)).abs() < 15.0);
     });
     m.run_ms(120);
-    assert!((0..3).all(|v| chip_a_voice(&mut m, &fw, v).gate == 0));
-    turn(&mut m, PRESETS, -1);
-    assert!((0..3).all(|v| chip_a_voice(&mut m, &fw, v).gate == 0));
+    assert!((0..3).all(|v| chip_a_voice(m, fw, v).gate == 0));
+    turn(m, PRESETS, -1);
+    assert!((0..3).all(|v| chip_a_voice(m, fw, v).gate == 0));
 }
 
 #[test]

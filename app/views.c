@@ -1237,12 +1237,15 @@ void views_encoder(views* v, panel* p, uint32_t enc, int32_t steps) {
         v->s.layers = 1;
     }
     if (!screen_input(&v->s, &e)) {
-        if (enc == PANEL_ENC_PRESETS && views_shows(v) == &live_view_view &&
-            !(e.held >> PANEL_BTN_EDIT & 1u)) {
-            panel_preview_preset(p, v->l, steps);
-        } else {
-            panel_encoder(p, v->l, enc, steps);
+        if (enc == PANEL_ENC_PRESETS && !(e.held >> PANEL_BTN_EDIT & 1u)) {
+            const view* top = views_shows(v);
+            if (top == &live_view_view ||
+                (top == &lab_view_view && v->lab.mode == LAB_VIEW_MODE_PAGES)) {
+                panel_preview_preset(p, v->l, steps);
+                return;
+            }
         }
+        panel_encoder(p, v->l, enc, steps);
     }
 }
 
