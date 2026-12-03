@@ -3506,6 +3506,9 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - A held STEP step plays its locks: its audition gives the same registers call for call as the
   sequencer playing the row; while held its locks stay over the rows the song plays, and at its
   release they go from the next call.
+- STEP's waveform SET travels with the held locks to the audio interrupt. With the song stopped,
+  the SID control write takes the SET waveform and the player's gate bit. The player's wavetable
+  keeps running, so clearing SET on the held step restores the instrument at its current position.
 
 ### Tests: the player on the device (emu-gate `tests/song.rs`)
 

@@ -1140,8 +1140,8 @@ static void st_retune(void* ctx, uint32_t voice, uint32_t note) {
     }
 }
 
-static int st_held(void* ctx, uint32_t voice, const uint8_t* locks, uint32_t n) {
-    return song_away ? 0 : song_ctl_held(ctx, voice, locks, n);
+static int st_held(void* ctx, uint32_t voice, const uint8_t* locks, uint32_t n, uint8_t wave) {
+    return song_away ? 0 : song_ctl_held(ctx, voice, locks, n, wave);
 }
 
 static int st_funktempo(void* ctx, uint32_t left, uint32_t right) {

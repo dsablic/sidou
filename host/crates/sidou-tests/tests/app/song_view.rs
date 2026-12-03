@@ -97,7 +97,13 @@ unsafe extern "C" fn punch(ctx: *mut c_void, pads: u32, beat_calls: u32) -> i32 
 unsafe extern "C" fn queue(ctx: *mut c_void, pos: u32, voice: u32, bar_rows: u32) -> i32 {
     fake(ctx).cmd(Call::Queue(pos, voice, bar_rows))
 }
-unsafe extern "C" fn held(ctx: *mut c_void, voice: u32, locks: *const u8, n: u32) -> i32 {
+unsafe extern "C" fn held(
+    ctx: *mut c_void,
+    voice: u32,
+    locks: *const u8,
+    n: u32,
+    _wave: u8,
+) -> i32 {
     let f = fake(ctx);
     if f.refuse {
         return 0;

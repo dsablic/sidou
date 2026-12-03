@@ -43,6 +43,13 @@ _Static_assert(SONG_DIGI_SAMPLES == SONG_DIGI_KINDS - 1u, "a built-in sample for
      1u << SONG_LOCK_ACCENT)
 #define IS_PLAYER_LOCK(param) ((PLAYER_LOCKS >> (param)) & 1u)
 
+static inline __attribute__((always_inline)) uint8_t audition_reg(const song_ctl* sc, uint32_t voice,
+                                                                uint32_t reg, uint8_t value) {
+    if (sc->audition && reg == voice * 7u + 4u && sc->held_wave[voice])
+        return (uint8_t)(sc->held_wave[voice] | (value & 1u));
+    return value;
+}
+
 static void song_sink(void* ctx, uint8_t reg, uint8_t value) {
     song_ctl* sc = ctx;
     sc->shadow[reg] = value;
@@ -51,24 +58,28 @@ static void song_sink(void* ctx, uint8_t reg, uint8_t value) {
         if ((((sc->mute | sc->taken) >> v) & 1u) ||
             (!sc->isr_playing && !((sc->player.jam_voices >> v) & 1u)))
             return;
+        value = audition_reg(sc, v, reg, value);
     }
     sid_write(sc->chip, reg, value);
 }
 
 static void song_rewrite(song_ctl* sc, sid* s) {
     for (uint32_t r = 0u; r < GT2_SID_REGS; r++) {
+        uint8_t value = sc->shadow[r];
         if (r < 21u) {
             uint32_t v = r / 7u;
             if ((((sc->mute | sc->taken) >> v) & 1u) ||
                 (!sc->isr_playing && !((sc->player.jam_voices >> v) & 1u)))
                 continue;
+            value = audition_reg(sc, v, r, value);
         }
-        sid_write(s, (uint8_t)r, sc->shadow[r]);
+        sid_write(s, (uint8_t)r, value);
     }
 }
 
 static void song_gate_off(song_ctl* sc, uint32_t v) {
-    sid_write(sc->chip, (uint8_t)(v * 7u + 4u), (uint8_t)(sc->shadow[v * 7u + 4u] & 0xfeu));
+    uint8_t reg = (uint8_t)(v * 7u + 4u);
+    sid_write(sc->chip, reg, audition_reg(sc, v, reg, (uint8_t)(sc->shadow[reg] & 0xfeu)));
 }
 
 static void song_set_gate_reset(song_ctl* sc, uint8_t g) {
@@ -90,7 +101,7 @@ static void song_voices(song_ctl* sc, uint8_t mute, uint8_t taken) {
         } else if (!(now & bit) && (was & bit) &&
                    (sc->isr_playing || ((sc->player.jam_voices >> v) & 1u))) {
             for (uint32_t r = v * 7u; r < v * 7u + 7u; r++)
-                sid_write(sc->chip, (uint8_t)r, sc->shadow[r]);
+                sid_write(sc->chip, (uint8_t)r, audition_reg(sc, v, r, sc->shadow[r]));
         }
     }
 }
@@ -113,6 +124,13 @@ __attribute__((noinline)) static void song_held(song_ctl* sc, const song_cmd* c)
     }
     sc->lock_n[ch] = (uint8_t)n;
     sc->lock_pin = (uint8_t)(n ? sc->lock_pin | 1u << ch : sc->lock_pin & ~(1u << ch));
+    if (sc->held_wave[ch] != c->c) {
+        sc->held_wave[ch] = c->c;
+        if (sc->audition) {
+            uint8_t reg = (uint8_t)(ch * 7u + 4u);
+            song_sink(sc, reg, sc->shadow[reg]);
+        }
+    }
 }
 
 static void copy_player(gt2_player* to, const gt2_player* from) {
@@ -580,8 +598,12 @@ static void song_lock_apply(song_ctl* sc) {
         mask |= punch_dive(sc, r, drop);
     uint32_t all = mask | sc->lock_regs;
     for (uint32_t g = 0u; all != 0u; g++, all >>= 1) {
-        if (all & 1u)
-            SIDOU_FAR(sid_write)(sc->chip, (uint8_t)g, ((mask >> g) & 1u) ? r[g] : sc->shadow[g]);
+        if (all & 1u) {
+            uint8_t value = ((mask >> g) & 1u) ? r[g] : sc->shadow[g];
+            if (sc->audition && g < 21u)
+                value = audition_reg(sc, g / 7u, g, value);
+            SIDOU_FAR(sid_write)(sc->chip, (uint8_t)g, value);
+        }
     }
     sc->lock_regs = mask;
 }
@@ -1162,7 +1184,7 @@ int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const 
     return 1;
 }
 
-int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n) {
+int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n, uint8_t wave) {
     if (ch >= GT2_PLAY_CHANNELS || n > SONG_HELD_LOCKS || room(sc) < 1u)
         return 0;
     song_cmd c;
@@ -1176,6 +1198,7 @@ int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n) {
         c.u.held[3u * i + 2u] = locks[3u * i + 2u];
     }
     c.b = (uint8_t)n;
+    c.c = (uint8_t)(wave & 0xf0u);
     push(sc, &c);
     return 1;
 }

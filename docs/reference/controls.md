@@ -324,7 +324,7 @@ HELD STEP frame (`HELD STEP 22`).
 | Step held + K1 | cutoff **LOCK** on that step: 32 of 2047 a detent, from the middle (1024) |
 | Step held + K2 | resonance LOCK, 0-15 |
 | Step held + K3 | pulse width LOCK, 64 of 4095 a detent from the middle (2048) |
-| Step held + K4 | waveform **SET**: OFF, TRI, SAW, PULSE, NOISE |
+| Step held + K4 | waveform **SET**: OFF, TRI, SAW, PULSE, NOISE. With the song stopped, the held preview follows the turn. OFF restores the instrument's waveform |
 | Step held + EDIT + K1-K4 | the character's LOCKs: age/heat, DAC, thump, bleed (0-127) |
 | Step held + ALGORITHM (EDIT or not) | the step's **chance** to play on each pass, 100 % (always) down to 0 in steps of 5; the popup says `CHANCE 75%`, the frame the number beside the note, the notch is yellow (it is a lock) |
 | Step held + FX | **SLIDE** on that step, on and off (toast `SLIDE ON`, `SLIDE OFF`; a lock: the yellow notch): the note's gate is held through the rows up to the next note, GoatTracker's hard restart skipped, and the next note glides from this pitch over 4 frames, as a 303's slide |

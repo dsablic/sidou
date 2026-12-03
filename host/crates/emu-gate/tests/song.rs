@@ -2348,6 +2348,77 @@ fn presets_retunes_a_held_step_without_restarting_its_envelope() {
 }
 
 #[test]
+fn the_step_waveform_set_is_heard_while_held_and_when_auditioned_again() {
+    let Some((_, fw)) = build_and_firmware("the held STEP waveform preview") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(
+        &mut m,
+        &fw,
+        &device_song(&sustained_saw_song().encode(), None),
+    );
+    press(&mut m, SEQ);
+    m.run_ms(200);
+    const WAVE_MASK: u8 = 0xf0;
+    const SAW: u8 = 0x20;
+
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        let (pitch, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!((control & WAVE_MASK, gate), (SAW, 1));
+        assert!(sustain > 0);
+
+        for wave in [0x10, SAW, 0x40, 0x80] {
+            m.turn(K4, 1);
+            for _ in 0..turn_time(1) + 60 {
+                m.run_ms(1);
+                let (freq, _, gate) = chip_a_voice(m, &fw, 0);
+                assert_eq!((freq, gate, level(m)), (pitch, 1, sustain));
+            }
+            assert_eq!(chip_a_voice(m, &fw, 0).1 & WAVE_MASK, wave);
+            assert_eq!(cell_of(&region_song(m, &fw), 0, 0)[2..], [7, wave | 1]);
+        }
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+
+    holding(&mut m, KEY0 + 1, |m| {
+        m.run_ms(150);
+        let (_, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(
+            (control & WAVE_MASK, gate),
+            (SAW, 1),
+            "the next step uses its own wave"
+        );
+    });
+    m.run_ms(100);
+
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(150);
+        let (_, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(
+            (control & WAVE_MASK, gate),
+            (0x80, 1),
+            "the stored SET is heard on re-press"
+        );
+        turn(m, K4, -4);
+        m.run_ms(100);
+        let (_, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(
+            (control & WAVE_MASK, gate),
+            (SAW, 1),
+            "OFF restores the instrument's wave"
+        );
+        assert_eq!(cell_of(&region_song(m, &fw), 0, 0)[2..], [0, 0]);
+    });
+}
+
+#[test]
 fn a_held_step_sounds_its_cutoff_lock_on_chip_a_only_while_held() {
     let Some((_, fw)) = build_and_firmware("the held step's audition") else {
         return;

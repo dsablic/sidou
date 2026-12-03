@@ -642,7 +642,7 @@ fn held(t: &mut Transport, ch: u32, locks: &[(u32, u32)]) {
         .flat_map(|&(p, v)| [p as u8, v as u8, (v >> 8) as u8])
         .collect();
     assert_eq!(
-        unsafe { song_ctl_held(&mut *t.sc, ch, bytes.as_ptr(), locks.len() as u32) },
+        unsafe { song_ctl_held(&mut *t.sc, ch, bytes.as_ptr(), locks.len() as u32, 0) },
         1
     );
 }

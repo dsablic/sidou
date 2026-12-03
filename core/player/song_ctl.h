@@ -147,6 +147,7 @@ typedef struct song_ctl {
     uint8_t row_ord[GT2_PLAY_CHANNELS];
     uint8_t lock_n[GT2_PLAY_CHANNELS];
     uint8_t lock_pin;
+    uint8_t held_wave[GT2_PLAY_CHANNELS];
     song_row_lock lock_cur[GT2_PLAY_CHANNELS][SONG_ROW_LOCKS];
     uint32_t lock_regs;
     uint32_t chance_seed, chance_n;
@@ -290,7 +291,7 @@ void song_ctl_commit(song_ctl* sc);
 uint32_t song_ctl_events(song_ctl* sc, song_event* out, uint32_t n);
 int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const uint8_t* left,
                    const uint8_t* right);
-int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n);
+int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n, uint8_t wave);
 int song_ctl_funktempo(song_ctl* sc, uint32_t left, uint32_t right);
 int song_ctl_punch(song_ctl* sc, uint32_t pads, uint32_t beat_calls);
 
