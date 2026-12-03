@@ -12,6 +12,15 @@ use crate::views::Ui;
 const PANEL_ENC_K2: u32 = SONG_PAGES_ENC_K2;
 const PANEL_ENC_PRESETS: u32 = SONG_PAGES_ENC_PRESETS;
 
+#[derive(Debug, PartialEq, Eq)]
+struct HeardDraft {
+    voice: u32,
+    first: u32,
+    left: Vec<u8>,
+    right: Vec<u8>,
+    loop_entry: u32,
+}
+
 #[derive(Default)]
 struct Queue {
     edit: Option<gt2_edit>,
@@ -20,7 +29,7 @@ struct Queue {
     guard: i32,
     refuse: bool,
     kinds: Vec<u8>,
-    drafts_heard: Vec<(u32, u32, Vec<u8>, Vec<u8>, u32)>,
+    drafts_heard: Vec<HeardDraft>,
 }
 
 unsafe extern "C" fn hear(
@@ -33,7 +42,7 @@ unsafe extern "C" fn hear(
     loop_entry: u32,
 ) -> i32 {
     let q = unsafe { &mut *ctx.cast::<Queue>() };
-    let (l, r) = if n == 0 {
+    let (left, right) = if n == 0 {
         (Vec::new(), Vec::new())
     } else {
         unsafe {
@@ -43,7 +52,13 @@ unsafe extern "C" fn hear(
             )
         }
     };
-    q.drafts_heard.push((voice, first, l, r, loop_entry));
+    q.drafts_heard.push(HeardDraft {
+        voice,
+        first,
+        left,
+        right,
+        loop_entry,
+    });
     1
 }
 
@@ -1690,33 +1705,52 @@ fn the_arp_helpers_draft_is_heard_until_it_closes_or_its_rows_are_written() {
         let mut l = [0u8; SONG_PAGES_ARP_ROWS as usize];
         let mut r = [0u8; SONG_PAGES_ARP_ROWS as usize];
         let n = unsafe { song_pages_arp_encode(a, 1, l.as_mut_ptr(), r.as_mut_ptr()) } as usize;
-        (l[..n].to_vec(), r[..n].to_vec())
+        HeardDraft {
+            voice: 0,
+            first: 1,
+            left: l[..n].to_vec(),
+            right: r[..n].to_vec(),
+            loop_entry: 5,
+        }
     };
-    let (l, r) = encoded(&h.p.arp_draft);
-    assert_eq!(h.q.drafts_heard, vec![(0, 1, l, r, 5)], "heard on open");
+    assert_eq!(
+        h.q.drafts_heard,
+        vec![encoded(&h.p.arp_draft)],
+        "heard on open"
+    );
     h.settle();
     assert_eq!(h.ui.small(2, 0, 13), "HEARING DRAFT");
     h.turn(PANEL_ENC_K2, 1);
     h.turn(PANEL_ENC_K3, 1);
     assert_eq!(h.q.drafts_heard.len(), 3, "each turn heard");
-    let (l, r) = encoded(&h.p.arp_draft);
-    assert_eq!(h.q.drafts_heard[2], (0, 1, l, r, 5));
-    h.turn(PANEL_ENC_K4, -1);
-    assert_eq!(h.q.drafts_heard.last().unwrap().4, 0, "HOLD has no entry");
-    h.turn(PANEL_ENC_K4, 2);
-    assert_eq!(h.q.drafts_heard.last().unwrap().4, 2, "resume at step 2");
+    assert_eq!(h.q.drafts_heard[2], encoded(&h.p.arp_draft));
     h.turn(PANEL_ENC_K4, -1);
     assert_eq!(
-        h.q.drafts_heard.last().unwrap().4,
+        h.q.drafts_heard.last().unwrap().loop_entry,
+        0,
+        "HOLD has no entry"
+    );
+    h.turn(PANEL_ENC_K4, 2);
+    assert_eq!(
+        h.q.drafts_heard.last().unwrap().loop_entry,
+        2,
+        "resume at step 2"
+    );
+    h.turn(PANEL_ENC_K4, -1);
+    assert_eq!(
+        h.q.drafts_heard.last().unwrap().loop_entry,
         5,
         "delayed step 1 entry"
     );
     h.turn(PANEL_ENC_K3, -2);
-    assert_eq!(h.q.drafts_heard.last().unwrap().4, 1, "step 1 at speed 1");
-    assert_eq!(unsafe { song_pages_arp_close(&mut *h.p) }, 1);
     assert_eq!(
-        h.q.drafts_heard.last().unwrap().2.len(),
-        0,
+        h.q.drafts_heard.last().unwrap().loop_entry,
+        1,
+        "step 1 at speed 1"
+    );
+    assert_eq!(unsafe { song_pages_arp_close(&mut *h.p) }, 1);
+    assert!(
+        h.q.drafts_heard.last().unwrap().left.is_empty(),
         "the draft goes"
     );
     assert_eq!(h.wave_rows(0, 6), vec![(0, 0); 6]);
@@ -1733,7 +1767,10 @@ fn the_arp_helpers_draft_is_heard_until_it_closes_or_its_rows_are_written() {
     h.ack_until_the_batch_is_written();
     unsafe { song_pages_poll(&mut *h.p) };
     assert_eq!(h.q.drafts_heard.len(), heard + 1);
-    assert_eq!(h.q.drafts_heard.last().unwrap().2.len(), 0, "then it goes");
+    assert!(
+        h.q.drafts_heard.last().unwrap().left.is_empty(),
+        "then it goes"
+    );
     assert_eq!(h.p.arp_heard, 0);
     assert_eq!(h.wave_rows(0, 1), [(0x41, 0)]);
 }
