@@ -1368,9 +1368,8 @@ static int input(screen* s, void* state, const screen_event* e) {
             st->touched = st->down;
             act(s, st, ACT_NOTE, &t, e->steps);
         } else if (!held) {
-            int32_t i = (int32_t)st->instr[sv->voice] + e->steps;
-            st->instr[sv->voice] = (uint8_t)(i < 1 ? 1 : i > (int32_t)GT2_MAX_INSTR ? (int32_t)GT2_MAX_INSTR : i);
-            sv->instr = st->instr[sv->voice];
+            song_view_select_instrument(sv, (int32_t)st->instr[sv->voice] + e->steps);
+            st->instr[sv->voice] = sv->instr;
             sv->instr_from_lab = 0;
         }
         return 1;

@@ -342,7 +342,7 @@ HELD STEP frame (`HELD STEP 22`).
 | EDIT + SCL held + a note key | the selected lane's **root**, the note DICE and MUTATE build on (a step key too: it toggles nothing then); the frame says `ROOT` and the note. The key sounds nothing and does not spoil the roll: letting SCL go still rolls, on the new root. Roots are not saved (C-3 when a song loads) |
 | EDIT + ENV | **SWEEP**: a filter sweep on the lane's pattern, GoatTracker's `C` command (FILTER CUTOFF) every second row from the first, `10` to `F0` or `F0` to `10` (the seed picks; toast `SWEEP UP` or `SWEEP DOWN`). A row that has a command keeps it; the sweep writes only empty command cells, one row a turn, and undo steps back one cell. It moves the filter of every voice routed through it (the instrument's filter table or a LOCK), as in GoatTracker |
 | EDIT + LFO | undoes the last cell edit, then redoes it (one step, as TRACKER's; the help card says E+LFO ONE UNDO); either finger may land first. Right after a paste it undoes the paste, rows and locks (once: there is no redo of a paste); any edit after the paste makes it the last cell edit again |
-| Keys 17-27 | audition, as in the other song views |
+| Keys 17-27 | audition the lane's instrument. With the song stopped, turning PRESETS while holding one of these keys plays the newly selected instrument with a fresh attack |
 | GLO + a step key | the mute or solo of the layer; no step toggles |
 
 **Two kinds, one meaning each.** A **SET** is GoatTracker's own `7XY` command written into the
