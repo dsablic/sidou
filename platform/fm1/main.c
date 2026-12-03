@@ -1127,6 +1127,19 @@ static int st_draft(void* ctx, uint32_t voice, uint32_t first, uint32_t n, const
     return song_away ? 0 : song_ctl_draft(ctx, voice, first, n, left, right);
 }
 
+static void st_retune(void* ctx, uint32_t voice, uint32_t note) {
+    if (!jam_held || song_away || (midi_object.owned && midi_object.target == 1u)) {
+        return;
+    }
+    if (jam_wait[0]) {
+        if (jam_wait[1] == voice) {
+            jam_wait[2] = (uint8_t)note;
+        }
+    } else {
+        song_ctl_jam_retune(ctx, voice, note);
+    }
+}
+
 static int st_held(void* ctx, uint32_t voice, const uint8_t* locks, uint32_t n) {
     return song_away ? 0 : song_ctl_held(ctx, voice, locks, n);
 }
@@ -1376,6 +1389,7 @@ static const song_transport song_binding = {
     .resume = st_resume,
     .mute = st_mute,
     .jam = st_jam,
+    .retune = st_retune,
     .status = st_status,
     .hold = st_hold,
     .align = st_align,

@@ -344,9 +344,10 @@ static void tick0_cmd(out* o, gt2_channel* c, uint32_t x, uint8_t cmd, uint8_t a
     }
 }
 
-static void set_note_freq(gt2_player* p, gt2_channel* c, uint8_t note) {
+static void set_note_freq(gt2_player* p, gt2_channel* c, uint8_t note, uint8_t relative) {
     uint32_t bit = 1u << (uint32_t)(c - p->chn);
     c->lastnote = note;
+    c->pitch_relative = relative;
     c->vibtime = 0u;
     p->unknown = 0u;
     c->freqlo = freq_byte(p, note, 0);
@@ -444,7 +445,7 @@ static void effect(gt2_player* p, gt2_channel* c, uint8_t eff, uint8_t y) {
         break;
     }
     if (found)
-        set_note_freq(p, c, c->note);
+        set_note_freq(p, c, c->note, 1u);
     else if (p->unknown)
         p->freq_unknown = (uint8_t)(p->freq_unknown | (1u << (uint32_t)(c - p->chn)));
 }
@@ -758,9 +759,10 @@ nowavechange: {
     a = (uint8_t)(right ^ 0x80u);
     if (a == 0u)
         goto wavedone;
-    if (a & 0x80u)
+    uint8_t relative = (uint8_t)(a >> 7);
+    if (relative)
         a = (uint8_t)((a + c->note) & 0x7fu);
-    set_note_freq(p, c, a);
+    set_note_freq(p, c, a, relative);
     goto done;
 }
 
@@ -980,6 +982,29 @@ void gt2_play_jam(gt2_player* p, uint32_t ch, uint8_t note, uint8_t instr, gt2_s
         c->instr = instr;
     c->newfx = 0u;
     note_start(&o, c, ch * 7u, (uint8_t)(note + NOTE));
+}
+
+static int32_t note_freq(uint32_t note) {
+    return gt2_freq_lo[note] | gt2_freq_hi[note] << 8;
+}
+
+void gt2_play_retune(gt2_player* p, uint32_t ch, uint8_t note, gt2_sid_fn sink, void* ctx) {
+    gt2_channel* c = &p->chn[ch];
+    uint32_t from = c->lastnote;
+    uint32_t to = (from + note - c->note) & 0x7fu;
+    c->note = note;
+    if (!c->pitch_relative || from >= GT2_NOTES || to >= GT2_NOTES)
+        return;
+    int32_t freq = (c->freqlo | c->freqhi << 8) + note_freq(to) - note_freq(from);
+    freq = freq < 0 ? 0 : freq > 0xffff ? 0xffff : freq;
+    c->lastnote = (uint8_t)to;
+    c->freqlo = (uint8_t)freq;
+    c->freqhi = (uint8_t)(freq >> 8);
+    uint32_t reg = ch * 7u;
+    p->regs[reg] = c->freqlo;
+    p->regs[reg + 1u] = c->freqhi;
+    sink(ctx, (uint8_t)reg, c->freqlo);
+    sink(ctx, (uint8_t)(reg + 1u), c->freqhi);
 }
 
 void gt2_play_draft(gt2_player* p, const gt2_draft* d) {

@@ -3369,6 +3369,11 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   as PLAY does. With no song played yet the analysis runs first, then a paused start; an audition
   after a stop, with chip A handed back meanwhile, takes chip A again and leaves the song where it
   stopped.
+- PRESETS retunes a held STEP audition through the song command ring. The main loop includes the
+  new note in the player's frequency range before sending it. The player moves the base note and
+  any sounding relative wavetable pitch in place, keeping the gate, envelope and table position.
+  A jam still waiting in the main loop takes the new pitch from its queue entry. Absolute
+  wavetable notes keep their own pitch.
 - `SONG_LOADING` ends in one of four states: a PLAY command (the song plays), a paused PLAY (an
   audition, no song played yet), chip A taken again for an audition of a stopped song, or chip A
   taken again and then CONTINUE.

@@ -712,19 +712,27 @@ static void wave_now(screen* s, step_view* st, const target* t, int32_t steps) {
 }
 
 static void note_now(screen* s, step_view* st, const target* t, int32_t steps) {
+    song_view* sv = st->sv;
     uint8_t cell[4];
     if (!read_cell(st, t, t->row, cell)) {
-        feedback(s, st->sv);
+        feedback(s, sv);
         return;
     }
     int32_t base = is_note(cell[0]) ? (int32_t)cell[0] - (int32_t)GT2_FIRSTNOTE
-                                    : (int32_t)st->sv->gen.root[t->voice];
+                                    : (int32_t)sv->gen.root[t->voice];
     base += steps;
     base = base < 0 ? 0 : base > (int32_t)GT2_NOTE_MAX ? (int32_t)GT2_NOTE_MAX : base;
     cell[0] = (uint8_t)(GT2_FIRSTNOTE + (uint32_t)base);
     cell[1] = cell[1] ? cell[1] : st->instr[t->voice];
-    st->sv->gen.root[t->voice] = (uint8_t)base;
-    (void)write_cell(s, st, t, t->row, cell);
+    sv->gen.root[t->voice] = (uint8_t)base;
+    if (write_cell(s, st, t, t->row, cell) && sv->t && sv->t->retune && !sv->jam_off &&
+        sv->jam_voice == t->voice && st->held != STEP_VIEW_NONE) {
+        target held;
+        if (target_of(st, st->held, &held) && held.voice == t->voice && held.pattern == t->pattern &&
+            held.row == t->row) {
+            sv->t->retune(sv->t->ctx, t->voice, (uint32_t)base);
+        }
+    }
 }
 
 static void unset_now(screen* s, step_view* st, const target* t) {

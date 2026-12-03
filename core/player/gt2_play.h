@@ -31,6 +31,7 @@ typedef struct {
     uint8_t ad, sr, gatetimer, lastnote;
     uint8_t orderpos;
     uint8_t ev_pending, ev_pattern, ev_row, ev_orderpos;
+    uint8_t pitch_relative;
     uint16_t skip[2];
     uint16_t encoding;
 } gt2_channel;
@@ -158,6 +159,7 @@ void gt2_play_frame(gt2_player* p, gt2_sid_fn sink, void* ctx);
 
 void gt2_play_jam(gt2_player* p, uint32_t ch, uint8_t note, uint8_t instr, gt2_sid_fn sink,
                   void* ctx);
+void gt2_play_retune(gt2_player* p, uint32_t ch, uint8_t note, gt2_sid_fn sink, void* ctx);
 
 void gt2_play_draft(gt2_player* p, const gt2_draft* d);
 

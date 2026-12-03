@@ -96,6 +96,7 @@ typedef struct {
     int (*funktempo)(void* ctx, uint32_t left, uint32_t right);
     int (*punch)(void* ctx, uint32_t pads, uint32_t beat_calls);
     int (*queue)(void* ctx, uint32_t order_pos, uint32_t voice, uint32_t bar_rows);
+    void (*retune)(void* ctx, uint32_t voice, uint32_t note);
 } song_transport;
 
 #ifdef __cplusplus

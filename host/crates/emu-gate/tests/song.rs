@@ -4,8 +4,8 @@
 mod common;
 
 use common::panel::{
-    chord, holding, press, select_menu_item, A4_KEY, ALGORITHM, ARP, ENV, GLO, HOME, K1, K2, K4,
-    KEY0, LFO, PLAY, REC, SELECT, SEQ, UI_WAIT_MS,
+    chord, holding, press, select_menu_item, turn_time, A4_KEY, ALGORITHM, ARP, ENV, GLO, HOME, K1,
+    K2, K4, KEY0, LFO, PLAY, PRESETS, REC, SELECT, SEQ, UI_WAIT_MS,
 };
 use common::*;
 use fm1_core::Bus;
@@ -2210,6 +2210,70 @@ fn the_arp_helpers_draft_plays_on_chip_a_before_save_and_home_takes_it_off_unwri
         .map(|i| m.soc.read8(region + i))
         .collect();
     assert!(before == after, "nothing written");
+}
+
+#[test]
+fn presets_retunes_a_held_step_without_restarting_its_envelope() {
+    use sidou_tests::song::SngSpec;
+
+    let Some((_, fw)) = build_and_firmware("the held STEP pitch preview") else {
+        return;
+    };
+    let mut spec = SngSpec::new();
+    let mut saw = [0; 25];
+    saw[GT2_INS_AD as usize] = 0x70;
+    saw[GT2_INS_SR as usize] = 0x84;
+    saw[GT2_INS_WAVE as usize] = 1;
+    saw[GT2_INS_FIRSTWAVE as usize] = 0x21;
+    spec.instr.push(saw);
+    spec.tables[0] = vec![(0x21, 0), (0xff, 0)];
+    spec.patterns[0].0[0] = [GT2_FIRSTNOTE as u8 + C3, 1, 0, 0];
+    let song = device_song(&spec.encode(), None);
+
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(&mut m, &fw, &song);
+    press(&mut m, SEQ);
+    m.run_ms(200);
+    holding(&mut m, KEY0, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        assert!(sustain > 0);
+        let (original, wave, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(gate, 1);
+        let original_hz = pitch(&record(m, 100));
+        assert!(original_hz > 100.0);
+
+        for (detents, semitones) in [(1, 1), (11, 12), (-12, 0)] {
+            let ratio = 2f64.powf(f64::from(semitones) / 12.0);
+            m.turn(PRESETS, detents);
+            let mut settled = false;
+            for _ in 0..turn_time(detents) + 40 {
+                m.run_ms(1);
+                let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+                assert_eq!((ctrl, gate, level(m)), (wave, 1, sustain));
+                settled |= (f64::from(freq) / f64::from(original) - ratio).abs() < 0.005;
+            }
+            assert!(settled, "the held oscillator did not retune to {ratio}x");
+            let heard = pitch(&record(m, 100));
+            assert!(
+                (heard / original_hz - ratio).abs() < 0.01,
+                "heard {heard} Hz"
+            );
+            assert_eq!(
+                cell_of(&region_song(m, &fw), 0, 0)[0],
+                GT2_FIRSTNOTE as u8 + C3 + semitones as u8
+            );
+        }
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+    assert_eq!(
+        cell_of(&region_song(&mut m, &fw), 0, 0),
+        spec.patterns[0].0[0]
+    );
 }
 
 #[test]

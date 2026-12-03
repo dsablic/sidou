@@ -186,6 +186,7 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
         sc->gliding = 0u;
         for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
             sc->jam[ch][0] = 0u;
+            sc->jam_retune[ch] = 0u;
             sc->glide_left[ch] = 0u;
             sc->lock_n[ch] = 0u;
             sc->row_pat[ch] = 0xffu;
@@ -211,6 +212,7 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
         sc->armed = 0u;
         sc->player.jam_voices = 0u;
         for (uint32_t v = 0u; v < GT2_PLAY_CHANNELS; v++) {
+            sc->jam_retune[v] = 0u;
             if (c->c && sc->jam[v][0] && sc->jam[v][1] != SONG_JAM_RELEASE)
                 cancel |= (uint8_t)(1u << v);
             if ((cancel >> v) & 1u)
@@ -268,10 +270,15 @@ static void song_apply(song_ctl* sc, const song_cmd* c) {
             sc->rem = 0u;
         }
         if (c->a < GT2_PLAY_CHANNELS) {
+            sc->jam_retune[c->a] = 0u;
             sc->jam[c->a][0] = 1u;
             sc->jam[c->a][1] = c->b;
             sc->jam[c->a][2] = c->c;
         }
+        break;
+    case SONG_CMD_JAM_RETUNE:
+        if (sc->audition)
+            sc->jam_retune[c->a] = (uint8_t)(c->b + 1u);
         break;
     case SONG_CMD_EDIT:
         gt2_edit_apply(sc->song, &c->u.edit);
@@ -604,9 +611,16 @@ void song_ctl_call(song_ctl* sc) {
     gt2_play_frame(&sc->player, song_sink, sc);
     sc->past_b7 |= sc->player.freq_unknown;
     song_push_events(sc);
-    for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++)
+    for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
+        if (sc->jam_retune[ch] && !sc->jam[ch][0] && !sc->player.chn[ch].newnote) {
+            if (sc->audition && ((sc->player.jam_voices >> ch) & 1u) &&
+                (sc->player.chn[ch].gate & 1u))
+                gt2_play_retune(&sc->player, ch, (uint8_t)(sc->jam_retune[ch] - 1u), song_sink, sc);
+            sc->jam_retune[ch] = 0u;
+        }
         if (sc->player.ev[ch].flags & GT2_EV_ROW)
             song_lock_row(sc, ch, &sc->player.ev[ch]);
+    }
     song_lock_apply(sc);
     sc->calls++;
     sc->next += sc->period.q;
@@ -830,6 +844,7 @@ static uint8_t cancel_jams(song_ctl* sc) {
         if (sc->jam_wait[ch][0] == 2u)
             mask |= (uint8_t)(1u << ch);
         sc->jam_wait[ch][0] = 0u;
+        sc->jam_retune_wait[ch] = 0u;
     }
     sc->jam_release = sc->jam_timed = 0u;
     return mask;
@@ -941,11 +956,22 @@ int song_ctl_take(song_ctl* sc, uint32_t mask) {
     return 1;
 }
 
+static void jam_include_note(song_ctl* sc, uint32_t note) {
+    if (note < sc->jam_lo)
+        sc->jam_lo = (uint8_t)note;
+    if (note > sc->jam_hi)
+        sc->jam_hi = (uint8_t)note;
+    sc->jam_live = 1u;
+    if (sc->bg_on)
+        sc->bg_dirty = 1u;
+}
+
 int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr) {
     if (voice >= GT2_PLAY_CHANNELS || (note > 95u && note != SONG_JAM_RELEASE) ||
         instr > GT2_MAX_INSTR)
         return 0;
     uint8_t bit = (uint8_t)(1u << voice);
+    sc->jam_retune_wait[voice] = 0u;
     if (note == SONG_JAM_RELEASE && sc->jam_wait[voice][0]) {
         if (!(sc->jam_release & bit))
             sc->jam_at[voice] = (sc->jam_timed & bit) ? sc->samples + sc->jam_at[voice]
@@ -974,13 +1000,7 @@ int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr) {
             return 0;
         if (used)
             sc->jam_instruments[used >> 5] |= 1u << (used & 31u);
-        if (note < sc->jam_lo)
-            sc->jam_lo = (uint8_t)note;
-        if (note > sc->jam_hi)
-            sc->jam_hi = (uint8_t)note;
-        sc->jam_live = 1u;
-        if (sc->bg_on)
-            sc->bg_dirty = 1u;
+        jam_include_note(sc, note);
         if (!ready) {
             sc->jam_wait[voice][0] = 1u;
             sc->jam_wait[voice][1] = (uint8_t)note;
@@ -999,6 +1019,17 @@ int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr) {
     c.c = (uint8_t)instr;
     push(sc, &c);
     return 1;
+}
+
+void song_ctl_jam_retune(song_ctl* sc, uint32_t voice, uint32_t note) {
+    if (voice >= GT2_PLAY_CHANNELS || note > GT2_NOTE_MAX || !sc->auditioning ||
+        ((sc->jam_release >> voice) & 1u))
+        return;
+    jam_include_note(sc, note);
+    if (sc->jam_wait[voice][0] == 1u)
+        sc->jam_wait[voice][1] = (uint8_t)note;
+    else
+        sc->jam_retune_wait[voice] = (uint8_t)(note + 1u);
 }
 
 uint32_t song_ctl_shown_state(const song_ctl* sc) {
@@ -1301,6 +1332,16 @@ static void poll_jams(song_ctl* sc) {
         c.c = wait[2];
         sc->jam_seq[ch] = push(sc, &c);
         wait[0] = 2u;
+    }
+    for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS && room(sc); ch++) {
+        if (sc->jam_retune_wait[ch]) {
+            song_cmd c;
+            cmd_init(&c, SONG_CMD_JAM_RETUNE);
+            c.a = (uint8_t)ch;
+            c.b = (uint8_t)(sc->jam_retune_wait[ch] - 1u);
+            push(sc, &c);
+            sc->jam_retune_wait[ch] = 0u;
+        }
     }
 }
 
