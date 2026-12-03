@@ -630,7 +630,7 @@ the song.
 | ALGORITHM | the number of steps, 1-8 (a new step copies the last) |
 | K1 / K2 | the step's offset over the played note: an octave / a semitone, -64 to +63 |
 | K3 | the speed: ticks a step lasts, 1-16 |
-| K4 | the loop step: where the arpeggio returns to after the last (1 loops all of it); **HOLD** plays the steps once and holds the last |
+| K4 | the loop step: where the arpeggio returns to after the last (1 loops all of it); **HOLD** plays the steps once and holds the last. Turning back to a numbered loop resumes at that step on a held key without restarting the note |
 | PRESETS | the waveform the rows carry: TRI, SAW, PULSE, NOISE, TRI+SAW, TRI+PUL, SAW+PUL, ALL 3 (the gate stays; a hand-made row's sync or ring bit stays too, and a byte the list lacks shows as hex until PRESETS picks one). Combined waveforms can be very quiet on 6581 profiles, and pulse combinations also depend on the instrument's pulse width |
 | SAVE | writes the rows and closes the helper (**ARP SAVED**); the keys play the draft until the rows are written, then the song's rows, which are now the same |
 | HOME | closes it without writing; the keys play the song's own rows again |

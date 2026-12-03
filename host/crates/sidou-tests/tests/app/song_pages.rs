@@ -20,7 +20,7 @@ struct Queue {
     guard: i32,
     refuse: bool,
     kinds: Vec<u8>,
-    drafts_heard: Vec<(u32, u32, Vec<u8>, Vec<u8>)>,
+    drafts_heard: Vec<(u32, u32, Vec<u8>, Vec<u8>, u32)>,
 }
 
 unsafe extern "C" fn hear(
@@ -30,6 +30,7 @@ unsafe extern "C" fn hear(
     n: u32,
     left: *const u8,
     right: *const u8,
+    loop_entry: u32,
 ) -> i32 {
     let q = unsafe { &mut *ctx.cast::<Queue>() };
     let (l, r) = if n == 0 {
@@ -42,7 +43,7 @@ unsafe extern "C" fn hear(
             )
         }
     };
-    q.drafts_heard.push((voice, first, l, r));
+    q.drafts_heard.push((voice, first, l, r, loop_entry));
     1
 }
 
@@ -1692,14 +1693,26 @@ fn the_arp_helpers_draft_is_heard_until_it_closes_or_its_rows_are_written() {
         (l[..n].to_vec(), r[..n].to_vec())
     };
     let (l, r) = encoded(&h.p.arp_draft);
-    assert_eq!(h.q.drafts_heard, vec![(0, 1, l, r)], "heard on open");
+    assert_eq!(h.q.drafts_heard, vec![(0, 1, l, r, 5)], "heard on open");
     h.settle();
     assert_eq!(h.ui.small(2, 0, 13), "HEARING DRAFT");
     h.turn(PANEL_ENC_K2, 1);
     h.turn(PANEL_ENC_K3, 1);
     assert_eq!(h.q.drafts_heard.len(), 3, "each turn heard");
     let (l, r) = encoded(&h.p.arp_draft);
-    assert_eq!(h.q.drafts_heard[2], (0, 1, l, r));
+    assert_eq!(h.q.drafts_heard[2], (0, 1, l, r, 5));
+    h.turn(PANEL_ENC_K4, -1);
+    assert_eq!(h.q.drafts_heard.last().unwrap().4, 0, "HOLD has no entry");
+    h.turn(PANEL_ENC_K4, 2);
+    assert_eq!(h.q.drafts_heard.last().unwrap().4, 2, "resume at step 2");
+    h.turn(PANEL_ENC_K4, -1);
+    assert_eq!(
+        h.q.drafts_heard.last().unwrap().4,
+        5,
+        "delayed step 1 entry"
+    );
+    h.turn(PANEL_ENC_K3, -2);
+    assert_eq!(h.q.drafts_heard.last().unwrap().4, 1, "step 1 at speed 1");
     assert_eq!(unsafe { song_pages_arp_close(&mut *h.p) }, 1);
     assert_eq!(
         h.q.drafts_heard.last().unwrap().2.len(),

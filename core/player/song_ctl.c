@@ -1156,7 +1156,7 @@ static void draft_fresh(song_ctl* sc, gt2_analysis* a) {
 }
 
 int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const uint8_t* left,
-                   const uint8_t* right) {
+                   const uint8_t* right, uint32_t loop_entry) {
     if (room(sc) < 1u)
         return 0;
     if (ch >= GT2_PLAY_CHANNELS || n == 0u || n > GT2_DRAFT_ROWS || first == 0u ||
@@ -1169,6 +1169,8 @@ int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const 
     c.u.draft.channel = (uint8_t)ch;
     c.u.draft.first = (uint8_t)first;
     c.u.draft.len = (uint8_t)n;
+    if (n > 1u && loop_entry - first < n - 1u)
+        c.u.draft.loop_entry = (uint8_t)loop_entry;
     for (uint32_t i = 0u; i < n; i++) {
         c.u.draft.rows[i] = left[i];
         c.u.draft.rows[i + GT2_DRAFT_ROWS] = right[i];

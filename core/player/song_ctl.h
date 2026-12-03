@@ -288,7 +288,7 @@ void song_ctl_poll(song_ctl* sc, uint32_t flags);
 void song_ctl_commit(song_ctl* sc);
 uint32_t song_ctl_events(song_ctl* sc, song_event* out, uint32_t n);
 int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const uint8_t* left,
-                   const uint8_t* right);
+                   const uint8_t* right, uint32_t loop_entry);
 int song_ctl_held(song_ctl* sc, uint32_t ch, const uint8_t* locks, uint32_t n, uint8_t wave);
 int song_ctl_funktempo(song_ctl* sc, uint32_t left, uint32_t right);
 int song_ctl_punch(song_ctl* sc, uint32_t pads, uint32_t beat_calls);

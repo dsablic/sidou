@@ -1045,6 +1045,13 @@ void gt2_play_draft(gt2_player* p, const gt2_draft* d, int wave_changed, gt2_sid
     }
     if (c->waveptr)
         return;
+    if (d->loop_entry) {
+        c->waveptr = d->loop_entry;
+        // Skip the wait on the old pitch so the entry sounds on the next player tick.
+        uint8_t row = d->rows[d->loop_entry - d->first];
+        c->wavetime = row < 0x10u ? row : 0u;
+        return;
+    }
     uint32_t end = d->len - 1u;
     uint32_t offset = d->rows[GT2_DRAFT_ROWS + end - 1u];
     if (d->rows[end] == LOOP && d->rows[GT2_DRAFT_ROWS + end] == 0u && offset < 0x80u)

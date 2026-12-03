@@ -1123,8 +1123,8 @@ static int st_jam(void* ctx, uint32_t voice, uint32_t note, uint32_t instr) {
 }
 
 static int st_draft(void* ctx, uint32_t voice, uint32_t first, uint32_t n, const uint8_t* left,
-                    const uint8_t* right) {
-    return song_away ? 0 : song_ctl_draft(ctx, voice, first, n, left, right);
+                    const uint8_t* right, uint32_t loop_entry) {
+    return song_away ? 0 : song_ctl_draft(ctx, voice, first, n, left, right, loop_entry);
 }
 
 static void st_retune(void* ctx, uint32_t voice, uint32_t note) {

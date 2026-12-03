@@ -3396,6 +3396,9 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   are.
 - PRESETS sends the new waveform to the voice auditioning the draft. The player updates the waveform
   bits in place, so loops made of delay rows pick up the change without running the first row again.
+- After HOLD, the draft supplies the row at which to resume looping. For a delayed loop starting at
+  step 1 this is the duplicate of step 1 before the jump. The player consumes the entry's delay on
+  its next tick and continues the table with the same gate.
 
 ### Parameter locks and chance
 

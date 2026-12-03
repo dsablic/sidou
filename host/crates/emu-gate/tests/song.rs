@@ -2350,6 +2350,71 @@ fn the_arp_helpers_hold_retunes_its_last_step_without_restarting_the_note() {
 }
 
 #[test]
+fn k4_resumes_a_held_arp_at_the_loop_step_without_retriggering() {
+    let Some((_, fw)) = build_and_firmware("the ARP helper resuming from HOLD") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(
+        &mut m,
+        &fw,
+        &device_song(&sustained_saw_song().encode(), None),
+    );
+    open_song_pages(&mut m, PAGES_TO_TABLE, 300);
+    turn(&mut m, SELECT, 3);
+    press(&mut m, ARP);
+    turn(&mut m, K4, -1);
+    assert_eq!(draft_of(&mut m, &fw), (0, 4, 5), "four steps, then HOLD");
+
+    holding(&mut m, A4_KEY, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        assert!(sustain > 0);
+        let (held, wave, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(gate, 1);
+
+        for (detents, wait_ms) in [(6, 1100), (-7, 300)] {
+            turn(m, K3, detents);
+            assert_eq!(chip_a_voice(m, &fw, 0), (held, wave, 1));
+            m.turn(K4, 1);
+            let mut heard = Vec::new();
+            for elapsed in (0..wait_ms).step_by(2) {
+                m.run_ms(2);
+                let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+                assert_eq!((ctrl, gate, level(m)), (wave, 1, sustain));
+                if heard.is_empty() && freq == held {
+                    continue;
+                }
+                if heard.is_empty() {
+                    assert!(elapsed < 100, "resume waited through the old step");
+                }
+                if heard.last() != Some(&freq) {
+                    heard.push(freq);
+                }
+                if heard.len() == 5 {
+                    break;
+                }
+            }
+            assert_eq!(heard.len(), 5, "the held arpeggio resumes and loops");
+            for (freq, semitones) in heard.into_iter().zip([0, 4, 7, 12, 0]) {
+                let expected = f64::from(held) * 2f64.powf(f64::from(semitones - 12) / 12.0);
+                assert!(freq.abs_diff(expected.round() as u32) <= 2);
+            }
+
+            turn(m, K4, -1);
+            m.run_ms(wait_ms);
+            assert_eq!(chip_a_voice(m, &fw, 0), (held, wave, 1));
+            assert_eq!(level(m), sustain);
+        }
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+}
+
+#[test]
 fn presets_retunes_a_held_step_without_restarting_its_envelope() {
     let Some((_, fw)) = build_and_firmware("the held STEP pitch preview") else {
         return;

@@ -121,7 +121,7 @@ typedef struct {
 #define GT2_DRAFT_OFF 0xffu
 typedef struct {
     _Alignas(4) uint8_t channel;
-    uint8_t first, len, pad;
+    uint8_t first, len, loop_entry;
     uint8_t rows[2u * GT2_DRAFT_ROWS];
 } gt2_draft;
 
