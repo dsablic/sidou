@@ -3394,6 +3394,8 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   original key and the final offset. It uses the full pitch table so the edit reaches the oscillator
   even when the new pitch needs the shape to widen. The gate and wavetable position stay where they
   are.
+- PRESETS sends the new waveform to the voice auditioning the draft. The player updates the waveform
+  bits in place, so loops made of delay rows pick up the change without running the first row again.
 
 ### Parameter locks and chance
 

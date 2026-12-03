@@ -1020,7 +1020,7 @@ void gt2_play_retune(gt2_player* p, uint32_t ch, uint8_t note, gt2_sid_fn sink, 
     retune_relative(p, ch, to, sink, ctx);
 }
 
-void gt2_play_draft(gt2_player* p, const gt2_draft* d, gt2_sid_fn sink, void* ctx) {
+void gt2_play_draft(gt2_player* p, const gt2_draft* d, int wave_changed, gt2_sid_fn sink, void* ctx) {
     p->draft = d;
     if (d->channel >= GT2_PLAY_CHANNELS || !p->shape) {
         p->draft_jam = p->draft_voice = 0u;
@@ -1032,8 +1032,18 @@ void gt2_play_draft(gt2_player* p, const gt2_draft* d, gt2_sid_fn sink, void* ct
     uint32_t w = (uint32_t)c->waveptr - d->first;
     if (w < GT2_DRAFT_ROWS && (w >= d->len || d->rows[w] == LOOP))
         c->waveptr = d->first;
-    if (!p->draft_voice || c->waveptr || c->newnote || !(c->gate & 1u) ||
+    if (!p->draft_voice || c->newnote || !(c->gate & 1u) ||
         !((p->jam_voices >> d->channel) & 1u) || d->len < 2u)
+        return;
+    uint8_t wave = d->rows[0];
+    if (wave_changed && wave >= 0x10u && wave < 0xe0u) {
+        uint8_t bits = (uint8_t)(wave & 0xf0u);
+        uint8_t reg = (uint8_t)(d->channel * 7u + 4u);
+        c->wave = (uint8_t)((c->wave & 0x0fu) | bits);
+        p->regs[reg] = (uint8_t)((p->regs[reg] & 0x0fu) | bits);
+        sink(ctx, reg, p->regs[reg]);
+    }
+    if (c->waveptr)
         return;
     uint32_t end = d->len - 1u;
     uint32_t offset = d->rows[GT2_DRAFT_ROWS + end - 1u];

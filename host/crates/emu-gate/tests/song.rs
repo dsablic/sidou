@@ -5,7 +5,7 @@ mod common;
 
 use common::panel::{
     chord, holding, press, select_menu_item, turn, turn_time, A4_KEY, ALGORITHM, ARP, ENV, GLO,
-    HOME, K1, K2, K4, KEY0, LFO, PLAY, PRESETS, REC, SELECT, SEQ, UI_WAIT_MS,
+    HOME, K1, K2, K3, K4, KEY0, LFO, PLAY, PRESETS, REC, SELECT, SEQ, UI_WAIT_MS,
 };
 use common::*;
 use fm1_core::Bus;
@@ -2222,6 +2222,62 @@ fn sustained_saw_song() -> SngSpec {
     spec.tables[0] = vec![(0x21, 0), (0xff, 0)];
     spec.patterns[0].0[0] = [GT2_FIRSTNOTE as u8 + C3, 1, 0, 0];
     spec
+}
+
+#[test]
+fn presets_changes_the_wave_of_a_held_arp_draft_without_restarting_it() {
+    let Some((_, fw)) = build_and_firmware("the ARP helper's waveform preview") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(
+        &mut m,
+        &fw,
+        &device_song(&sustained_saw_song().encode(), None),
+    );
+    open_song_pages(&mut m, PAGES_TO_TABLE, 300);
+    press(&mut m, ARP);
+    m.run_ms(200);
+    turn(&mut m, ALGORITHM, 1);
+    turn(&mut m, SELECT, 1);
+    turn(&mut m, K1, 1);
+    turn(&mut m, K3, 10);
+    turn(&mut m, K4, 1);
+    assert_eq!(
+        draft_of(&mut m, &fw),
+        (0, 1, 4),
+        "delayed loop back to step 1"
+    );
+
+    holding(&mut m, A4_KEY, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        assert!(sustain > 0);
+        let (original, control, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(
+            (control, gate),
+            (0x21, 1),
+            "the octave step is sounding as SAW"
+        );
+
+        turn(m, PRESETS, -1);
+        assert_eq!(chip_a_voice(m, &fw, 0), (original, 0x11, 1));
+        assert_eq!(level(m), sustain, "the turn kept the envelope");
+
+        let mut pitches = std::collections::BTreeSet::new();
+        for _ in 0..100 {
+            m.run_ms(5);
+            let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+            assert_eq!((ctrl, gate, level(m)), (0x11, 1, sustain));
+            pitches.insert(freq);
+        }
+        assert_eq!(pitches.len(), 2, "the octave loop keeps running");
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
 }
 
 #[test]

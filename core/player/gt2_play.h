@@ -162,7 +162,7 @@ void gt2_play_jam(gt2_player* p, uint32_t ch, uint8_t note, uint8_t instr, gt2_s
                   void* ctx);
 void gt2_play_retune(gt2_player* p, uint32_t ch, uint8_t note, gt2_sid_fn sink, void* ctx);
 
-void gt2_play_draft(gt2_player* p, const gt2_draft* d, gt2_sid_fn sink, void* ctx);
+void gt2_play_draft(gt2_player* p, const gt2_draft* d, int wave_changed, gt2_sid_fn sink, void* ctx);
 
 #ifdef __cplusplus
 }
