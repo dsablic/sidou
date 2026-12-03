@@ -99,7 +99,7 @@ __attribute__((noinline)) static void song_draft(song_ctl* sc, const song_cmd* c
     const uint32_t* from = (const uint32_t*)(const void*)&c->u.draft;
     for (uint32_t i = 0u; i < sizeof(gt2_draft) / 4u; i++)
         ((volatile uint32_t*)(void*)&sc->draft)[i] = from[i];
-    SIDOU_FAR(gt2_play_draft)(&sc->player, &sc->draft);
+    SIDOU_FAR(gt2_play_draft)(&sc->player, &sc->draft, song_sink, sc);
 }
 
 __attribute__((noinline)) static void song_held(song_ctl* sc, const song_cmd* c) {

@@ -301,6 +301,8 @@ static void tick0_cmd(out* o, gt2_channel* c, uint32_t x, uint8_t cmd, uint8_t a
         c->wave = a;
         break;
     case 8u:
+        if (p->draft_voice == x / 7u + 1u)
+            p->draft_voice = 0u;
         table_encoding(p, c, WAVE_ENCODING);
         c->waveptr = a;
         c->wavetime = 0u;
@@ -660,6 +662,8 @@ static void exec_channel(out* o, uint32_t ch) {
         sequencer(p, c, ch);
     c->gatetimer = ins_gatetimer(s, c->instr);
     if (c->newnote != 0u) {
+        if (p->draft_voice == ch + 1u)
+            p->draft_voice = 0u;
         const uint8_t* ins = instrument(s, c->instr);
         c->note = (uint8_t)(c->newnote - NOTE);
         c->fx = 0u;
@@ -695,6 +699,7 @@ static void exec_channel(out* o, uint32_t ch) {
         c->waveptr = ins[GT2_INS_WAVE];
         if (p->draft_jam && ch == p->draft->channel) {
             p->draft_jam = 0u;
+            p->draft_voice = (uint8_t)(ch + 1u);
             c->waveptr = p->draft->first;
         }
         if (p->shape->flags & GT2_PF_ALT) {
@@ -887,8 +892,11 @@ static void gate_events(gt2_player* p) {
         e->gate = g;
         if (g && !was)
             e->flags |= GT2_EV_GATE_ON;
-        if (!g && was)
+        if (!g && was) {
             e->flags |= GT2_EV_GATE_OFF;
+            if (p->draft_voice == ch + 1u)
+                p->draft_voice = 0u;
+        }
         p->gates = (uint8_t)((p->gates & ~(1u << ch)) | ((uint32_t)g << ch));
     }
 }
@@ -988,12 +996,10 @@ static int32_t note_freq(uint32_t note) {
     return gt2_freq_lo[note] | gt2_freq_hi[note] << 8;
 }
 
-void gt2_play_retune(gt2_player* p, uint32_t ch, uint8_t note, gt2_sid_fn sink, void* ctx) {
+static void retune_relative(gt2_player* p, uint32_t ch, uint32_t to, gt2_sid_fn sink, void* ctx) {
     gt2_channel* c = &p->chn[ch];
     uint32_t from = c->lastnote;
-    uint32_t to = (from + note - c->note) & 0x7fu;
-    c->note = note;
-    if (!c->pitch_relative || from >= GT2_NOTES || to >= GT2_NOTES)
+    if (!c->pitch_relative || from == to || from >= GT2_NOTES || to >= GT2_NOTES)
         return;
     int32_t freq = (c->freqlo | c->freqhi << 8) + note_freq(to) - note_freq(from);
     freq = freq < 0 ? 0 : freq > 0xffff ? 0xffff : freq;
@@ -1007,14 +1013,30 @@ void gt2_play_retune(gt2_player* p, uint32_t ch, uint8_t note, gt2_sid_fn sink, 
     sink(ctx, (uint8_t)(reg + 1u), c->freqhi);
 }
 
-void gt2_play_draft(gt2_player* p, const gt2_draft* d) {
+void gt2_play_retune(gt2_player* p, uint32_t ch, uint8_t note, gt2_sid_fn sink, void* ctx) {
+    gt2_channel* c = &p->chn[ch];
+    uint32_t to = (c->lastnote + (uint32_t)note - c->note) & 0x7fu;
+    c->note = note;
+    retune_relative(p, ch, to, sink, ctx);
+}
+
+void gt2_play_draft(gt2_player* p, const gt2_draft* d, gt2_sid_fn sink, void* ctx) {
     p->draft = d;
     if (d->channel >= GT2_PLAY_CHANNELS || !p->shape) {
-        p->draft_jam = 0u;
+        p->draft_jam = p->draft_voice = 0u;
         return;
     }
+    if (p->draft_voice != d->channel + 1u)
+        p->draft_voice = 0u;
     gt2_channel* c = &p->chn[d->channel];
     uint32_t w = (uint32_t)c->waveptr - d->first;
     if (w < GT2_DRAFT_ROWS && (w >= d->len || d->rows[w] == LOOP))
         c->waveptr = d->first;
+    if (!p->draft_voice || c->waveptr || c->newnote || !(c->gate & 1u) ||
+        !((p->jam_voices >> d->channel) & 1u) || d->len < 2u)
+        return;
+    uint32_t end = d->len - 1u;
+    uint32_t offset = d->rows[GT2_DRAFT_ROWS + end - 1u];
+    if (d->rows[end] == LOOP && d->rows[GT2_DRAFT_ROWS + end] == 0u && offset < 0x80u)
+        retune_relative(p, d->channel, (c->note + offset) & 0x7fu, sink, ctx);
 }

@@ -3390,6 +3390,10 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   notes count from 0) and the highest relative note. A fresh analysis reads the draft's rows and
   covers what they need; a draft wider than the shape sets a flag, and the shape is derived again
   before the next jam.
+- After a draft reaches HOLD, a pitch edit retunes the voice that started the draft, using its
+  original key and the final offset. It uses the full pitch table so the edit reaches the oscillator
+  even when the new pitch needs the shape to widen. The gate and wavetable position stay where they
+  are.
 
 ### Parameter locks and chance
 

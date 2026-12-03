@@ -4,13 +4,13 @@
 mod common;
 
 use common::panel::{
-    chord, holding, press, select_menu_item, turn_time, A4_KEY, ALGORITHM, ARP, ENV, GLO, HOME, K1,
-    K2, K4, KEY0, LFO, PLAY, PRESETS, REC, SELECT, SEQ, UI_WAIT_MS,
+    chord, holding, press, select_menu_item, turn, turn_time, A4_KEY, ALGORITHM, ARP, ENV, GLO,
+    HOME, K1, K2, K4, KEY0, LFO, PLAY, PRESETS, REC, SELECT, SEQ, UI_WAIT_MS,
 };
 use common::*;
 use fm1_core::Bus;
 use sidou_sys::*;
-use sidou_tests::song::Song;
+use sidou_tests::song::{SngSpec, Song};
 use sidou_tests::song_embed;
 
 const PLAY_MS: u64 = 10_000;
@@ -712,7 +712,7 @@ fn every_swing_level_moves_sidou_loops_offbeat_eighths_at_once_and_straight_brin
 #[test]
 fn every_swing_level_moves_a_sixteenth_songs_offbeat_sixteenths_at_once() {
     const OFFBEAT_SIXTEENTH: u8 = 1;
-    let mut spec = sidou_tests::song::SngSpec::new();
+    let mut spec = SngSpec::new();
     let mut ins = [0u8; 25];
     ins[..9].copy_from_slice(&[0x09, 0xa0, 1, 1, 0, 0, 0, 2, 0x09]);
     spec.instr = vec![ins];
@@ -2015,7 +2015,6 @@ fn the_play_led_is_dim_between_beats_and_lit_on_each_beat() {
 }
 
 fn kit_digi_song(every_row: bool) -> Song {
-    use sidou_tests::song::SngSpec;
     let kit = |d: u32| unsafe {
         std::mem::transmute::<gt2_kit_drum, [u8; 25]>(gt2_kit_instr[d as usize])
     };
@@ -2212,13 +2211,7 @@ fn the_arp_helpers_draft_plays_on_chip_a_before_save_and_home_takes_it_off_unwri
     assert!(before == after, "nothing written");
 }
 
-#[test]
-fn presets_retunes_a_held_step_without_restarting_its_envelope() {
-    use sidou_tests::song::SngSpec;
-
-    let Some((_, fw)) = build_and_firmware("the held STEP pitch preview") else {
-        return;
-    };
+fn sustained_saw_song() -> SngSpec {
     let mut spec = SngSpec::new();
     let mut saw = [0; 25];
     saw[GT2_INS_AD as usize] = 0x70;
@@ -2228,6 +2221,84 @@ fn presets_retunes_a_held_step_without_restarting_its_envelope() {
     spec.instr.push(saw);
     spec.tables[0] = vec![(0x21, 0), (0xff, 0)];
     spec.patterns[0].0[0] = [GT2_FIRSTNOTE as u8 + C3, 1, 0, 0];
+    spec
+}
+
+#[test]
+fn the_arp_helpers_hold_retunes_its_last_step_without_restarting_the_note() {
+    let Some((_, fw)) = build_and_firmware("the ARP helper's HOLD preview") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(
+        &mut m,
+        &fw,
+        &device_song(&sustained_saw_song().encode(), None),
+    );
+    open_song_pages(&mut m, PAGES_TO_TABLE, 300);
+    press(&mut m, ARP);
+    m.run_ms(200);
+    turn(&mut m, ALGORITHM, 1);
+    turn(&mut m, SELECT, 1);
+    turn(&mut m, K1, 1);
+    turn(&mut m, K4, -1);
+    assert_eq!(draft_of(&mut m, &fw), (0, 1, 3), "two steps, then HOLD");
+
+    holding(&mut m, A4_KEY, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        let (original, wave, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!(gate, 1);
+        assert!(sustain > 0);
+        let original_hz = pitch(&record(m, 100));
+        assert!(
+            (original_hz / 880.0 - 1.0).abs() < 0.01,
+            "heard {original_hz} Hz"
+        );
+
+        let mut current = original;
+        for (detents, semitones) in [(2, 2), (-2, 0)] {
+            let ratio = 2f64.powf(f64::from(semitones) / 12.0);
+            let want = (f64::from(original) * ratio).round() as u32;
+            m.turn(K2, detents);
+            for _ in 0..turn_time(detents) + 60 {
+                m.run_ms(1);
+                let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+                assert_eq!((ctrl, gate, level(m)), (wave, 1, sustain));
+                assert!(
+                    freq >= current.min(want) - 2 && freq <= current.max(want) + 2,
+                    "the arpeggio restarted: {freq} outside {current}..{want}"
+                );
+            }
+            let freq = chip_a_voice(m, &fw, 0).0;
+            assert!(
+                freq.abs_diff(want) <= 2,
+                "HOLD stayed at {freq}, expected {want}"
+            );
+            let heard = pitch(&record(m, 100));
+            assert!(
+                (heard / original_hz - ratio).abs() < 0.01,
+                "heard {heard} Hz"
+            );
+            current = freq;
+        }
+        turn(m, SELECT, -1);
+        turn(m, K2, 3);
+        assert_eq!(chip_a_voice(m, &fw, 0), (current, wave, 1));
+    });
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+}
+
+#[test]
+fn presets_retunes_a_held_step_without_restarting_its_envelope() {
+    let Some((_, fw)) = build_and_firmware("the held STEP pitch preview") else {
+        return;
+    };
+    let spec = sustained_saw_song();
     let song = device_song(&spec.encode(), None);
 
     let mut m = Machine::boot(&fw.image);
