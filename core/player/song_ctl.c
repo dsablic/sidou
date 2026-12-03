@@ -624,13 +624,23 @@ void song_ctl_call(song_ctl* sc) {
     for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
         if (sc->jam[ch][0] && !(frozen && sc->player.initsong)) {
             sc->jam[ch][0] = 0u;
+            gt2_channel* channel = &sc->player.chn[ch];
             if (sc->jam[ch][1] == SONG_JAM_RELEASE) {
-                sc->player.chn[ch].gate = 0xfeu;
+                channel->gate = 0xfeu;
+                if (frozen)
+                    channel->newnote = 0u;
                 continue;
             }
-            gt2_play_jam(&sc->player, ch, sc->jam[ch][1], sc->jam[ch][2], song_sink, sc);
-            if (frozen)
-                sc->player.chn[ch].counter = 1u;
+            uint8_t instr = sc->jam[ch][2];
+            int restart = frozen && instr && instr != channel->instr && (channel->gate & 1u) &&
+                          ((sc->player.jam_voices >> ch) & 1u);
+            gt2_play_jam(&sc->player, ch, sc->jam[ch][1], instr, song_sink, sc);
+            if (frozen) {
+                // Give an instrument change one gate-off tick before the new attack.
+                channel->counter = restart ? 2u : 1u;
+                if (restart)
+                    channel->gate = 0xfeu;
+            }
         }
     }
     sc->call_sample = sc->samples + sc->next;

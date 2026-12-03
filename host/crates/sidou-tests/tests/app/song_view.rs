@@ -740,6 +740,32 @@ fn a_key_in_a_song_view_jams_the_current_instrument_on_the_cursors_voice() {
 }
 
 #[test]
+fn instr_retries_the_latest_preview_on_the_same_note_until_the_key_is_released() {
+    let mut s = Song::playing(Some(sidou_tests::song::Song::device()));
+    to_song_view(&mut s.ui, "INSTR");
+    s.ui.note_keys(key(16), key(16));
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 1)]);
+    s.ui.press(PANEL_BTN_OCT_UP);
+    s.f.refuse = true;
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    assert!(s.calls().is_empty());
+    s.f.refuse = false;
+    s.ui.frame();
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 3)]);
+
+    s.f.refuse = true;
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    s.ui.note_keys(0, 0);
+    s.f.refuse = false;
+    s.ui.frame();
+    assert_eq!(s.calls(), [Call::Jam(0, SONG_T_RELEASE, 4)]);
+    s.ui.turn(PANEL_ENC_PRESETS, -1);
+    s.ui.frame();
+    assert!(s.calls().is_empty());
+}
+
+#[test]
 fn a_key_held_into_a_song_view_plays_on_and_a_jam_key_releases_outside() {
     let mut s = Song::new();
     s.ui.note_keys(key(10), key(10));

@@ -508,7 +508,11 @@ static int instr_input(screen* s, void* state, const screen_event* e) {
         return 1;
     }
     if (e->id == SONG_PAGES_ENC_PRESETS) {
-        sv->instr = (uint8_t)clamp((int32_t)sv->instr + e->steps, 1u, GT2_MAX_INSTR);
+        uint32_t instr = clamp((int32_t)sv->instr + e->steps, 1u, GT2_MAX_INSTR);
+        if (instr != sv->instr) {
+            sv->instr = (uint8_t)instr;
+            song_view_replay_instrument(sv);
+        }
         return 1;
     }
     if (e->id != PANEL_ENC_K1 && e->id != SONG_PAGES_ENC_K2)
@@ -1568,6 +1572,7 @@ static void leave(screen* s, void* state) {
     (void)s;
     song_pages* p = state;
     p->unbuilt = 0u;
+    p->sv->jam_replay = 0u;
     (void)song_pages_arp_close(p);
 }
 

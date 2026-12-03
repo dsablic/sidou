@@ -2225,6 +2225,65 @@ fn sustained_saw_song() -> SngSpec {
 }
 
 #[test]
+fn instr_presets_replays_a_held_key_with_the_new_instruments_attack() {
+    let Some((_, fw)) = build_and_firmware("the held INSTR preview") else {
+        return;
+    };
+    let mut spec = sustained_saw_song();
+    let mut triangle = spec.instr[0];
+    triangle[GT2_INS_AD as usize] = 0x90;
+    triangle[GT2_INS_WAVE as usize] = 3;
+    triangle[GT2_INS_FIRSTWAVE as usize] = 0x11;
+    spec.instr.push(triangle);
+    spec.tables[0].extend([(0x11, 0), (0xff, 0)]);
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    inject(&mut m, &fw, &device_song(&spec.encode(), None));
+    open_song_pages(&mut m, PAGES_TO_INSTR, 300);
+
+    holding(&mut m, A4_KEY, |m| {
+        m.run_ms(350);
+        let env = rendered_sid(m, &fw, 0) + ilp32::sid::env as u32;
+        let level = |m: &mut Machine| m.soc.read8(env + ilp32::sid_env::counter as u32);
+        let sustain = level(m);
+        let (pitch, wave, gate) = chip_a_voice(m, &fw, 0);
+        assert_eq!((wave, gate), (0x21, 1));
+        assert!(sustain > 0);
+
+        m.turn(PRESETS, 1);
+        let mut released = false;
+        let mut restarted = false;
+        for _ in 0..800 {
+            m.run_ms(1);
+            let (freq, ctrl, gate) = chip_a_voice(m, &fw, 0);
+            released |= gate == 0;
+            if ctrl == 0x11 && gate == 1 {
+                assert!(released, "the first instrument's gate went low");
+                assert_eq!(freq, pitch, "the same key started the new instrument");
+                assert_eq!(m.soc.read8(env + ilp32::sid_env::attack as u32), 9);
+                assert!(level(m) < sustain, "the new attack starts below sustain");
+                restarted = true;
+                break;
+            }
+        }
+        assert!(restarted, "PRESETS sounds an instrument unused by the song");
+    });
+    m.run_ms(100);
+    assert_eq!(
+        chip_a_voice(&mut m, &fw, 0).2,
+        0,
+        "the held key still releases it"
+    );
+    turn(&mut m, PRESETS, -1);
+    m.run_ms(300);
+    assert_eq!(
+        chip_a_voice(&mut m, &fw, 0).2,
+        0,
+        "browsing without a key is silent"
+    );
+}
+
+#[test]
 fn presets_changes_the_wave_of_a_held_arp_draft_without_restarting_it() {
     let Some((_, fw)) = build_and_firmware("the ARP helper's waveform preview") else {
         return;

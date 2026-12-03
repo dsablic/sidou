@@ -472,6 +472,24 @@ fn release_before_shape_preparation_finishes_follows_the_retained_note() {
 }
 
 #[test]
+fn release_during_an_instrument_change_cancels_the_new_attack() {
+    let mut song = fixture(true, false, 48);
+    let mut transport = Transport::new(&mut song);
+    assert!(transport.audition());
+    assert!(transport.run_until(300, |t| t.jam_ready() && t.calls() > 0));
+    assert!(transport.jam(0, 48, 1));
+    assert!(transport.run_until(100, |t| t.sc.shadow[4] & 1 != 0));
+
+    assert!(transport.jam(0, 48, 2));
+    assert!(transport.run_until(100, |t| {
+        t.sc.player.chn[0].newnote != 0 && t.sc.shadow[4] & 1 == 0
+    }));
+    assert!(transport.jam(0, SONG_JAM_RELEASE, 2));
+    assert!(transport.run_until(100, |t| t.sc.player.chn[0].newnote == 0));
+    assert_eq!(transport.sc.shadow[4] & 1, 0, "the second gate stays off");
+}
+
+#[test]
 fn ending_audition_cancels_a_retained_unsubmitted_note() {
     let mut song = fixture(false, true, 48);
     let mut transport = Transport::new(&mut song);
