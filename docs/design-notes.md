@@ -5707,6 +5707,9 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   pending panel change of the same parameter is dropped (the last change was MIDI's).
 - The caller looks locally before taking MIDI input and remotely right after it, once for a
   whole pass of input when nothing else changes a parameter meanwhile.
+- A look compares the first 42 parameters two at a time, as words: `seen` is word-aligned and
+  says so (`__builtin_assume_aligned`), or `-Oz` loads each pair as two halfwords and splices
+  them. Two looks a CC, so the map CC flood went from 4.97M/s to 4.79M/s of 5.0M (2026-12-04).
 - `midi_out_tick`, once per 10 ms tick, takes a local look, then sends what is pending with
   each parameter's value at that moment: at most one message per parameter per tick, the latest
   value winning, at most `MIDI_OUT_TICK_PACKETS` (16) packets a tick, round robin over the

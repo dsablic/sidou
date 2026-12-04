@@ -182,11 +182,12 @@ static int look(midi_out* o, const live* l, int remote) {
             }
         }
     }
+    const uint16_t* seen = __builtin_assume_aligned(o->seen, 4);
     for (uint32_t pair = 0; pair < LIVE_PARAM_EXPERT / 2u; ++pair) {
         uint32_t p = pair * 2u;
         uint32_t current, previous;
         __builtin_memcpy(&current, &now[p], sizeof current);
-        __builtin_memcpy(&previous, &o->seen[p], sizeof previous);
+        __builtin_memcpy(&previous, &seen[p], sizeof previous);
         if (current == previous) {
             continue;
         }
