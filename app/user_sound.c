@@ -8,6 +8,8 @@ _Static_assert(USER_SOUNDS == LIVE_SOUNDS, "live.h counts the same sounds");
 _Static_assert(USER_SOUNDS <= 16u, "live.sounds_valid is 16 bits");
 _Static_assert(USER_SOUND_FILE_BYTES <= STORE_FILE_SECTOR_DATA, "the file is one sector's");
 _Static_assert(LIVE_PRESET_SLOTS + USER_SOUNDS <= 255u, "the preset byte holds every sound");
+#define EDIT_NAME_AT 3u
+
 _Static_assert(USER_SOUND_EDIT_BYTES <= STORE_VALUE_MAX, "the edit fits a store value");
 
 enum { IDLE, BEGIN, WRITE, COMMIT };
@@ -258,9 +260,9 @@ uint8_t user_sound_preset_byte(const live* l) {
 uint32_t user_sound_edit_gather(const live* l, uint8_t* out) {
     out[0] = USER_SOUND_EDIT_VERSION;
     out[1] = user_sound_preset_byte(l);
-    memset(&out[3], 0, LAB_SOUND_NAME);
+    memset(&out[EDIT_NAME_AT], 0, LAB_SOUND_NAME);
     for (uint32_t i = 0; i < LAB_SOUND_NAME && l->base_name[i]; i++) {
-        out[3u + i] = (uint8_t)l->base_name[i];
+        out[EDIT_NAME_AT + i] = (uint8_t)l->base_name[i];
     }
     uint8_t* sound = &out[4u + LAB_SOUND_NAME];
     live_sound_get(l, sound);
@@ -286,6 +288,12 @@ int user_sound_edit_apply(live* l, const uint8_t* rec, uint32_t len) {
     live_sound_apply(l, s);
     if (!l->user_sound && l->preset == LIVE_PRESET_DICE) {
         live_sound_get(l, l->base);
+    }
+    char name[LAB_SOUND_NAME + 1u];
+    memcpy(name, &rec[EDIT_NAME_AT], LAB_SOUND_NAME);
+    name[LAB_SOUND_NAME] = 0;
+    if (name[0]) {
+        live_sound_set_name(l, name);
     }
     return 1;
 }
