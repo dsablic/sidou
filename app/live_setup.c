@@ -792,12 +792,16 @@ LIVE_COLD void live_sound_set_base(live* l, const uint8_t in[LAB_SOUND_BYTES], c
         memcpy(l->base, in, LAB_SOUND_BYTES);
     }
     if (name) {
-        uint32_t n = 0;
-        for (; name[n] && n < LAB_SOUND_NAME; n++) {
-            l->base_name[n] = name[n];
-        }
-        l->base_name[n] = 0;
+        live_sound_set_name(l, name);
     }
+}
+
+LIVE_COLD void live_sound_set_name(live* l, const char* name) {
+    uint32_t n = 0;
+    for (; name[n] && n < LAB_SOUND_NAME; n++) {
+        l->base_name[n] = name[n];
+    }
+    l->base_name[n] = 0;
 }
 
 const uint32_t live_ratio_q16[2 * LIVE_RATIO_SEMIS + 1] = {

@@ -617,6 +617,7 @@ void live_arp_realtime(live* l, uint8_t status);
 void live_sound_get(const live* l, uint8_t out[LAB_SOUND_BYTES]);
 void live_sound_apply(live* l, const uint8_t in[LAB_SOUND_BYTES]);
 void live_sound_set_base(live* l, const uint8_t in[LAB_SOUND_BYTES], const char* name);
+void live_sound_set_name(live* l, const char* name);
 void live_load_user(live* l, uint32_t n, const uint8_t sound[LAB_SOUND_BYTES], const char* name);
 void live_sound_detach(live* l, const char* name);
 

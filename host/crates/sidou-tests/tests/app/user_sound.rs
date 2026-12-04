@@ -425,6 +425,20 @@ fn the_edit_comes_back_after_a_power_cycle() {
 }
 
 #[test]
+fn a_pulled_sound_comes_back_with_its_name_after_a_power_cycle() {
+    let mut u = Unit::blank();
+    u.rig.preset_step(1);
+    let mut pulled = u.sound();
+    pulled[LAB_SOUND_RESONANCE as usize] ^= 1;
+    u.apply(&pulled);
+    unsafe { live_sound_set_base(&mut *u.rig.live, u.rig.live.base.as_ptr(), c"I05*".as_ptr()) };
+    u.ticks(SETTINGS_AND_EDIT_SAVED_MS);
+    let u = u.power_cycle();
+    assert_eq!(u.sound(), pulled);
+    assert_eq!(u.base_name(), "I05*", "the pulled sound's name, as LIVE shows it");
+}
+
+#[test]
 fn an_edit_with_a_layers_level_comes_back_after_a_power_cycle_whole() {
     let mut u = Unit::blank();
     u.rig.preset_step(1);
