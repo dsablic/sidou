@@ -574,6 +574,9 @@ started). A cut inside the write pass would have left a half-written app that bo
   run in the gated slices, `input.c`'s LEDs every 10 ms of the main loop; `lcd.c` and `input.c`
   are adapted from Felucca). Those two MIDI gates are the thin spot of any change that moves the
   boot's length: `fx_slots_init.c` passed them, `sid_dac.c` did not.
+- `sid_dac.c` at `-Oz` since the quality pass (2026-12-04): 1,376 bytes. With MIDI out's looks
+  cheaper (below, MIDI out) the map CC flood has 4 % to spare (4.79M/s of 5.0M) and both gates
+  pass, `link.rs`'s clock jitter included.
 
 ### Bluetooth MIDI (`SIDOU_BLE`)
 
@@ -1052,6 +1055,10 @@ started). A cut inside the write pass would have left a half-written app that bo
   default level, `-Os` and `-Oz`; under GCC 13's sanitizer at `-O2` and `-Oz`, five song test
   binaries pass (104 tests; `song_snapshot` does not link against GCC's sanitized runtime).
 - `gt2_song.c` stays at `-Os`: at `-Oz` four goldens would have to be regenerated for 384 bytes.
+- Looked at again in the quality pass (2026-12-04), with RULE 30 and STARS gone (two goldens
+  left, `live-c64` and `live-keys-b`): a test press that stays put whatever the boot's length would
+  have to line up the key, the audio's 128-frame blocks and the UI's 40 ms frames to the block. Not
+  worth 384 bytes; `gt2_song.c` stays at `-Os`.
 
 ## SID emulation
 
@@ -5707,6 +5714,9 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   pending panel change of the same parameter is dropped (the last change was MIDI's).
 - The caller looks locally before taking MIDI input and remotely right after it, once for a
   whole pass of input when nothing else changes a parameter meanwhile.
+- A look compares the first 42 parameters two at a time, as words: `seen` is word-aligned and
+  says so (`__builtin_assume_aligned`), or `-Oz` loads each pair as two halfwords and splices
+  them. Two looks a CC, so the map CC flood went from 4.97M/s to 4.79M/s of 5.0M (2026-12-04).
 - `midi_out_tick`, once per 10 ms tick, takes a local look, then sends what is pending with
   each parameter's value at that moment: at most one message per parameter per tick, the latest
   value winning, at most `MIDI_OUT_TICK_PACKETS` (16) packets a tick, round robin over the
