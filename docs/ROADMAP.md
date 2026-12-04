@@ -22,7 +22,6 @@ Sizes: S is under a day of work, M a few days, L more.
   noise, SELECT into RULE, STATUS idle, the MIDI floods, the USB drain), knob-curve follow-ups from
   the device sessions, and the two `-Oz` puzzles (`gt2_song.c`'s goldens, `fx_slots_init.c`'s
   timing). M-L.
-- **Small fixes**: the Live Link smoke test's HOME hold no longer depends on wall-clock timing.
 
 ## 1.x
 

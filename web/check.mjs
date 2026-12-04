@@ -715,7 +715,11 @@ try {
     const home = link.locator(".btn", { hasText: "HOME" });
     await home.hover();
     await link.mouse.down();
-    await link.waitForTimeout(700);
+    try {
+      await link.waitForFunction((held) => window.__midi.panels.filter((p) => p.held === held).length >= 3, 1 << 8, { timeout: 5_000 });
+    } catch {
+      fail(`HOME held did not go again while held: ${JSON.stringify(await link.evaluate(() => window.__midi.panels))}`);
+    }
     await link.mouse.up();
     await link.locator(".enc", { hasText: "K1" }).locator("button", { hasText: "+" }).click();
     await link.waitForTimeout(200);
