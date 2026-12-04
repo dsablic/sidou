@@ -435,7 +435,11 @@ fn a_pulled_sound_comes_back_with_its_name_after_a_power_cycle() {
     u.ticks(SETTINGS_AND_EDIT_SAVED_MS);
     let u = u.power_cycle();
     assert_eq!(u.sound(), pulled);
-    assert_eq!(u.base_name(), "I05*", "the pulled sound's name, as LIVE shows it");
+    assert_eq!(
+        u.base_name(),
+        "I05*",
+        "the pulled sound's name, as LIVE shows it"
+    );
 }
 
 #[test]
