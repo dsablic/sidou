@@ -9,8 +9,9 @@ use common::{assert_panel_setup, build_dir, peak, pitch, Machine};
 use fm1_core::Bus;
 use fm1_soc::usb::UsbEvent;
 use sidou_sys::{
-    GRID_CYAN, GRID_LIGHT_RED, GRID_WHITE, LDR_SCREEN_BAR_W, LDR_SCREEN_HEADLINE_SCALE,
-    LDR_SCREEN_HEADLINE_Y, LDR_SCREEN_TITLE_SCALE, LDR_SCREEN_TITLE_Y,
+    GRID_CYAN, GRID_LIGHT_RED, GRID_WHITE, INSTALL_GUARD_MAX_TRIES, INSTALL_GUARD_TRIES_AT,
+    INSTALL_GUARD_TRIES_MAGIC, LDR_SCREEN_BAR_W, LDR_SCREEN_HEADLINE_SCALE, LDR_SCREEN_HEADLINE_Y,
+    LDR_SCREEN_TITLE_SCALE, LDR_SCREEN_TITLE_Y,
 };
 use sidou_tests::loader_screen::{
     assert_line, assert_status, bar_lit, colour, line_reads, percent_shown, PERCENT_MAX,
@@ -36,6 +37,10 @@ const CORE_RESET: u32 = 1 << 4;
 const FLASH_OPS_PER_SECTOR: u32 = 1 + 16;
 const A4_KEY: u8 = common::panel::KEY0 + 16;
 const PLAY_MS: u64 = 900;
+const SECTOR: usize = 0x1000;
+const RAM_RECORD: u32 = 0x01C7_FD88;
+const RAM_RECORD_LEN: usize = 112;
+const GUARD_MS: u64 = 50;
 
 struct Update {
     package: Vec<u8>,
@@ -92,6 +97,51 @@ fn after_step_one(u: &Update) -> Vec<u8> {
 
 fn has_record(flash: &[u8]) -> bool {
     flash[RECORD + 6..RECORD + 8] == RECORD_MARK
+}
+
+fn cut_after_first_sector(u: &Update) -> Vec<u8> {
+    let mut flash = after_step_one(u);
+    let first = APP.start..APP.start + SECTOR;
+    flash[first.clone()].copy_from_slice(&u.flash_bin[first]);
+    flash
+}
+
+fn installed_with_record(u: &Update) -> Vec<u8> {
+    let mut flash = after_step_one(u);
+    flash[APP].copy_from_slice(&u.flash_bin[APP]);
+    flash
+}
+
+fn ram_record(m: &mut Machine) -> Vec<u8> {
+    (RAM_RECORD..RAM_RECORD + RAM_RECORD_LEN as u32)
+        .map(|a| m.soc.read8(a))
+        .collect()
+}
+
+fn assert_hands_back_to_the_loader(u: &Update, flash: &[u8]) -> Machine {
+    let mut m = Machine::boot_installed(&u.package, flash);
+    while m.soc.read32(PWR_CON) & CORE_RESET == 0 {
+        assert!(
+            m.ms() < GUARD_MS,
+            "SIDOU booted over an unfinished install instead of handing back to the loader"
+        );
+        m.run_cycles(PANEL_STEP_CYCLES);
+    }
+    assert!(
+        !m.soc.lcd.display_on,
+        "SIDOU's boot ran before the hand-over"
+    );
+    let ram = ram_record(&mut m);
+    assert_eq!(
+        &ram[..RECORD_LEN],
+        &flash[RECORD..RECORD + RECORD_LEN],
+        "the RAM record is not the flash record"
+    );
+    assert!(
+        ram[RECORD_LEN..].iter().all(|&b| b == 0),
+        "the RAM record's tail is not step 1's zeros"
+    );
+    m
 }
 
 fn power_on(flash: &[u8], u: &Update) -> Machine {
@@ -214,7 +264,15 @@ fn assert_installed(u: &Update, before: &[u8], after: &[u8]) {
 }
 
 fn assert_boots_and_plays(u: &Update, flash: &[u8]) {
+    assert_boots_and_plays_after_tries(u, flash, 0);
+}
+
+fn assert_boots_and_plays_after_tries(u: &Update, flash: &[u8], tries: u32) {
     let mut m = Machine::boot_installed(&u.package, flash);
+    if tries > 0 {
+        m.soc
+            .write32(INSTALL_GUARD_TRIES_AT, INSTALL_GUARD_TRIES_MAGIC | tries);
+    }
     m.key(A4_KEY, true);
     m.run_ms(PLAY_MS);
     let left = m.left();
@@ -299,6 +357,41 @@ fn an_install_cut_off_mid_write_waits_in_update_mode_and_the_next_install_finish
     let after = finish(&mut m, &served);
     assert_installed(&u, &before, &after);
     assert_boots_and_plays(&u, &after);
+}
+
+#[test]
+fn sidou_booted_over_a_cut_off_install_hands_back_to_the_loader_which_finishes_it() {
+    let Some(u) = update() else { return };
+    let before = cut_after_first_sector(&u);
+    let mut m = assert_hands_back_to_the_loader(&u, &before);
+    assert_eq!(
+        m.soc.read32(INSTALL_GUARD_TRIES_AT),
+        INSTALL_GUARD_TRIES_MAGIC | 1,
+        "the hand-over was not counted"
+    );
+    let mut m = power_on(&before, &u);
+    assert_waiting(&m);
+    let served = serve(&mut m, &u.image, LOADER_FINISH, LOADER_HOST_MS, |_| false);
+    let after = finish(&mut m, &served);
+    assert_installed(&u, &before, &after);
+    assert_boots_and_plays(&u, &after);
+}
+
+#[test]
+fn sidou_boots_over_a_record_that_is_not_an_install_s_or_after_the_guard_tried_enough() {
+    let Some(u) = update() else { return };
+    for (case, byte) in [
+        ("a damaged CRC", 0usize),
+        ("no mark", 6),
+        ("a damaged body", 40),
+    ] {
+        let mut flash = installed_with_record(&u);
+        flash[RECORD + byte] ^= 0x01;
+        println!("{case}");
+        assert_boots_and_plays(&u, &flash);
+    }
+    println!("the guard has tried {INSTALL_GUARD_MAX_TRIES} times");
+    assert_boots_and_plays_after_tries(&u, &installed_with_record(&u), INSTALL_GUARD_MAX_TRIES);
 }
 
 #[test]

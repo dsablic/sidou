@@ -11,7 +11,7 @@ target_link_libraries(fm1_hal_check PRIVATE fm1_hal)
 target_compile_options(fm1_hal_check PRIVATE $<$<COMPILE_LANGUAGE:C>:-Wall -Werror -Wno-unused-function>)
 
 set(t sidou_app)
-add_executable(${t} crt0.S main.c audio.c input.c lcd.c midi.c store_fm1.c ui.c libc_min.c build_options.c
+add_executable(${t} crt0.S install_guard.c main.c audio.c input.c lcd.c midi.c store_fm1.c ui.c libc_min.c build_options.c
     bsp/chip/fm1_isr.S
     bsp/chip/fm1_vec.S)
 set_target_properties(${t} PROPERTIES SUFFIX ".elf")
@@ -78,6 +78,7 @@ target_compile_options(${t} PRIVATE $<$<COMPILE_LANGUAGE:C>:-Wall -Wextra -Wshad
 option(SIDOU_USB_FIX "midi.c (the USB stack) with Felucca's build flags" ON)
 set_property(SOURCE midi.c APPEND PROPERTY COMPILE_OPTIONS -fdata-sections)
 set_property(SOURCE main.c APPEND PROPERTY COMPILE_OPTIONS -Os -mllvm -inline-threshold=225)
+set_property(SOURCE install_guard.c APPEND PROPERTY COMPILE_OPTIONS -Oz -fno-builtin -Wno-unused-function)
 if(SIDOU_USB_FIX)
     set_property(SOURCE midi.c APPEND PROPERTY COMPILE_OPTIONS -mcpu=generic -mno-fprev1 -Os)
 else()

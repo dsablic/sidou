@@ -7,26 +7,14 @@ why lives in [decision records](decisions/) and the how in [plans](plans/). What
 in [CHANGELOG.md](../CHANGELOG.md) and on the [releases page](https://github.com/dsablic/sidou/releases).
 Sizes: S is under a day of work, M a few days, L more.
 
-## Next: 2.1, live
-
-What the grooveboxes on the FM-1 have for playing live and SIDOU still lacks (the landscape check,
-2026-11-18; the owner agreed; 2.0 brought PUNCH's pads and a `.sid` tune's sounds in the Library):
-
-- **Copy and paste in STEP:** a lane's steps or a whole pattern, with their locks and ratchets.
-  JIANT has it. S.
-
-Watched, not planned: C64 speech (SAM, as EVILGENIUS has it; its licence is unclear) and a microSD
-card (felucca-bsp has one on the LCD's SPI; it would need a card fitted).
-
 ## Open from earlier releases
 
 - **SIDOU's own USB ID** (0x51D0): waits for pid.codes request #1341. The update loader stays
   Felucca's, byte for byte, on 0x1209:0x0002.
-- **An install cut off can't leave a half-written SIDOU**: on the owner's FM-1 a cut install
-  booted the app, not the loader (hardware-test §46). Write the app's first sector last (Skiff's
-  core) or into a second slot switched over at the end (felucca-bsp's `LDR_SLOT_SWITCH`, with the
-  flash plan's bigger app area); prove it with a cut inside the write pass, the rescue kit ready.
-  Also §46's open steps: back to V15/V16, the OCT- rescue, a first install from stock V15.
+- **An install cut off inside the write pass, on a real FM-1**: SIDOU's install guard hands a
+  cut-off install back to the update loader (proven in fm1-emu); hardware-test §52 proves it on
+  the device, with a real power-off and the rescue kit ready. Also §46's open steps: back to
+  V15/V16, the OCT- rescue, a first install from stock V15.
 - **The first-run tour on a real FM-1**: the one part of the device session not yet checked there.
 - **A watchdog reset and core 1**: whether the watchdog resets the second core with the chip,
   §42's optional item, not yet run on a unit (SIDOU holds core 1 first thing at every boot). S.
@@ -93,6 +81,8 @@ card (felucca-bsp has one on the LCD's SPI; it would need a card fitted).
 - **Layer mode.** Two sounds on one key. L; audio interrupt.
 - **FM-1 Live Link extras:** a tray app, a share link, iOS.
 - **RSID playback.** Not now (see below); revisit if there is demand.
+- **Watched, not planned:** C64 speech (SAM, as EVILGENIUS has it; its licence is unclear) and a
+  microSD card (felucca-bsp has one on the LCD's SPI; it would need a card fitted).
 
 ## Not doing
 

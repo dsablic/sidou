@@ -288,7 +288,7 @@ fn main() {
                 "SCENE_.*|scene_.*|CHIP_VIEW_.*|chip_view_.*|CHIP_MIX_.*|CHIP_SPREAD_.*|MASTER_.*|",
                 "TAIL_.*|THUMP_OUT_.*|UI_SOUND_.*|KEYS_ROUTE_.*|SYSEX_.*|HELP_.*|help_.*|",
                 "demo_song_.*|gt2_kit_.*|gt2_freq_.*|song_view_.*|song_pages_.*|STORE_.*|SAVE_KEY_.*|SETTINGS_.*|step_view_.*|STEP_VIEW_.*|step_clip_.*|STEP_CLIP_.*|tracker_view_.*|TRACKER_VIEW_.*|",
-                "USER_PROFILE.*|user_profile.*|USER_SOUND.*|THEME_.*|theme_.*|GLOW_.*|glow_.*|SID_VIEW_.*|SID_T_.*|sid_view_.*|LAB_.*|lab_.*|LINK_.*|MULTI_.*|PATCH_JSON_.*|PATCH_LEVEL_.*|BLE_.*|ART_PACK_.*|art_pack_.*|PUNCH_.*|punch_.*|LDR_SCREEN_.*|ldr_screen_.*",
+                "USER_PROFILE.*|user_profile.*|USER_SOUND.*|THEME_.*|theme_.*|GLOW_.*|glow_.*|SID_VIEW_.*|SID_T_.*|sid_view_.*|LAB_.*|lab_.*|LINK_.*|MULTI_.*|PATCH_JSON_.*|PATCH_LEVEL_.*|BLE_.*|ART_PACK_.*|art_pack_.*|PUNCH_.*|punch_.*|LDR_SCREEN_.*|ldr_screen_.*|INSTALL_GUARD_.*",
             ),
         )
         .blocklist_item(HEADER_PRIVATE_TABLES)

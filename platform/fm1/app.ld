@@ -11,7 +11,7 @@ MEMORY
 }
 SECTIONS
 {
-    .entry : { KEEP(*(.text.crt0)) . = ALIGN(16); } > XIP
+    .entry : { KEEP(*(.text.crt0)) KEEP(*install_guard.c.obj(.text .text.*)) . = ALIGN(16); } > XIP
     .ram_text : {
         _rt_start = .;
         KEEP(*(.ram_text*))
@@ -115,6 +115,7 @@ SECTIONS
 }
 ASSERT(_start == ORIGIN(XIP), "app.ld: crt0's _start must be the image's first byte (the SPL enters there)")
 ASSERT(ADDR(.entry) == ORIGIN(XIP), "app.ld: .entry must be the image's start")
+ASSERT(ADDR(.entry) + SIZEOF(.entry) <= 0x02001000, "app.ld: .entry (crt0 and the install guard) must stay in the app's first flash sector, which the loader writes first")
 ASSERT(LOADADDR(.ram_text) == ADDR(.entry) + SIZEOF(.entry), "app.ld: .ram_text must load right after .entry")
 ASSERT(ADDR(.text) == LOADADDR(.ram_text) + SIZEOF(.ram_text), "app.ld: .text must follow .ram_text's image")
 ASSERT(LOADADDR(.data) == ADDR(.text) + SIZEOF(.text), "app.ld: .data must load right after .text")
