@@ -19,5 +19,6 @@ _start:
 	[r3 + 0x30] = r1
 	sp = _ustack_top
 	ssp = _sstack_top
+	call install_guard
 	call fm1_cstart
 	goto .
