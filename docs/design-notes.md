@@ -265,6 +265,43 @@ every power-on after a cut-off one) draws its own screen; its core is Felucca 1.
 - **Failure codes** are `ldr_session`'s own (-3 to -14, -41 to -44; the core's header comment),
   shown as "ERROR -14"; the loader stays in its loop for the installer to try again.
 
+### Install cut guard
+
+[The plan's design](plans/2026-12-04-install-cut-guard-design.md). An install writes the app area
+in place, from 0x4000 up; every FM-1 loader counts on the SPL running the staged loader again at
+power-on while the update record (0xE4F00) is in flash. On the owner's FM-1 (hardware-test.md
+section 46) an install cut off came back running SIDOU, and SIDOU's boot then erased the staging
+and its record (`ota_boot_cleanup`, Felucca's: a running app means the update finished or never
+started). A cut inside the write pass would have left a half-written app that boots.
+
+- **The app guards the install** (`install_guard.c`), from `crt0.S` before `fm1_cstart`: with a
+  valid record in flash (the mark `AT`, its CRC16 over bytes 2..79, non-zero) it copies it into
+  the RAM record (80 bytes, then step 1's zeros to 112) and resets the core. The RAM record is the
+  hand-over the SPL is known to honour: step 1 uses it for every install. The loader, its budget
+  and every vendored file are unchanged.
+- **It runs from the app's first flash sector alone**, the one the loader writes first: once any
+  later sector has changed, the new package's guard is there. `app.ld` puts the whole object in
+  `.entry` and fails the build if `.entry` ends past 0x02001000 (the sector at 0x4000); it builds
+  at `-Oz` with `-fno-builtin`, so no copy loop becomes a `memcpy` outside it. `update.rs` boots
+  an app whose sectors past the first are garbage: the guard must hand over before any of them
+  runs. 528 bytes of `.entry`, 464 more in the image.
+- **Its own copies of three helpers.** The window is `fl_plain_window_init` without its closing
+  `sti` (the guard runs with interrupts off, before their setup; `fm1_cstart` sets the window up
+  again); the CRC16 is `ota_crc16`'s (poly 0x1021, init 0), which lives in `src/ota.c`'s unit,
+  outside the sector. `#define used` around `fm1_flash.h` is the loader's hook (decision 0013):
+  the header's `RAMFN` functions would otherwise be kept in this unit as second copies.
+- **No reset loop.** A word at 0x01C7FDF8, the boot mailbox's first byte past the RAM record,
+  counts the hand-overs (`INSTALL_GUARD_TRIES_MAGIC` in its upper bits). After three with no
+  SIDOU boot between them (a loader the SPL does not run) the guard lets SIDOU start: a
+  half-written one ends in the bootguard's UBOOT, the rescue route. `fm1_cstart`'s
+  `fm1_mailbox_clear` zeroes the count at every boot past the guard; a cold power-on has none.
+- **Not covered:** a cut inside the first sector's own erase or program (tens of milliseconds):
+  the OCT- rescue.
+- **Looked at and not taken:** the first sector written last (a fork of the vendored
+  `ldr_core.c`, inside its 190 bytes of headroom, still needing the SPL to act on a half-written
+  app); felucca-bsp's `LDR_SLOT_SWITCH`, which is not a second slot (it clears what an app of
+  another size left above its area).
+
 ### Audio
 
 - `platform/fm1/audio.h` sets `AUDIO_SAMPLE_RATE` to 44118 Hz (not 44100): the I2S frame rate,

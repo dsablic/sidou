@@ -39,19 +39,19 @@ step 1 writes it at 0x01C7FD88 and resets, and the SPL runs the staged loader.
    `fl_plain_window_init` does), a CRC16, the inline `fm1_enter_update`. An `app.ld` assert fails
    the build if `.entry` reaches past the app's first 4 KiB sector. The loader writes that sector
    first, so once any later sector has changed, the new package's guard is in place.
-3. It reads the record at 0xE4F00 (the mark `AT` at +6, its CRC16 over bytes 2..79) and the
-   staged loader's `LOADER.BIN` head at 0xE0000 (its CRC16, loaded at 0x01C0A800): the checks the
-   SPL would make.
-4. Both valid: the install did not finish. The guard copies the record into the RAM record and
-   resets the core; the SPL runs the loader, which shows UPDATE MODE, and the installer resumes
+3. It reads the record at 0xE4F00 (the mark `AT` at +6, its CRC16 over bytes 2..79).
+4. Valid: the install did not finish. The guard copies the record into the RAM record (80 bytes,
+   then step 1's zeros) and resets the core; the SPL runs the loader, which shows UPDATE MODE, and the installer resumes
    (sectors already written are skipped).
 5. Otherwise it returns and SIDOU boots as today; `ota_boot_cleanup` still clears a staged loader
    without a record.
 
-**No reset loop.** The loader clears the RAM record first thing (`ldr_cstart`). A boot that
-finds the guard's own record still in RAM means the SPL did not run the loader: the guard gives
-up for that boot and SIDOU starts (a half-written one ends in bootguard's UBOOT, the rescue
-route). A cold power-on has no RAM record, so the guard always gets its one try.
+**No reset loop.** A try counter at 0x01C7FDF8 (the boot mailbox's first word past the RAM
+record) counts the hand-overs; after three with no SIDOU boot between them the guard lets SIDOU
+start (a half-written one ends in the bootguard's UBOOT, the rescue route). `fm1_cstart` zeroes
+the mailbox, so every boot past the guard resets the count, and a cold power-on has none. (The
+first idea, giving up when the guard's own record is still in RAM, rested on the SPL leaving the
+RAM record alone when it does not run the loader, which nothing shows.)
 
 **Cost.** A few hundred bytes of flash. The loader, its 7,936-byte budget and every vendored file
 stay as they are.
@@ -66,8 +66,8 @@ Test first, in fm1-emu (`emu-gate` `update.rs`):
 - After a cut mid-write, power on as the owner's FM-1 did: the app boots from the cut flash. It
   hands over before its main loop (the RAM record written, a core reset); the loader then resumes
   and finishes; SIDOU boots and plays A4.
-- No record: SIDOU boots. A damaged record or staged loader: ignored, SIDOU boots. The guard's
-  record already in RAM: the guard gives up, SIDOU boots.
+- A damaged record (its CRC, its mark, its body): SIDOU boots. Three hand-overs counted: the
+  guard gives up, SIDOU boots.
 - The existing cut test (the SPL resuming the loader itself) stays.
 
 ## On the device
@@ -75,3 +75,6 @@ Test first, in fm1-emu (`emu-gate` `update.rs`):
 Hardware-test §46's cut step again, each step with the owner's yes and the rescue kit ready: a
 different package, cut inside the write pass by a real power-off (the battery too, not only the
 cable). Pass: UPDATE MODE at power-on, the same install finishes, SIDOU boots.
+
+The staged loader's own head is not checked: a record without a loader the SPL can run costs
+three resets, then SIDOU starts and `ota_boot_cleanup` clears the staging.

@@ -3709,6 +3709,30 @@ Set up: `build/fm1rel/sidou-2.1.0.fwsc` from the release branch, from a fresh bu
   ABOUT says 2.1.0. *Result:* Passed 2026-12-01: "done: the FM-1 runs FM-1_964"; ABOUT 2.1.0
   (the owner).
 
+## 52. An install cut off inside the write pass
+
+What it decides: that SIDOU's install guard (design notes, "Install cut guard") brings the update
+loader back on the FM-1 after an install cut off while it rewrites the app, now that §46 showed
+the SPL boots SIDOU after such a cut. fm1-emu proves that SIDOU booted from flash whose sectors
+past the first are garbage hands over to the loader before any of them runs, that the loader
+then finishes the install, that a damaged record leaves SIDOU booting, and that after three
+hand-overs SIDOU starts (`emu-gate` `update.rs`); the real SPL, the battery and the flash chips
+are the device's. Every step waits for the owner's yes.
+
+Set up: a package from the branch with the guard installed first (`tools/preflash` PASS), and a
+second package that differs from it across the app area (another build, so the loader really
+rewrites sectors); the recovery route ready ([section 0](#0-before-you-start-recovery)).
+
+- [ ] **Cut inside the write pass:** install the second package with Felucca 1.6.1's installer
+  and, once the screen says WRITING and the bar passes about a third, switch the FM-1 off (the
+  power switch: the battery keeps it on without the cable). Pass: at power-on the screen shows
+  UPDATE MODE, not SIDOU and not a dark unit. *Result:*
+- [ ] **Finish it:** run the same install again. Pass: CHECKING, WRITING to 100 %, SIDOU boots,
+  ABOUT shows the second package. *Result:*
+- [ ] **Unplug only:** the same with the USB cable pulled during WRITING and the unit left on.
+  Pass: the screen shows UPDATE FAILED or stays on WRITING; after a power cycle UPDATE MODE;
+  the install run again finishes. *Result:*
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3765,3 +3789,4 @@ Set up: `build/fm1rel/sidou-2.1.0.fwsc` from the release branch, from a fresh bu
 | 48 2.1: copy and paste in STEP | | |
 | 50 2.1: the next entry queued on the bar | | |
 | 51 2.1.0: the release package | pass | 2026-12-01 |
+| 52 An install cut off inside the write pass | | |

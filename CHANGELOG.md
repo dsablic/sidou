@@ -8,6 +8,12 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **An install cut off mid-write no longer leaves a half-written SIDOU.** If an install is cut off
+  while it rewrites the firmware, SIDOU's first code hands the FM-1 back to the update loader at
+  the next start: the screen shows UPDATE MODE and running the installer again finishes the
+  install. 464 bytes of flash.
+
 ## [2.1.0] - 2026-12-01
 
 For playing live: the next ORDER entry queued on the bar, copy and paste in STEP, a USB keyboard on the FM-1's own port (experimental), an update progress screen, and clearer FX, SCL, GLO and TRACKER.
