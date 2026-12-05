@@ -29,3 +29,9 @@ What it does not tell: whether the SPL resumed the loader by itself or SIDOU's g
 | SIDOU from stock V15 | SIDOU's update screen, 100 %, `FM-1_900` running: V15 stages the 7,746-byte `ota.bin` |
 
 V16 was not run (the owner's choice).
+
+## OCT- over an unfinished install, after the fix
+
+main 61b92a31 (`17e5e940…`, `tools/preflash` PASS 16/16) installed, then the same package again
+cut by the cable at 37 %. OCT- held at power-on: a black screen, `WL80UBOOT1.00` (4C4A:8057) on
+USB. A power cycle without the key: UPDATE MODE; the install run again finished, `FM-1_900`.

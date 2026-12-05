@@ -11,9 +11,6 @@ Sizes: S is under a day of work, M a few days, L more.
 
 - **SIDOU's own USB ID** (0x51D0): waits for pid.codes request #1341. The update loader stays
   Felucca's, byte for byte, on 0x1209:0x0002.
-- **OCT- from UPDATE MODE on the device:** the gesture now runs first, from the app's first
-  sector (fixed and proven in fm1-emu after hardware-test §46 failed it, 2026-12-05); §46's
-  step again with the fixed package.
 - **§46's last open step:** back to V16 and SIDOU again (V15 and back passed 2026-12-05).
 - **The first-run tour on a real FM-1**: the one part of the device session not yet checked there.
 - **A watchdog reset and core 1**: whether the watchdog resets the second core with the chip,

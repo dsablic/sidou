@@ -3591,7 +3591,7 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
   from it. The first run stopped at "the update loader did not appear": V15's own loader
   (`ota-FM-1_015`, "USB Composite Device") came up after the installer's 33 s wait; the same
   install run again finished it. V16 not run (the owner chose V15 only).
-- [ ] **The OCT- rescue** ([section 1](#1-install)): the gesture from SIDOU and from a unit
+- [x] **The OCT- rescue** ([section 1](#1-install)): the gesture from SIDOU and from a unit
   left in UPDATE MODE. Pass: `WL82 UBOOT1.00` listed; a power cycle without the key goes back
   to where it was. *Result:* From SIDOU passed 2026-12-05: 4C4A:8057 listed (it names itself
   `WL80UBOOT1.00`), and a power cycle without the key brought SIDOU back. From UPDATE MODE
@@ -3600,7 +3600,9 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
   The install run again finished. Fixed after (the gesture runs first, from the first sector):
   *Emulator:* `emu-gate/tests/update.rs::oct_down_held_at_power_on_over_a_cut_off_install_reaches_uboot`,
   `oct_down_let_go_within_the_second_over_a_cut_off_install_still_hands_back`; *device-only:*
-  the step again with the fixed package.
+  the step again with the fixed package. Passed 2026-12-05 with main 61b92a31 (`17e5e940…`): an
+  install cut at 37 % by the cable, OCT- held at power-on: a black screen and `WL80UBOOT1.00`
+  (4C4A:8057); without the key UPDATE MODE, and the install run again finished (`FM-1_900`).
 - [ ] **A first install from stock V15** (only if the owner agrees to go to stock and back):
   V15 stages the 7,746-byte `ota.bin`. Pass: the screen as above and SIDOU boots, so the 7,936
   bytes hold. *Result:* Passed 2026-12-05: SIDOU's update screen (UPDATE MODE, WRITING with
@@ -3804,7 +3806,7 @@ rewrites sectors); the recovery route ready ([section 0](#0-before-you-start-rec
 | 43 2.0: the features on the device | | |
 | 44 2.0.0: the release package | | |
 | 45 2.0.1: the panel's setup, USB MIDI after audio | | |
-| 46 The update loader's screen | Open | 2026-12-05: V15 and back, first install from V15, OCT- from SIDOU pass; OCT- from UPDATE MODE fails (guard first); V16 not run |
+| 46 The update loader's screen | Pass, V16 open | 2026-12-05: V15 and back, first install from V15, OCT- from SIDOU and (after the fix) from UPDATE MODE pass; V16 not run |
 | 47 USB host for keyboards | | |
 | 48 2.1: copy and paste in STEP | | |
 | 50 2.1: the next entry queued on the bar | | |
