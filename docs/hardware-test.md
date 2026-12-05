@@ -3755,6 +3755,20 @@ rewrites sectors); the recovery route ready ([section 0](#0-before-you-start-rec
   cable pulled at 37 % with the unit on: UPDATE FAILED; after a power cycle UPDATE MODE; the
   install run again finished (100 %, `FM-1_900` running).
 
+## 53. 2.1.1: the release package
+
+What it decides: that the 2.1.1 package built from the release branch installs and runs; its
+fixes were checked on the device with main's test builds (§46, §52). Every step waits for the
+owner's yes.
+
+Set up: `build/fm1rel/sidou-2.1.1.fwsc` from the release branch, from a fresh build, SHA-256 c6a39bcf…,
+`tools/preflash --stock` PASS.
+
+- [x] **The release package** installed over the test build with Felucca 1.6.1's installer;
+  ABOUT says 2.1.1. *Result:* Passed 2026-12-05: "done: the FM-1 runs FM-1_964", `--info`
+  `FM-1_964` running; the image carries `V2.1.1`, ABOUT's line (the owner was away: ABOUT
+  itself not looked at).
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3812,3 +3826,4 @@ rewrites sectors); the recovery route ready ([section 0](#0-before-you-start-rec
 | 50 2.1: the next entry queued on the bar | | |
 | 51 2.1.0: the release package | pass | 2026-12-01 |
 | 52 An install cut off inside the write pass | Pass | 2026-12-05, power-off and cable cuts |
+| 53 2.1.1: the release package | Pass | 2026-12-05 |

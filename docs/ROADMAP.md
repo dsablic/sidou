@@ -15,10 +15,9 @@ Sizes: S is under a day of work, M a few days, L more.
 - **The first-run tour on a real FM-1**: the one part of the device session not yet checked there.
 - **A watchdog reset and core 1**: whether the watchdog resets the second core with the chip,
   §42's optional item, not yet run on a unit (SIDOU holds core 1 first thing at every boot). S.
-- **The quality pass**: performance headroom (the thin spots in the audio-interrupt gates: LIVE
-  noise, SELECT into RULE, STATUS idle, the MIDI floods, the USB drain), knob-curve follow-ups from
-  the device sessions, and the two `-Oz` puzzles (`gt2_song.c`'s goldens, `fx_slots_init.c`'s
-  timing). M-L.
+- **The quality pass, the rest**: the USB drain's headroom and the knob-curve follow-ups from
+  the device sessions (the MIDI floods, the `-Oz` items and LIVE's flood margin were settled
+  2026-12-04/05, design notes). M.
 
 ## 1.x
 
