@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-05
+
+Safer installs: one cut off mid-write comes back in UPDATE MODE and OCT- reaches the rescue over it; a pulled LAB sound keeps its name.
+
 ### Fixed
 - **An install cut off mid-write no longer leaves a half-written SIDOU.** If an install is cut off
   while it rewrites the firmware, SIDOU's first code hands the FM-1 back to the update loader at
