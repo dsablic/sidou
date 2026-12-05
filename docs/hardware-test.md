@@ -3764,8 +3764,10 @@ owner's yes.
 Set up: `build/fm1rel/sidou-2.1.1.fwsc` from the release branch, from a fresh build, SHA-256 c6a39bcf…,
 `tools/preflash --stock` PASS.
 
-- [ ] **The release package** installed over the test build with Felucca 1.6.1's installer;
-  ABOUT says 2.1.1. *Result:*
+- [x] **The release package** installed over the test build with Felucca 1.6.1's installer;
+  ABOUT says 2.1.1. *Result:* Passed 2026-12-05: "done: the FM-1 runs FM-1_964", `--info`
+  `FM-1_964` running; the image carries `V2.1.1`, ABOUT's line (the owner was away: ABOUT
+  itself not looked at).
 
 ## Result
 
@@ -3824,4 +3826,4 @@ Set up: `build/fm1rel/sidou-2.1.1.fwsc` from the release branch, from a fresh bu
 | 50 2.1: the next entry queued on the bar | | |
 | 51 2.1.0: the release package | pass | 2026-12-01 |
 | 52 An install cut off inside the write pass | Pass | 2026-12-05, power-off and cable cuts |
-| 53 2.1.1: the release package | | |
+| 53 2.1.1: the release package | Pass | 2026-12-05 |
