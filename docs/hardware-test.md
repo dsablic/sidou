@@ -3723,15 +3723,23 @@ Set up: a package from the branch with the guard installed first (`tools/preflas
 second package that differs from it across the app area (another build, so the loader really
 rewrites sectors); the recovery route ready ([section 0](#0-before-you-start-recovery)).
 
-- [ ] **Cut inside the write pass:** install the second package with Felucca 1.6.1's installer
+- [x] **Cut inside the write pass:** install the second package with Felucca 1.6.1's installer
   and, once the screen says WRITING and the bar passes about a third, switch the FM-1 off (the
   power switch: the battery keeps it on without the cable). Pass: at power-on the screen shows
-  UPDATE MODE, not SIDOU and not a dark unit. *Result:*
-- [ ] **Finish it:** run the same install again. Pass: CHECKING, WRITING to 100 %, SIDOU boots,
-  ABOUT shows the second package. *Result:*
-- [ ] **Unplug only:** the same with the USB cable pulled during WRITING and the unit left on.
+  UPDATE MODE, not SIDOU and not a dark unit. *Result:* Passed 2026-12-05: the first package
+  (`main` e88d5cab, `0dce7027…`) installed over 2.1.0, then the second (742bfb97, `4684a064…`, its
+  app 1,376 bytes longer, 394,170 bytes differing) cut by the power switch at the installer's
+  35 %; at power-on UPDATE MODE.
+- [x] **Finish it:** run the same install again. Pass: CHECKING, WRITING to 100 %, SIDOU boots,
+  ABOUT shows the second package. *Result:* Passed 2026-12-05: the installer found
+  `ota-FM-1_900` "in update mode: the write will be finished", wrote to 100 %, "done: the FM-1
+  runs FM-1_900", SIDOU running. ABOUT shows V2.1.0 for both packages, so the finished write is
+  what names the second.
+- [x] **Unplug only:** the same with the USB cable pulled during WRITING and the unit left on.
   Pass: the screen shows UPDATE FAILED or stays on WRITING; after a power cycle UPDATE MODE;
-  the install run again finishes. *Result:*
+  the install run again finishes. *Result:* Passed 2026-12-05: the first package again, the
+  cable pulled at 37 % with the unit on: UPDATE FAILED; after a power cycle UPDATE MODE; the
+  install run again finished (100 %, `FM-1_900` running).
 
 ## Result
 
@@ -3789,4 +3797,4 @@ rewrites sectors); the recovery route ready ([section 0](#0-before-you-start-rec
 | 48 2.1: copy and paste in STEP | | |
 | 50 2.1: the next entry queued on the bar | | |
 | 51 2.1.0: the release package | pass | 2026-12-01 |
-| 52 An install cut off inside the write pass | | |
+| 52 An install cut off inside the write pass | Pass | 2026-12-05, power-off and cable cuts |
