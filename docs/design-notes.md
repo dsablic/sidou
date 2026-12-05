@@ -301,7 +301,10 @@ started). A cut inside the write pass would have left a half-written app that bo
   (hardware-test section 46, 2026-12-05). The raw key scan moved with it, and the bootguard's own
   UBOOT path calls the same `power_on_enter_uboot`, so the image has one copy (208 bytes less).
   The gesture starts TIMER4 itself; the watchdog is not armed yet, which costs nothing, as
-  the gesture disarms it before UBOOT anyway. 1,392 bytes of `.entry`.
+  the gesture disarms it before UBOOT anyway. TIMER4 now starts before the guard, so every later
+  time moves by the guard's microseconds: two SCENE goldens (`scene-rmr-song`,
+  `scene-scope-keys-b`) caught their animation a step apart and were rewritten. 1,392 bytes of
+  `.entry`.
 - **Not covered:** a cut inside the first sector's own erase or program (tens of milliseconds):
   the OCT- rescue.
 - **Looked at and not taken:** the first sector written last (a fork of the vendored
