@@ -13,6 +13,9 @@ All notable changes are documented here. The format follows
   while it rewrites the firmware, SIDOU's first code hands the FM-1 back to the update loader at
   the next start: the screen shows UPDATE MODE and running the installer again finishes the
   install. 464 bytes of flash.
+- **OCT- at power-on reaches the rescue mode even over an unfinished install.** With an install
+  cut off, holding OCT- while switching on brought back UPDATE MODE instead of the chip's ROM
+  boot mode; now the key is read first.
 - **A sound pulled into LAB keeps its name after a power cycle.** The sound came back, but LIVE
   showed the preset's name instead of the instrument's (`I05*`); now the name comes back too.
 
