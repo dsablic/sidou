@@ -8,9 +8,6 @@
 #include "live.h"
 #include "panel.h"
 
-#define INPUT_RAW_NOTES (1u << 31)
-uint32_t input_raw_keys(void);
-void input_raw_dark(void);
 void input_init(void);
 void input_tick_isr(void);
 uint32_t input_frame(void);

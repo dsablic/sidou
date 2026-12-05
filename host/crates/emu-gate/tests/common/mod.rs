@@ -464,6 +464,13 @@ fn step_core1(core1: &mut dual::Core1, soc: &mut Soc, watch: &mut FlashWatch) {
 
 pub const RST_WDT: u8 = fm1_soc::p33::P33::RST_WDT;
 pub const RST_SOFT: u8 = fm1_soc::p33::P33::RST_SOFT;
+pub const UBOOT_REQUEST: &[u8; 15] = b"usb_update_mode";
+pub const GESTURE_MS: u64 = 1_000;
+const BOOT_STATE: u32 = 0x01C7_FD80;
+
+pub fn mailbox(m: &mut Machine) -> Vec<u8> {
+    (0..16).map(|i| m.soc.read8(BOOT_STATE + i)).collect()
+}
 
 impl Drop for Machine {
     fn drop(&mut self) {

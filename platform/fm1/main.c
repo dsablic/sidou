@@ -17,6 +17,7 @@
 #include "flash_spike.h"
 #endif
 #include "input.h"
+#include "power_on_keys.h"
 #include "keys_route.h"
 #include "lcd.h"
 #include "live.h"
@@ -2369,28 +2370,6 @@ static void sidou_main(void) {
     }
 }
 
-#if !defined(SIDOU_TEST_DEATH_MS)
-#define UBOOT_SAMPLES 21u
-#define UBOOT_GAP_MS 50u
-#define UBOOT_KEY (1u << PANEL_BTN_OCT_DOWN)
-
-static void uboot_gesture(void) {
-    for (uint32_t i = 0;; i++) {
-        if (input_raw_keys() != UBOOT_KEY) {
-            return;
-        }
-        if (i + 1u == UBOOT_SAMPLES) {
-            break;
-        }
-        fm1_wdt_feed();
-        fm1_delay_ms(UBOOT_GAP_MS);
-    }
-    input_raw_dark();
-    fm1_wdt_stop();
-    fm1_enter_uboot();
-}
-#endif
-
 void fm1_cstart(void) {
     uint32_t *d, *s;
 #if defined(SIDOU_CPU2)
@@ -2399,12 +2378,8 @@ void fm1_cstart(void) {
     fm1_cpu1_stop();
     fm1_time_init();
     fm1_wdt_arm(WDT_TIMEOUT);
-#if !defined(SIDOU_TEST_DEATH_MS)
-    uboot_gesture();
-#endif
     if (bootguard_boot(&boot_guard)) {
-        fm1_wdt_stop();
-        fm1_enter_uboot();
+        power_on_enter_uboot();
     }
     fm1_irq_init();
     for (d = _bss_start; d < _bss_end; d++) {

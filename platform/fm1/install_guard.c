@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <stdint.h>
 #include "install_guard.h"
+#include "power_on_keys.h"
 #include "fm1_sys.h"
 #define used
 #include "fm1_flash.h"
@@ -58,6 +59,7 @@ static uint32_t tries_so_far(void) {
 }
 
 void install_guard(void) {
+    power_on_uboot_gesture();
     plain_window();
     const volatile uint8_t* record = (const volatile uint8_t*)FL_XIP(INSTALL_GUARD_RECORD);
     uint32_t n = tries_so_far();

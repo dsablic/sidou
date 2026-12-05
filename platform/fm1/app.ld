@@ -11,7 +11,7 @@ MEMORY
 }
 SECTIONS
 {
-    .entry : { KEEP(*(.text.crt0)) KEEP(*install_guard.c.obj(.text .text.*)) . = ALIGN(16); } > XIP
+    .entry : { KEEP(*(.text.crt0)) KEEP(*install_guard.c.obj(.text .text.*)) KEEP(*power_on_keys.c.obj(.text .text.* .rodata .rodata.*)) . = ALIGN(16); } > XIP
     .ram_text : {
         _rt_start = .;
         KEEP(*(.ram_text*))

@@ -105,7 +105,7 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
 - **`7e09895c` to `18eadadb`'s other commits** (2026-11-13): `fm1_input.h` makes the scan's rate
   `FM1_INPUT_HZ` (`e36cb7c`; every count of ticks derives from it, and `fm1_timer.h`'s
   `FM1_T5_PERIOD` from it); SIDOU leaves it at the default 10000, at which every value is what it
-  was, and drives the tick from TIMER5 at 10 kHz as before; `input.c`'s `input_raw_keys` still
+  was, and drives the tick from TIMER5 at 10 kHz as before; `power_on_keys.c`'s raw scan still
   matches `fm1_input_init`'s pin set-up, which that commit left alone. `fm1_clock.h`'s
   `fm1_clock_pll1` (`d61bfcb`), `fm1_rescue`'s message (`e79a1f8`) and the loader's resource
   region (`18eadad`) are files SIDOU does not vendor: its loader stays Felucca 1.6.1's.
@@ -295,6 +295,16 @@ started). A cut inside the write pass would have left a half-written app that bo
   SIDOU boot between them (a loader the SPL does not run) the guard lets SIDOU start: a
   half-written one ends in the bootguard's UBOOT, the rescue route. `fm1_cstart`'s
   `fm1_mailbox_clear` zeroes the count at every boot past the guard; a cold power-on has none.
+- **OCT- comes first** (`power_on_keys.c`, in `.entry` too): the guard's first call is the
+  power-on OCT- gesture, so a unit left with an unfinished install still reaches UBOOT. With the
+  guard ahead of it in `fm1_cstart`, OCT- at power-on gave UPDATE MODE on the owner's FM-1
+  (hardware-test section 46, 2026-12-05). The raw key scan moved with it, and the bootguard's own
+  UBOOT path calls the same `power_on_enter_uboot`, so the image has one copy (208 bytes less).
+  The gesture starts TIMER4 itself; the watchdog is not armed yet, which costs nothing, as
+  the gesture disarms it before UBOOT anyway. TIMER4 now starts before the guard, so every later
+  time moves by the guard's microseconds: two SCENE goldens (`scene-rmr-song`,
+  `scene-scope-keys-b`) caught their animation a step apart and were rewritten. 1,392 bytes of
+  `.entry`.
 - **Not covered:** a cut inside the first sector's own erase or program (tens of milliseconds):
   the OCT- rescue.
 - **Looked at and not taken:** the first sector written last (a fork of the vendored
@@ -337,9 +347,10 @@ started). A cut inside the write pass would have left a half-written app that bo
 - `input.c` reads MASTER as the mean of `INPUT_MASTER_READS` (4) conversions, which halves the
   pot's noise before `panel_master`'s thresholds see it. The LEDs follow the panel at most every
   `LEDS_PERIOD_MS` (10 ms): the blinks and the beat move at tens of ms.
-- `input.c` provides `input_raw_keys` for `fm1_cstart`'s power-on UBOOT gesture (`main.c`), which
-  runs before memory is set up: it touches no variable, only GPIO and TIMER4. One whole matrix scan
-  with the LED lines dark returns the 14 buttons' bits and `INPUT_RAW_NOTES` for any note key,
+- `power_on_keys.c` holds the raw scan for the power-on UBOOT gesture, which runs from the app's
+  first sector before memory is set up (the install cut guard's first call): it touches no
+  variable, only GPIO and TIMER4. One whole matrix scan
+  with the LED lines dark returns the 14 buttons' bits and one bit for any note key,
   undebounced. PA2 (the 595's /OE and the backlight, active low) is driven low for the scan's
   ~0.3 ms, then put back as it was.
 - `input.c` sets the LEDs in two layers, lit (`fm1_led_key`) and dim, for the buttons and the note

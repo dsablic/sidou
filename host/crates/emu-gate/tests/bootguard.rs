@@ -4,15 +4,13 @@
 mod common;
 
 use common::panel::{KEY0, OCT_DOWN, OCT_UP};
-use common::{firmware, Firmware, Machine, RST_SOFT, RST_WDT};
+use common::{firmware, mailbox, Firmware, Machine, GESTURE_MS, RST_SOFT, RST_WDT, UBOOT_REQUEST};
 use fm1_core::Bus;
 use sidou_sys::{BOOTGUARD_MAGIC, BOOTGUARD_STABLE_MS};
 
-const BOOT_STATE: u32 = 0x01C7_FD80;
 const DIES_AT_MS: u64 = 600;
 const WDT_MS: u64 = 8_000;
 
-const UBOOT_REQUEST: &[u8; 15] = b"usb_update_mode";
 const WDT_CON_RESET_MODE: u8 = 0x10;
 const WDT_CON_TIMEOUT_8S: u8 = 0x0D;
 const WDT_CON_SETTINGS: u8 = 0x1F;
@@ -25,6 +23,12 @@ const TEST_DEATH_MS: u64 = 1_000;
 const RESET_SLACK_MS: u64 = 500;
 const NEXT_BOOT_GUARD_MS: u64 = 5;
 const FELUCCA_CRASH_RECORD: [u32; 3] = [0x4247_5244, 3, 1];
+
+const FIRST_SECTOR_END: u32 = 0x0200_1000;
+
+fn from_the_uboot_entry(fw: &Firmware, pc: u32) -> bool {
+    (fw.symbol("_start")..FIRST_SECTOR_END).contains(&pc)
+}
 
 fn words(m: &mut Machine, fw: &Firmware) -> [u32; 4] {
     let at = fw.symbol("boot_guard");
@@ -46,10 +50,6 @@ fn boot_with(fw: &Firmware, kept: Option<[u32; 4]>) -> Machine {
         }
     }
     m
-}
-
-fn mailbox(m: &mut Machine) -> Vec<u8> {
-    (0..16).map(|i| m.soc.read8(BOOT_STATE + i)).collect()
 }
 
 fn crash(m: &mut Machine, fw: &Firmware) {
@@ -109,7 +109,8 @@ fn two_early_deaths_end_in_uboot() {
     assert!(m.reset_due(), "the third boot did not ask for a reset");
     let after_third = guard(&mut m, &fw);
     let mb = mailbox(&mut m);
-    let at = fw.function_at(m.cpu.pc);
+    let pc = m.cpu.pc;
+    let at = fw.function_at(pc);
     let wdt_con = m.soc.p33.reg(fm1_soc::p33::P33::WDT_CON, false);
     m.reset();
     let crashes = m.soc.read32(fw.symbol("fm1_crash") + 4);
@@ -136,8 +137,8 @@ fn two_early_deaths_end_in_uboot() {
         "the third boot did not ask for UBOOT"
     );
     assert!(
-        at.starts_with("fm1_enter_uboot"),
-        "the reset came from {at}"
+        from_the_uboot_entry(&fw, pc),
+        "the reset came from {at}, not the first sector's UBOOT entry"
     );
     assert_eq!(
         wdt_con & WDT_CON_RESET_MODE,
@@ -222,7 +223,6 @@ fn another_firmwares_words_over_the_guard_do_not_enter_uboot() {
 }
 
 const NOTE_C: u8 = KEY0;
-const GESTURE_MS: u64 = 1_000;
 
 fn boot_holding(fw: &Firmware, keys: &[u8], release: Option<u64>, ms: u64) -> Machine {
     let mut m = boot_with(fw, None);
@@ -265,8 +265,8 @@ fn oct_down_alone_held_a_second_at_power_on_enters_uboot() {
     assert_eq!(&mb[..15], UBOOT_REQUEST, "no UBOOT request");
     assert!(m.reset_due(), "no reset request");
     assert!(
-        at.starts_with("fm1_enter_uboot"),
-        "the reset came from {at}"
+        from_the_uboot_entry(&fw, pc),
+        "the reset came from {at}, not the first sector's UBOOT entry"
     );
     let wdt_con = m.soc.p33.reg(fm1_soc::p33::P33::WDT_CON, false);
     assert_eq!(
@@ -366,7 +366,8 @@ fn a_hang_resets_through_the_watchdog_and_the_third_boot_enters_uboot() {
         }
     }
     assert!(m.reset_due(), "the third boot did not ask for a reset");
-    let at = fw.function_at(m.cpu.pc);
+    let pc = m.cpu.pc;
+    let at = fw.function_at(pc);
     let mb = mailbox(&mut m);
     m.reset();
     println!(
@@ -398,8 +399,8 @@ fn a_hang_resets_through_the_watchdog_and_the_third_boot_enters_uboot() {
         "boot 3 cleared the guard for UBOOT"
     );
     assert!(
-        at.starts_with("fm1_enter_uboot") || at.starts_with("fm1_cstart"),
-        "the reset came from {at}"
+        from_the_uboot_entry(&fw, pc),
+        "the reset came from {at}, not the first sector's UBOOT entry"
     );
     assert_eq!(
         &mb[..15],

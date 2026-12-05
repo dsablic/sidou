@@ -3597,7 +3597,10 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
   `WL80UBOOT1.00`), and a power cycle without the key brought SIDOU back. From UPDATE MODE
   **failed** 2026-12-05: with an install cut at 36 %, OCT- held at power-on gave UPDATE MODE
   ("Felucca Update"), because the install guard hands over before the boot guard reads the key.
-  The install run again finished. A fix is on the roadmap.
+  The install run again finished. Fixed after (the gesture runs first, from the first sector):
+  *Emulator:* `emu-gate/tests/update.rs::oct_down_held_at_power_on_over_a_cut_off_install_reaches_uboot`,
+  `oct_down_let_go_within_the_second_over_a_cut_off_install_still_hands_back`; *device-only:*
+  the step again with the fixed package.
 - [ ] **A first install from stock V15** (only if the owner agrees to go to stock and back):
   V15 stages the 7,746-byte `ota.bin`. Pass: the screen as above and SIDOU boots, so the 7,936
   bytes hold. *Result:* Passed 2026-12-05: SIDOU's update screen (UPDATE MODE, WRITING with

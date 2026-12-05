@@ -4,8 +4,11 @@
 mod common;
 
 use common::installer::{answer_success, serve, Served, LOADER_FINISH};
+use common::panel::OCT_DOWN;
 use common::usb_host::UsbHost;
-use common::{assert_panel_setup, build_dir, peak, pitch, Machine};
+use common::{
+    assert_panel_setup, build_dir, mailbox, peak, pitch, Machine, GESTURE_MS, UBOOT_REQUEST,
+};
 use fm1_core::Bus;
 use fm1_soc::usb::UsbEvent;
 use sidou_sys::{
@@ -375,6 +378,55 @@ fn sidou_booted_over_a_cut_off_install_hands_back_to_the_loader_which_finishes_i
     let after = finish(&mut m, &served);
     assert_installed(&u, &before, &after);
     assert_boots_and_plays(&u, &after);
+}
+
+fn power_on_holding_oct_down(u: &Update, flash: &[u8], release: Option<u64>) -> Machine {
+    let mut m = Machine::boot_installed(&u.package, flash);
+    m.stop_at_reset = true;
+    m.key(OCT_DOWN, true);
+    if let Some(at) = release {
+        m.run_ms(at);
+        m.key(OCT_DOWN, false);
+    }
+    m
+}
+
+#[test]
+fn oct_down_held_at_power_on_over_a_cut_off_install_reaches_uboot() {
+    let Some(u) = update() else { return };
+    let flash = cut_after_first_sector(&u);
+    let mut m = power_on_holding_oct_down(&u, &flash, None);
+    m.run_ms(GESTURE_MS + 200);
+    assert_eq!(
+        &mailbox(&mut m)[..15],
+        UBOOT_REQUEST,
+        "OCT- held over an unfinished install did not reach UBOOT"
+    );
+    assert!(m.reset_due(), "no reset request");
+    assert_eq!(
+        m.soc.read32(PWR_CON) & CORE_RESET,
+        0,
+        "handed over to the loader although OCT- was held"
+    );
+}
+
+#[test]
+fn oct_down_let_go_within_the_second_over_a_cut_off_install_still_hands_back() {
+    let Some(u) = update() else { return };
+    let flash = cut_after_first_sector(&u);
+    let release = GESTURE_MS / 2;
+    let mut m = power_on_holding_oct_down(&u, &flash, Some(release));
+    m.run_ms(GUARD_MS);
+    assert_ne!(
+        &mailbox(&mut m)[..15],
+        UBOOT_REQUEST,
+        "UBOOT although OCT- was let go at {release} ms"
+    );
+    assert_ne!(
+        m.soc.read32(PWR_CON) & CORE_RESET,
+        0,
+        "no hand-over to the loader after OCT- was let go"
+    );
 }
 
 #[test]
