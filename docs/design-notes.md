@@ -6223,7 +6223,11 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   loop on the status screen (measured 1.33M: 2.11M idle, 3.44M busy), 0.55 % of the core; on
   LIVE the main loop's cost with the jack at full speed stays within 6.3M a second (measured
   5.73M, 2.27M idle), where the scopes, envelope bars, note names and meters cost about 84k
-  instructions a frame against 14k at rest.
+  instructions a frame against 14k at rest. At 6.23M (2026-12-04) the 1 % left is accepted (the
+  owner, 2026-12-05): the limit is a tripwire set close on purpose, not the core's capacity, and
+  the cost is spread over the drawing (scope traces, grid runs, the frame's compose), with no
+  one hotspot. When a change needs room here, it pays for it in drawing or the owner raises the
+  limit.
 - MIDI out's idle tick looks at every parameter for at most 22 instructions each (measured
   21.6) and drops every unchanged one for at most 46 each (45.6); a tick with every parameter
   changed stays within 4.6k (walked parameters find their CC by halves, about 100 a packet).
