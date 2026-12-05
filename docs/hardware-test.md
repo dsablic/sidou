@@ -1581,7 +1581,7 @@ Notes:
   and `--info` reports `FM-1_900`.
   *Emulator:* `emu-gate/tests/usb.rs::the_running_firmware_serves_an_updates_whole_step_one`, `sidou-pack/tests/ota_step1.rs::a_package_stages_its_loader_and_commits` (the running firmware's step 1 against this package).
   *Device-only:* the real installer and Felucca's loader writing the real flash, then `--info` reporting FM-1_900 (install tools, real silicon).
-- [ ] From SIDOU, `fm1_install.py FM-1.fwsc` (the unmodified official V15)
+- [x] From SIDOU, `fm1_install.py FM-1.fwsc` (the unmodified official V15)
   installs: SIDOU's step 1 accepts it (its flash head is the unit's), the
   official loader writes it, and `--info` reports `FM-1_015`.
   *Emulator:* `sidou-pack/tests/ota_step1.rs::the_way_back_to_stock_stays_open` (step 1 accepts V15's package when the cached V15 package is present).
@@ -1590,9 +1590,9 @@ Notes:
   it, V16's own writer writes it, and `--info` reports `FM-1_016`. Not yet tried on a device.
   *Emulator:* `sidou-pack/tests/ota_step1.rs::the_way_back_to_stock_stays_open` (step 1 accepts V16's package when `build/stock/V16-FM-1.fwsc` is present).
   *Device-only:* V16's writer writing V16 and its bootloader, `--info` reporting FM-1_016 (stock V16, install tools, real silicon).
-- [ ] The stock firmware plays its patches as before.
+- [x] The stock firmware plays its patches as before.
   *Device-only:* the stock V15 firmware running on the unit, heard through the speaker (stock firmware, nothing of SIDOU to emulate).
-- [ ] Installing `sidou.fwsc` again from stock works (section 1).
+- [x] Installing `sidou.fwsc` again from stock works (section 1).
   *Emulator:* `sidou-pack/tests/ota_step1.rs::a_device_with_a_stock_head_takes_our_package` (a device with V15's or V16's head takes our package).
   *Device-only:* the real install from stock V15 on the unit (install tools, real silicon).
 
@@ -3586,13 +3586,22 @@ Set up: a package from the branch (`tools/preflash` PASS, the loader "SIDOU's sc
   the FM-1 runs FM-1_964".
 - [ ] **Back to V15, then V16** ([section 9](#9-reinstall-back-to-stock-v15-or-v16-and-sidou-again)),
   each through SIDOU's loader. Pass: stock boots and plays; SIDOU installs again from each.
-  *Result:*
+  *Result:* V15 passed 2026-12-05: from SIDOU (main e88d5cab) the official V15 package
+  installed ("done: the FM-1 runs FM-1_015"), stock played ("sounds ok"), SIDOU installed again
+  from it. The first run stopped at "the update loader did not appear": V15's own loader
+  (`ota-FM-1_015`, "USB Composite Device") came up after the installer's 33 s wait; the same
+  install run again finished it. V16 not run (the owner chose V15 only).
 - [ ] **The OCT- rescue** ([section 1](#1-install)): the gesture from SIDOU and from a unit
   left in UPDATE MODE. Pass: `WL82 UBOOT1.00` listed; a power cycle without the key goes back
-  to where it was. *Result:*
+  to where it was. *Result:* From SIDOU passed 2026-12-05: 4C4A:8057 listed (it names itself
+  `WL80UBOOT1.00`), and a power cycle without the key brought SIDOU back. From UPDATE MODE
+  **failed** 2026-12-05: with an install cut at 36 %, OCT- held at power-on gave UPDATE MODE
+  ("Felucca Update"), because the install guard hands over before the boot guard reads the key.
+  The install run again finished. A fix is on the roadmap.
 - [ ] **A first install from stock V15** (only if the owner agrees to go to stock and back):
   V15 stages the 7,746-byte `ota.bin`. Pass: the screen as above and SIDOU boots, so the 7,936
-  bytes hold. *Result:*
+  bytes hold. *Result:* Passed 2026-12-05: SIDOU's update screen (UPDATE MODE, WRITING with
+  its bar) and "done: the FM-1 runs FM-1_900".
 
 ## 47. USB host for keyboards
 
@@ -3755,7 +3764,7 @@ rewrites sectors); the recovery route ready ([section 0](#0-before-you-start-rec
 | 7 TRS MIDI | | |
 | 7.1 Settings, SAVE and STORE | | |
 | 8 USB MIDI | | |
-| 9 Reinstall, stock and back | | |
+| 9 Reinstall, stock and back | V15 pass | 2026-12-05 (§46); V16 not run |
 | 10 Guard, watchdog, resets | | |
 | 11 Measurements | | |
 | 12 Flash timing spike | | |
@@ -3792,7 +3801,7 @@ rewrites sectors); the recovery route ready ([section 0](#0-before-you-start-rec
 | 43 2.0: the features on the device | | |
 | 44 2.0.0: the release package | | |
 | 45 2.0.1: the panel's setup, USB MIDI after audio | | |
-| 46 The update loader's screen | | |
+| 46 The update loader's screen | Open | 2026-12-05: V15 and back, first install from V15, OCT- from SIDOU pass; OCT- from UPDATE MODE fails (guard first); V16 not run |
 | 47 USB host for keyboards | | |
 | 48 2.1: copy and paste in STEP | | |
 | 50 2.1: the next entry queued on the bar | | |

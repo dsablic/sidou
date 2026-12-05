@@ -11,8 +11,11 @@ Sizes: S is under a day of work, M a few days, L more.
 
 - **SIDOU's own USB ID** (0x51D0): waits for pid.codes request #1341. The update loader stays
   Felucca's, byte for byte, on 0x1209:0x0002.
-- **§46's open steps on a real FM-1:** back to V15/V16, the OCT- rescue, a first install from
-  stock V15. (§52, an install cut off inside the write pass, passed on the device 2026-12-05.)
+- **OCT- from UPDATE MODE:** with an install left unfinished, the install guard hands over to
+  the loader before the boot guard reads OCT-, so the rescue gesture cannot reach ROM boot
+  (hardware-test §46, 2026-12-05). The guard should let SIDOU start while OCT- is held; test
+  first in fm1-emu, then §46's step again on the device.
+- **§46's last open step:** back to V16 and SIDOU again (V15 and back passed 2026-12-05).
 - **The first-run tour on a real FM-1**: the one part of the device session not yet checked there.
 - **A watchdog reset and core 1**: whether the watchdog resets the second core with the chip,
   §42's optional item, not yet run on a unit (SIDOU holds core 1 first thing at every boot). S.

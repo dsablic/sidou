@@ -17,3 +17,15 @@ the first from `main` e88d5cab (`0dce7027…`), the second from 742bfb97 (`4684a
 
 What it does not tell: whether the SPL resumed the loader by itself or SIDOU's guard handed over
 (upstream report 23 keeps that question). ABOUT shows V2.1.0 for both packages.
+
+## §46's rescue and stock steps, the same day
+
+| Step | What happened |
+|---|---|
+| OCT- at power-on, from SIDOU | ROM boot: 4C4A:8057 `WL80UBOOT1.00`; a power cycle without the key, SIDOU |
+| OCT- at power-on, an install cut at 36 % | **UPDATE MODE** ("Felucca Update"): the install guard runs before the boot guard reads OCT-; the install run again finished |
+| Official V15 from SIDOU | First run: "the update loader did not appear" (V15's loader, `ota-FM-1_015` on 4D4A:4155, came up after the installer's 33 s wait); run again: "done: the FM-1 runs FM-1_015" |
+| Stock V15 | Plays ("sounds ok") |
+| SIDOU from stock V15 | SIDOU's update screen, 100 %, `FM-1_900` running: V15 stages the 7,746-byte `ota.bin` |
+
+V16 was not run (the owner's choice).
