@@ -15,6 +15,7 @@ export const NAK_TEXT = {
   7: "the FM-1 had an I/O error or did not accept the file's content",
   8: "the FM-1 timed out waiting for the next packet",
   9: "the transfer was aborted",
+  18: "the FM-1's store holds another firmware's data, so SIDOU saves nothing there",
 };
 
 export class SysexError extends Error {
@@ -26,6 +27,8 @@ export class SysexError extends Error {
   }
 }
 
+const FORMAT_STEPS = "on the FM-1 open SETTINGS, go to STORE, press SAVE and then SAVE again. That erases the other firmware's data";
+
 export function nakMessage(reason, pool) {
   const base = NAK_TEXT[reason] ?? `the FM-1 refused with reason ${reason}`;
   if (reason === 4) {
@@ -33,6 +36,12 @@ export function nakMessage(reason, pool) {
   }
   if (reason === 5) {
     return `${base}: delete a song on the FM-1 (menu, SONG) and try again`;
+  }
+  if (reason === 18) {
+    return `${base}: ${FORMAT_STEPS}`;
+  }
+  if (reason === 7 && pool === 0) {
+    return `${base}. If STORE in the FM-1's SETTINGS says FOREIGN, it holds another firmware's data: ${FORMAT_STEPS}`;
   }
   if (reason === 7) {
     return `${base}: if a song was just imported, SAVE AS first; otherwise try again`;

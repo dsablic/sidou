@@ -3769,6 +3769,19 @@ Set up: `build/fm1rel/sidou-2.1.1.fwsc` from the release branch, from a fresh bu
   `FM-1_964` running; the image carries `V2.1.1`, ABOUT's line (the owner was away: ABOUT
   itself not looked at).
 
+## 54. 2.1.2: the release package
+
+What it decides: that the 2.1.2 package installs and runs on a real unit, and that a unit with
+another firmware's data in the store says so. Every step waits for the owner's yes. Released
+before this section was run: the change is messages only, proven in fm1-emu with both flash parts.
+
+- [ ] **The release package** installed over 2.1.1 with Felucca's installer; ABOUT says 2.1.2.
+- [ ] **Only with permission to destroy the store:** after another firmware has written there (SiDJ),
+  SAVE AS says STORE FOREIGN: NOT SAVED and the Library page explains it; SETTINGS, STORE, SAVE,
+  SAVE again, then both save.
+  *Emulator:* `emu-gate/tests/usb.rs::another_firmwares_data_refuses_a_put_as_foreign_until_formatted_on_the_uc25hq80`
+  and `..._on_the_puya`.
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3827,3 +3840,4 @@ Set up: `build/fm1rel/sidou-2.1.1.fwsc` from the release branch, from a fresh bu
 | 51 2.1.0: the release package | pass | 2026-12-01 |
 | 52 An install cut off inside the write pass | Pass | 2026-12-05, power-off and cable cuts |
 | 53 2.1.1: the release package | Pass | 2026-12-05 |
+| 54 2.1.2: the release package | | not run: released on the emulator's tests |

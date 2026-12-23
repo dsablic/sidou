@@ -6536,6 +6536,10 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 
 ### STORE menu and foreign stores
 
+- A foreign store refuses a transfer with a reason of its own (NAK 18), not I/O (7), and reports 0
+  bytes free (issue #3). INQ has no flag for it: released `sidou-sysex` tools refuse an INQ reply
+  with an unknown flag. The site reads 7 with an empty pool as a possible foreign store, for
+  FM-1s on 2.1.1 and earlier.
 - A foreign store is armed for a format by one clockwise ALGORITHM turn; SELECT away and back or a
   counter-clockwise turn disarms; only SAVE confirms. A fast ALGORITHM spin, one event of many
   detents or a stream of single ones, arms and never formats. A newer

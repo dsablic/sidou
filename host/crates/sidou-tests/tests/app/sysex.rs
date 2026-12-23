@@ -1,6 +1,6 @@
 // SPDX-FileCopyrightText: 2026 SIDOU contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
-use super::store::{fresh, Rig, Rng};
+use super::store::{fresh, on_foreign_data, Rig, Rng};
 use sidou_sys::*;
 use std::ffi::c_void;
 
@@ -171,7 +171,10 @@ struct Engine {
 
 impl Engine {
     fn new(windows: bool) -> Self {
-        let mut rig = fresh(0x5359_5345, 16);
+        Self::on(fresh(0x5359_5345, 16), windows)
+    }
+
+    fn on(mut rig: Rig, windows: bool) -> Self {
         let mut hooks = Box::<Hooks>::default();
         let callbacks = sysex_hooks {
             ctx: (&mut *hooks as *mut Hooks).cast(),
@@ -361,6 +364,25 @@ fn unsupported_trs_requests_do_not_cancel_a_packet_waiting_for_flash() {
     assert_eq!(e.rig.file("TRS IGNORE"), Some(data));
     assert!(!e.active());
     assert!(e.wire().is_empty());
+}
+
+#[test]
+fn a_foreign_store_reports_no_room_and_refuses_every_upload_as_foreign() {
+    for port in [SYSEX_USB, SYSEX_TRS] {
+        let mut e = Engine::on(on_foreign_data(12, 16), false);
+        e.request(1, 1, &[]);
+        let (_, _, inquiry) = e.response();
+        assert_eq!(inquiry[7..12], [0; 5], "bytes free, then the clean pool");
+        let put = frame(4, 2, &upload_metadata(named("NIGHT"), &[7; 40]));
+        e.bytes(port as u8, &put);
+        e.poll();
+        assert_eq!(e.hooks.toasts.last(), Some(&(SYSEX_FOREIGN as u8)));
+        if port == SYSEX_USB {
+            e.nak(2, SYSEX_FOREIGN);
+        }
+        assert!(!e.active());
+        assert_eq!(e.rig.sim.ops, 0, "nothing written");
+    }
 }
 
 #[test]

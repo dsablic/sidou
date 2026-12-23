@@ -674,7 +674,9 @@ void song_io_poll(song_io* io, uint32_t now_ms) {
                 force_set(io, 1);
             }
         } else {
-            text(io->message, r == STORE_FULL ? "STORE FULL" : "SONG: SAVE FAILED");
+            text(io->message, r == STORE_FULL      ? "STORE FULL"
+                              : r == STORE_FOREIGN ? "STORE FOREIGN: NOT SAVED"
+                                                   : "SONG: SAVE FAILED");
             io->state = SONG_IO_IDLE;
             sc->song->frozen = 0;
             io->snapshot = 0;

@@ -8,6 +8,19 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-23
+
+A save refused because another firmware's data fills the store now says so, on the FM-1 and on the site.
+
+### Fixed
+- **A save refused because of another firmware's data says so.** On an FM-1 that ran another
+  firmware, such as SiDJ, SIDOU leaves that firmware's data alone and saves nothing until STORE is
+  formatted (SETTINGS, STORE, SAVE, SAVE again). But a song's SAVE AS said only
+  `SONG: SAVE FAILED`, and the site showed the whole store as free and then failed with an I/O
+  error. Now the FM-1 says `STORE FOREIGN: NOT SAVED`, reports no free space, and the site and
+  `sidou-sysex` say what to press
+  ([#3](https://github.com/dsablic/sidou/issues/3)).
+
 ## [2.1.1] - 2026-12-05
 
 Safer installs: one cut off mid-write comes back in UPDATE MODE and OCT- reaches the rescue over it; a pulled LAB sound keeps its name.

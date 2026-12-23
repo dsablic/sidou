@@ -861,18 +861,25 @@ fn about_keeps_the_original_runtime_snapshot_until_close_and_restore_verificatio
 }
 
 #[test]
-fn a_save_on_an_unmounted_store_fails_at_once_and_unfreezes_the_song() {
-    let mut r = Rig::on(crate::store::Rig::new(crate::store::Sim::new(5), 16));
-    r.io.dirty = 1;
-    assert_eq!(unsafe { song_io_save(&mut *r.io, c"NIGHT".as_ptr(), 0) }, 1);
-    for _ in 0..3 {
-        r.step();
+fn a_save_the_store_cannot_take_says_why_at_once_and_unfreezes_the_song() {
+    let unmounted = crate::store::Rig::new(crate::store::Sim::new(5), 16);
+    let foreign = crate::store::on_foreign_data(5, 16);
+    for (store, says) in [
+        (unmounted, "SONG: SAVE FAILED"),
+        (foreign, "STORE FOREIGN: NOT SAVED"),
+    ] {
+        let mut r = Rig::on(store);
+        r.io.dirty = 1;
+        assert_eq!(unsafe { song_io_save(&mut *r.io, c"NIGHT".as_ptr(), 0) }, 1);
+        for _ in 0..3 {
+            r.step();
+        }
+        assert_eq!(r.io.state, SONG_IO_IDLE as u8);
+        assert_eq!(r.message(), says);
+        assert_eq!(unsafe { (*r.song.ptr()).frozen }, 0, "edits go on");
+        assert_eq!(r.io.dirty, 1, "still unsaved");
+        assert_eq!(r.store.sim.ops, 0);
     }
-    assert_eq!(r.io.state, SONG_IO_IDLE as u8);
-    assert_eq!(r.message(), "SONG: SAVE FAILED");
-    assert_eq!(unsafe { (*r.song.ptr()).frozen }, 0, "edits go on");
-    assert_eq!(r.io.dirty, 1, "still unsaved");
-    assert_eq!(r.store.sim.ops, 0);
 }
 
 #[test]

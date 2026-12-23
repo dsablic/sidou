@@ -357,6 +357,10 @@ fn usb_machine_sie(fw: &Firmware, sie_cycles: Option<u64>) -> Machine {
 fn usb_machine_on(fw: &Firmware, sie_cycles: Option<u64>, jedec: [u8; 3]) -> Machine {
     let mut m = Machine::boot(&fw.image);
     m.soc.flash.jedec = jedec;
+    plugged_in(m, fw, sie_cycles)
+}
+
+fn plugged_in(mut m: Machine, fw: &Firmware, sie_cycles: Option<u64>) -> Machine {
     m.usb = Some(UsbHost::plug(&mut m.soc));
     if let Some(n) = sie_cycles {
         m.soc.usb.sie_cycles = n;
@@ -2230,6 +2234,55 @@ fn put_and_del_still_refuse_the_user_sounds_file_and_change_nothing() {
     );
     m.run_ms(common::SETTLE_MS);
     assert_eq!(m.soc.flash.mem, before);
+}
+
+const FORMAT_MS: u64 = 30_000;
+
+fn refused_as_foreign_until_formatted((part, jedec): (&str, [u8; 3])) {
+    let Some(fw) = firmware("the foreign store PUT test") else {
+        return;
+    };
+    let mut m = Machine::boot_blank(&fw.image);
+    m.soc.flash.jedec = jedec;
+    let store = sidou_sys::STORE_LO as usize..sidou_sys::STORE_HI as usize;
+    m.soc.flash.mem[store.clone()].fill(0x5A);
+    let before = m.soc.flash.mem[store.clone()].to_vec();
+    let mut m = plugged_in(m, &fw, None);
+    let mut link = Link::default();
+    let mut put = name_request("NIGHT");
+    put.push(OTHER_TYPE);
+    put.extend(40u32.to_le_bytes());
+    put.extend(0u32.to_le_bytes());
+    assert_eq!(
+        refused(&mut m, &mut link, 4, &put),
+        sidou_sys::SYSEX_FOREIGN as u8,
+        "{part}"
+    );
+    assert!(m.soc.flash.mem[store] == before[..], "{part}: left alone");
+
+    press(&mut m, HOME);
+    m.run_ms(MENU_WIPE_MS);
+    common::settings_item(&mut m, sidou_sys::VIEWS_SETTINGS_STORE);
+    press(&mut m, SAVE);
+    m.run_ms(300);
+    press(&mut m, SAVE);
+    let start = m.ms();
+    while common::stored_value(&m.soc.flash.mem, sidou_sys::SETTINGS_KEY).is_none() {
+        m.usb_frames(100);
+        assert!(m.ms() < start + FORMAT_MS, "{part}: the format never ended");
+    }
+    put_file(&mut m, &mut link, "NIGHT", &[7; 40]);
+    assert_eq!(listed_names(&mut m, &mut link), ["NIGHT"], "{part}");
+}
+
+#[test]
+fn another_firmwares_data_refuses_a_put_as_foreign_until_formatted_on_the_puya() {
+    refused_as_foreign_until_formatted(common::FLASH_PARTS[0]);
+}
+
+#[test]
+fn another_firmwares_data_refuses_a_put_as_foreign_until_formatted_on_the_uc25hq80() {
+    refused_as_foreign_until_formatted(common::FLASH_PARTS[1]);
 }
 
 #[test]

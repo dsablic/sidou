@@ -97,6 +97,10 @@ pub fn nak_words(reason: u8) -> &'static str {
         14 => "a broken .sid header (14)",
         15 => "data past $FFFF (15)",
         17 => "not RED MOON RITE's art pack (17): its header or slots are wrong",
+        18 => {
+            "a store that holds another firmware's data (18): on the FM-1, SETTINGS, STORE, SAVE, \
+             then SAVE again erases it for SIDOU"
+        }
         _ => "refused",
     }
 }
