@@ -196,7 +196,9 @@ SIDOU runs on every FM-1, including newer units with the UC25HQ80 flash ([Felucc
 2. Install it with Felucca's installer (`fm1_install.py sidou-<version>.fwsc`). While it writes,
    the FM-1 shows a bar and a percent; if an install is cut off, even while it writes, the unit
    starts in UPDATE MODE: run the installer again and it finishes. The unit then shows up on USB as "SIDOU FM-1", and
-   later versions install over it the same way.
+   later versions install over it the same way. **Coming from another firmware?** If a save says
+   STORE FOREIGN, its data still fills the area where SIDOU keeps songs: in SETTINGS, go to STORE,
+   press SAVE, then SAVE again. That erases the other firmware's data, so back it up first.
 3. **Back to stock:** install M-VAVE's official `FM-1.fwsc` the same way: V15, or V16, the one
    M-VAVE offers now (with a Felucca installer that knows V16, [flash-day.md](docs/flash-day.md#the-way-back-to-stock)).
    V16 also writes over the area where SIDOU keeps its songs.

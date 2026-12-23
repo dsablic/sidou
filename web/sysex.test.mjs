@@ -156,6 +156,10 @@ await test("NAKs end the transfer with the protocol's reasons and what to do", a
   await assert.rejects(c.client.put("A", new Uint8Array(600)), (e) => e.nak === 5 && /store is full.*delete a song/.test(e.message));
   c = connect({ nak: { command: END, at: 0, reason: 7 } });
   await assert.rejects(c.client.put("A", new Uint8Array(30)), (e) => e.nak === 7 && /did not accept/.test(e.message));
+  for (const [reason, pool] of [[18, 0], [7, 0]]) {
+    assert.match(nakMessage(reason, pool), /another firmware's data.*SETTINGS.*STORE.*SAVE.*SAVE again.*erases/, `reason ${reason}`);
+  }
+  assert.doesNotMatch(nakMessage(7, 6), /another firmware/);
   assert.match(nakMessage(2), /checksum/);
   assert.match(nakMessage(9), /aborted/);
 });

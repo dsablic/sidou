@@ -1588,7 +1588,7 @@ void store_stats_get(const store* s, store_stats* out) {
     memset(out, 0, sizeof *out);
     uint32_t cap = STORE_CAPACITY - s->retired * STORE_FILE_SECTOR_DATA;
     out->live = s->live;
-    out->free = s->live < cap ? cap - s->live : 0u;
+    out->free = writable(s) && s->live < cap ? cap - s->live : 0u;
     out->retired = s->retired;
     out->pool = count(s, SEC_CLEAN);
     out->dirty = count(s, SEC_DIRTY);

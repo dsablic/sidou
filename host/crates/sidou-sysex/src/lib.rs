@@ -34,6 +34,7 @@ pub const NAK_MUS: u8 = 13;
 pub const NAK_BROKEN: u8 = 14;
 pub const NAK_TOO_LONG: u8 = 15;
 pub const NAK_NOT_ART: u8 = 17;
+pub const NAK_FOREIGN: u8 = 18;
 const HEADER: [u8; 4] = [0xf0, 0x7d, 0x53, 0x44];
 const MAX_PACKED_LEN: usize = MAX_DATA_LEN + MAX_DATA_LEN.div_ceil(7);
 
@@ -162,7 +163,8 @@ impl Packet {
             NAK if data.len() == 2
                 && ((1..=9).contains(&data[0])
                     || (12..=15).contains(&data[0])
-                    || data[0] == NAK_NOT_ART) =>
+                    || data[0] == NAK_NOT_ART
+                    || data[0] == NAK_FOREIGN) =>
             {
                 Ok(())
             }
@@ -456,6 +458,7 @@ mod tests {
             (NAK, vec![9, 20]),
             (NAK, vec![NAK_RSID, 20]),
             (NAK, vec![NAK_TOO_LONG, 0]),
+            (NAK, vec![NAK_FOREIGN, 0]),
         ] {
             let mut packet = packet(command, data);
             packet.sequence = 127;

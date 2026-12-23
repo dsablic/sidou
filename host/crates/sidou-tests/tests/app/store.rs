@@ -1190,12 +1190,20 @@ fn foreign_region(seed: u64) -> Vec<u8> {
     region
 }
 
+pub fn on_foreign_data(seed: u64, window: u32) -> Rig {
+    let region = foreign_region(seed);
+    let mut r = Rig::new(Sim::with_region(seed, &region, [false; SECTORS]), window);
+    assert_eq!(r.mount(), STORE_STATE_FOREIGN);
+    r
+}
+
 #[test]
 fn foreign_data_mounts_foreign_and_nothing_is_written_until_a_format() {
     let region = foreign_region(10);
     let mut r = Rig::new(Sim::with_region(10, &region, [false; SECTORS]), 256);
     assert_eq!(r.mount(), STORE_STATE_FOREIGN);
     assert_eq!(r.put(1, b"x"), STORE_FOREIGN);
+    assert_eq!(r.stats().free, 0, "no room it could not give");
     assert_eq!(r.delete(1), STORE_FOREIGN);
     assert_eq!(r.collect(), STORE_FOREIGN);
     assert!(!r.erase_wanted());

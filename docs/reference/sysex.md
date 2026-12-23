@@ -119,14 +119,16 @@ free bytes u32, clean pool sectors u8, flags u8 (13 decoded bytes).
 INQ flags bit 0 means the device currently allows windowed storage writes;
 other bits are reserved zero. Firmware version bytes are major, minor, patch,
 and revision, each 0–127. Free bytes are advisory: fragmentation, pool state
-and concurrent writes can prevent a claim even when that number is sufficient.
+and concurrent writes can prevent a claim even when that number is sufficient. A store that takes
+no writes (foreign, or a flash part SIDOU does not know) reports 0.
 
 NAK reasons are 1: malformed/range, 2: checksum, 3: sequence, 4: BUSY,
 5: FULL, 6: not found, 7: I/O or invalid content, 8: timeout, 9: aborted, for a `.sid`
 12: RSID, 13: MUS, 14: broken header, 15: data past `$FFFF`, and for an art pack 17: not RED
-MOON RITE's art (10, 11 and 16 are never sent).
-The toasts for 12-15 and 17 are `RSID: NOT YET`, `MUS: NOT SUPPORTED`, `BROKEN .SID`, `TOO LONG`
-and `NOT RED MOON RITE ART`.
+MOON RITE's art; 18: the store holds another firmware's data and takes nothing until it is
+formatted (10, 11 and 16 are never sent; up to 2.1.1 such a store answers 7).
+The toasts for 12-15, 17 and 18 are `RSID: NOT YET`, `MUS: NOT SUPPORTED`, `BROKEN .SID`,
+`TOO LONG`, `NOT RED MOON RITE ART` and `STORE FOREIGN: NOT SAVED`.
 Errors end the transfer and release its resources after any irrevocable store
 commit or already-started object import drains. A USB error produces a NAK; both ports report a toast. Unknown USB
 commands are malformed; TRS ignores commands outside its upload-only subset.

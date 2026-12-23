@@ -30,6 +30,7 @@ static uint8_t reason(int result) {
     case STORE_FULL: return SYSEX_FULL;
     case STORE_NOT_FOUND: return SYSEX_NOT_FOUND;
     case STORE_INVALID: return SYSEX_MALFORMED;
+    case STORE_FOREIGN: return SYSEX_FOREIGN;
     default: return SYSEX_IO;
     }
 }
