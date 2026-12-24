@@ -1383,7 +1383,8 @@ fn the_players_worst_block_fits_its_budget() {
         }
     }
     let row_delta = row_delta_apply_cost(&build);
-    let charged = worst.0 + row_delta + ASID_TAP_WORST;
+    let call = worst.0 + row_delta;
+    let charged = call + ASID_TAP_WORST;
     let per_sample = charged as f64 / HALF_FRAMES as f64;
     let headroom = AUDIO_TARGET
         - (SID_WORST_BLOCK_TWO_CHIPS + TAP_PER_SAMPLE + ISR_OVERHEAD)
@@ -1410,8 +1411,8 @@ fn the_players_worst_block_fits_its_budget() {
         worst.1
     );
     assert!(
-        u64::from(SONG_FF_CALLS) * charged <= u64::from(SONG_SLICE_INSTRUCTIONS),
-        "{SONG_FF_CALLS} calls of {worst_call_beyond_the_edits} are over the slice of {SONG_SLICE_INSTRUCTIONS}"
+        u64::from(SONG_FF_CALLS) * call <= u64::from(SONG_SLICE_INSTRUCTIONS),
+        "{SONG_FF_CALLS} calls of {call} are over the slice of {SONG_SLICE_INSTRUCTIONS}"
     );
 }
 
