@@ -453,8 +453,8 @@
       "title": "On *INSTR* too"
     },
     {
-      "caption": "On TABLE, ARP opens the arpeggio helper. Hold a key.",
-      "control": "press SEQ, then wait 0.8 s, then press ARP, then wait 0.8 s, then hold note key F4, then wait 1.2 s",
+      "caption": "On TABLE, ARP opens the arpeggio helper: here a chord of three steps. Hold a key.",
+      "control": "press SEQ, then wait 0.8 s, then press ARP, then wait 0.6 s, then turn ALGORITHM clockwise by 2 detents, then wait 0.4 s, then turn SELECT clockwise by 1 detent, then wait 0.3 s, then turn K2 clockwise by 4 detents, then wait 0.4 s, then turn SELECT clockwise by 1 detent, then wait 0.3 s, then turn K2 clockwise by 7 detents, then wait 0.6 s, then hold note key F3, then wait 1.2 s",
       "expect": [
         {
           "kind": "text",
@@ -493,11 +493,56 @@
           "op": "press"
         },
         {
-          "ms": 800,
+          "ms": 600,
           "op": "wait"
         },
         {
-          "note": "F4",
+          "detents": 2,
+          "encoder": "ALGORITHM",
+          "op": "turn"
+        },
+        {
+          "ms": 400,
+          "op": "wait"
+        },
+        {
+          "detents": 1,
+          "encoder": "SELECT",
+          "op": "turn"
+        },
+        {
+          "ms": 300,
+          "op": "wait"
+        },
+        {
+          "detents": 4,
+          "encoder": "K2",
+          "op": "turn"
+        },
+        {
+          "ms": 400,
+          "op": "wait"
+        },
+        {
+          "detents": 1,
+          "encoder": "SELECT",
+          "op": "turn"
+        },
+        {
+          "ms": 300,
+          "op": "wait"
+        },
+        {
+          "detents": 7,
+          "encoder": "K2",
+          "op": "turn"
+        },
+        {
+          "ms": 600,
+          "op": "wait"
+        },
+        {
+          "note": "F3",
           "op": "down"
         },
         {
@@ -510,7 +555,7 @@
     },
     {
       "caption": "K4 sets the loop, K2 a step, PRESETS the waveform, on the same held note.",
-      "control": "turn K4 clockwise by 1 detent, then wait 1.5 s, then turn K2 clockwise by 2 detents, then wait 1.5 s, then turn PRESETS clockwise by 1 detent, then wait 1.5 s",
+      "control": "turn K4 clockwise by 1 detent, then wait 1.5 s, then turn K2 clockwise by 5 detents, then wait 1.5 s, then turn PRESETS clockwise by 1 detent, then wait 1.5 s",
       "expect": [
         {
           "kind": "text",
@@ -546,7 +591,7 @@
           "op": "wait"
         },
         {
-          "detents": 2,
+          "detents": 5,
           "encoder": "K2",
           "op": "turn"
         },

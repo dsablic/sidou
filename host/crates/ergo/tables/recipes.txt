@@ -279,8 +279,8 @@ journey whats-new | What's new in SIDOU 2.2
   step step-wave | *K4*: its waveform | K4 plays it again on each waveform. | turn K4 1; wait 900; turn K4 1; wait 900; turn K4 1; wait 900 | sound; text SET; focus K4; callout TURN K4
   step step-accent | *ENV*: its accent | ENV switches the step's ACCENT, heard at once. | press ENV; wait 1200 | text ACCENT ON; sound; focus ENV; callout PRESS ENV
   step instr | On *INSTR* too | On INSTR, hold a key and turn PRESETS through the song's instruments. | up F3; wait 600; press SEQ; wait 400; press SEQ; wait 400; press SEQ; wait 800; down A4; wait 900; turn PRESETS 1; wait 1200; turn PRESETS 1; wait 1200; turn PRESETS -2; wait 1200; up A4; wait 400 | view song_pages_instr; sound; focus PRESETS; callout HOLD A KEY + TURN PRESETS
-  step arp | TABLE's *ARP* helper | On TABLE, ARP opens the arpeggio helper. Hold a key. | press SEQ; wait 800; press ARP; wait 800; down F4; wait 1200 | text HEARING DRAFT; sound; focus ARP; callout TABLE, PRESS ARP
-  step arp-loop | Every *turn* is heard | K4 sets the loop, K2 a step, PRESETS the waveform, on the same held note. | turn K4 1; wait 1500; turn K2 2; wait 1500; turn PRESETS 1; wait 1500 | text HEARING DRAFT; sound; focus K4; callout TURN K4, K2, PRESETS
+  step arp | TABLE's *ARP* helper | On TABLE, ARP opens the arpeggio helper: here a chord of three steps. Hold a key. | press SEQ; wait 800; press ARP; wait 600; turn ALGORITHM 2; wait 400; turn SELECT 1; wait 300; turn K2 4; wait 400; turn SELECT 1; wait 300; turn K2 7; wait 600; down F3; wait 1200 | text HEARING DRAFT; sound; focus ARP; callout TABLE, PRESS ARP
+  step arp-loop | Every *turn* is heard | K4 sets the loop, K2 a step, PRESETS the waveform, on the same held note. | turn K4 1; wait 1500; turn K2 5; wait 1500; turn PRESETS 1; wait 1500 | text HEARING DRAFT; sound; focus K4; callout TURN K4, K2, PRESETS
   step get-it | Get *SIDOU 2.2* | dsablic.github.io/sidou and github.com/dsablic/sidou/releases | wait 1000 | sound; focus card
 
 journey sidou-intro | SIDOU in a minute | poweron
