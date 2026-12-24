@@ -45,6 +45,7 @@ typedef struct midi_sync {
     const song_transport* t;
     uint8_t mode;
     uint8_t clock_out;
+    uint8_t asid_out;
     uint8_t rows_per_beat;
     uint8_t subtune;
     uint8_t want;

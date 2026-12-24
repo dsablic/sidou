@@ -21,16 +21,13 @@ Sizes: S is under a day of work, M a few days, L more.
 
 ## Next: 2.4
 
-In this order (the owner, 2026-12-24):
+Built: felucca-bsp `c29b1693` and fm1-emu 0.6.1, and
+[ASID out](plans/2026-12-24-asid-out-design.md). Dropped: streamed SysEx answers, which would save
+under a second on the largest file (64 KB, about 3 s from the FM-1), since most of a packet's time
+is not USB's.
 
-- **The board support and the emulator brought up to date:** felucca-bsp past `fdd709fd`, for USB
-  devices that did not connect to the FM-1's own port (`e8258822`, `3c723e77`: another bus reset
-  when no frames go out or an address goes unanswered), and fm1-emu past `3e94cf01`, for a core
-  closer to the hardware. Budgets are measured again on both and not raised to fit. M.
-- **Faster transfers to and from the site:** SysEx answers streamed at the host's pace
-  (`45d2a06e`, ~550 KB/s upstream against ~96). S-M.
-- **ASID out** ([design](plans/2026-12-24-asid-out-design.md)): SIDOU's songs played on a real SID over USB (a
-  USBSID-Pico; DIN boxes through a computer), from the register writes its player already makes. M.
+- **A SEQ press remembered while a new song loads,** opening STEP once it is ready (proposed; the owner has not said yes). S.
+- **On a real FM-1 before the release:** a USB keyboard, the keys and their LEDs.
 
 ## 1.x
 

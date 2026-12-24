@@ -6194,6 +6194,18 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   test bites.
 - sidou-tests tests/app/midi_clock.rs.
 
+### ASID out
+
+- The audio interrupt copies all 25 registers a call and the main loop finds the changes against
+  what it sent. Finding them in the interrupt would need a "send everything" mark after each skipped
+  frame; this way the next frame carries what was missed by itself.
+- The frame comes from chip A (`sid_registers`), not `song_ctl`'s `shadow`, which also holds muted
+  voices and none of the locks' and pads' writes.
+- All 25 registers go out every `ASID_OUT_FULL_EVERY` calls: `usb.c` empties `midi_out_q` when the
+  host stops reading, and a listener can come late.
+- `song_frame` and `sid_registers` run from flash, called by pointer from RAMTEXT, as the player
+  they follow does once a call.
+
 ### Tests: song sync and clock out
 
 - `Rig::hold` models a flash operation with interrupts masked (as store_fm1.c's operate does):

@@ -5,6 +5,7 @@
 
 #include <stdint.h>
 
+#include "asid_out.h"
 #include "player/song_ctl.h"
 #include "psid/psid_ctl.h"
 #include "scope.h"
@@ -22,6 +23,9 @@ song_ctl* audio_song(void);
 enum { AUDIO_SONG = 0, AUDIO_PSID = 1, AUDIO_NONE = 2 };
 void audio_player(uint32_t player);
 uint32_t audio_player_now(void);
+int audio_song_playing(void);
+extern asid_out audio_asid;
+extern volatile uint8_t audio_asid_on;
 psid_ctl* audio_psid_init(void);
 psid_ctl* audio_psid(void);
 psid_header* audio_psid_header(void);

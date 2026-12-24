@@ -136,7 +136,9 @@ void sid_init(sid* s, sid_model model, uint32_t clock_hz, uint32_t sample_rate);
 void sid_init_begin(sid* s, sid_model model, uint32_t clock_hz, uint32_t sample_rate);
 void sid_filter_row_part(sid* s, int second, uint32_t curve, uint32_t from, uint32_t to);
 void sid_init_end(sid* s);
+#define SID_REGISTERS 25u
 void sid_write(sid* s, uint8_t reg, uint8_t value);
+void sid_registers(const sid* s, uint8_t r[SID_REGISTERS]);
 void sid_render(sid* s, int16_t* out, uint32_t frames);
 
 typedef void (*sid_tap)(void* ctx, const sid* s);

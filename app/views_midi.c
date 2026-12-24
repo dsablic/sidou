@@ -191,6 +191,18 @@ static void clock_out_turn(void* ctx, int32_t steps) {
     }
 }
 
+static void asid_out_value(void* ctx, char* buf) {
+    const views* v = ctx;
+    views_join(buf, MENU_VALUE_CHARS, !v->sync ? "-" : v->sync->asid_out ? "ON" : "OFF", "");
+}
+
+static void asid_out_turn(void* ctx, int32_t steps) {
+    views* v = ctx;
+    if (v->sync && steps != 0) {
+        v->sync->asid_out = steps > 0;
+    }
+}
+
 static const uint8_t WHEEL_ORDER[] = {LIVE_MOD_VIBRATO, LIVE_MOD_PULSE_WIDTH, LIVE_MOD_CUTOFF};
 static const char* const WHEEL_NAMES[] = {"VIBRATO", "PULSE", "CUTOFF"};
 
@@ -281,6 +293,7 @@ const menu_item MIDI_MULTI_ITEMS[VIEWS_MIDI_ITEMS] = {
     {"WHEEL", wheel_value, wheel_turn},
     {"CLOCK", clock_value, clock_turn},
     {"CLOCK OUT", clock_out_value, clock_out_turn},
+    {"ASID OUT", asid_out_value, asid_out_turn},
 };
 
 static const menu_item MIDI_WHOLE_ITEMS[VIEWS_MIDI_WHOLE_ITEMS] = {
@@ -291,6 +304,7 @@ static const menu_item MIDI_WHOLE_ITEMS[VIEWS_MIDI_WHOLE_ITEMS] = {
     {"ARP RATE", arp_value, arp_turn},       {"ROWS/BEAT", midi_rows_value, midi_rows_turn},
     {"WHEEL", wheel_value, wheel_turn},      {"CLOCK", clock_value, clock_turn},
     {"CLOCK OUT", clock_out_value, clock_out_turn},
+    {"ASID OUT", asid_out_value, asid_out_turn},
 };
 
 static void midi_items(views* v) {
@@ -311,7 +325,9 @@ const menu_item MIDI_ITEMS[VIEWS_MIDI_ITEMS] = {
     {"OPTION", option_value, option_turn},   {"LEGATO", legato_value, legato_turn},
     {"CHORD 2", chord2_value, chord2_turn},  {"CHORD 3", chord3_value, chord3_turn},
     {"ARP RATE", arp_value, arp_turn},       {"ROWS/BEAT", midi_rows_value, midi_rows_turn},
-    {"WHEEL", wheel_value, wheel_turn},      {"CLOCK", clock_value, clock_turn},      {"CLOCK OUT", clock_out_value, clock_out_turn},
+    {"WHEEL", wheel_value, wheel_turn},      {"CLOCK", clock_value, clock_turn},
+    {"CLOCK OUT", clock_out_value, clock_out_turn},
+    {"ASID OUT", asid_out_value, asid_out_turn},
 };
 
 static void midi_look(const views* v, uint8_t out[VIEWS_MIDI_LOOK]) {
@@ -340,6 +356,7 @@ static void midi_look(const views* v, uint8_t out[VIEWS_MIDI_LOOK]) {
     out[17] = v->l->preset;
     out[18] = v->l->user_sound;
     out[19] = (uint8_t)live_preset_edited(v->l);
+    out[20] = v->sync ? v->sync->asid_out : 0xffu;
 }
 
 static int midi_input(screen* s, void* state, const screen_event* e) {

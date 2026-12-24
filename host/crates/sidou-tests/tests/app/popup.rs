@@ -259,7 +259,7 @@ const MIDI_PAGE_TAIL: [(&str, &str); 8] = [
 fn the_midi_page_names_each_edited_value_in_the_popup() {
     let mut want = vec![("MODE", "OMNI"), ("CHANNEL", "2")];
     want.extend(MIDI_PAGE_TAIL);
-    want.push(("CLOCK OUT", "ON"));
+    want.extend([("CLOCK OUT", "ON"), ("ASID OUT", "ON")]);
     midi_page_popups(1, &want);
 }
 
@@ -267,7 +267,7 @@ fn the_midi_page_names_each_edited_value_in_the_popup() {
 fn whole_as_sound_row_names_its_channel_and_sound_in_the_popup() {
     let mut want = vec![("MODE", "WHOLE A"), ("CHANNEL", "2"), ("CH2", "PWM BASS")];
     want.extend(MIDI_PAGE_TAIL);
-    want.push(("CLOCK OUT", "ON"));
+    want.extend([("CLOCK OUT", "ON"), ("ASID OUT", "ON")]);
     midi_page_popups(-2, &want);
 }
 

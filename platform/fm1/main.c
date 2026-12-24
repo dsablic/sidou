@@ -2199,6 +2199,7 @@ static int play(uint32_t now, uint32_t* next_tick, uint32_t* last_frame) {
     if (sync_state->clock_out) {
         midi_sync_pass();
     }
+    midi_asid_run();
     commit_pass();
     input_leds(&front, &instrument, now);
     return 1;

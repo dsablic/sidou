@@ -111,6 +111,10 @@ a row a 16th). FOLLOW stops the song with the clock; OFF ignores clock and trans
 while no clock comes in: the DAW can follow SIDOU instead. The parts and the instrument need no
 clock: they play the notes as they come.
 
+**ASID OUT ON** sends the playing song's SID registers over USB as ASID SysEx: route SIDOU's MIDI port
+to a box with a real SID and it plays the song
+([ASID out](../reference/midi.md#asid-out)).
+
 ## 6. Record it
 
 SIDOU is a USB audio input: select it as the DAW's input and record the line out, stereo at

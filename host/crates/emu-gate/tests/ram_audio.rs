@@ -49,6 +49,9 @@ fn the_boot_copies_the_audio_path_to_sram() {
 }
 
 const FRAME_RATE_IN_FLASH: &[&str] = &[
+    "song_frame",
+    "asid_out_take",
+    "sid_registers",
     "song_ctl_call",
     "song_handover",
     "song_push_events",

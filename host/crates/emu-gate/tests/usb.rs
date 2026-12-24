@@ -11,6 +11,7 @@ use common::{
 };
 use fm1_core::Bus;
 use fm1_soc::usb::UsbEvent;
+use sidou_tests::asid::{decode, is_asid, Asid, Receiver, CONTROLS, REGISTERS, VOLUME};
 
 const CC_CUTOFF: u8 = 74;
 const IDENTITY: &str = "FM-1_900";
@@ -2356,4 +2357,202 @@ fn a_power_on_after_keyboard_is_a_computers_device_again() {
     m.usb = Some(UsbHost::plug(&mut m.soc));
     run_past_boot(&mut m, &fw);
     enumerate(&mut m, &fw);
+}
+
+const ASID_SONG_MS: u64 = 3_000;
+const SETTLED_MS: usize = 3;
+
+fn asid_on(m: &mut Machine, fw: &Firmware) {
+    let setting = fw.symbol("syncing") + sidou_sys::ilp32::midi_sync::asid_out as u32;
+    m.soc.write8(setting, 1);
+}
+
+fn chip_registers(m: &mut Machine, fw: &Firmware) -> [u8; REGISTERS] {
+    use sidou_sys::ilp32::{sid, sid_env, sid_osc};
+    let chip = common::chip_a(m, fw);
+    let mut r = [0u8; REGISTERS];
+    for voice in 0..3 {
+        let osc = chip + (sid::osc + voice * sid_osc::SIZE) as u32;
+        let env = chip + (sid::env + voice * sid_env::SIZE) as u32;
+        let freq = m.soc.read32(osc + sid_osc::freq as u32).to_le_bytes();
+        let pw = m.soc.read32(osc + sid_osc::pw as u32).to_le_bytes();
+        let mut of = |field: usize| m.soc.read8(env + field as u32);
+        let (attack, decay) = (of(sid_env::attack), of(sid_env::decay));
+        let (sustain, release) = (of(sid_env::sustain), of(sid_env::release));
+        r[7 * voice..7 * voice + 4].copy_from_slice(&[freq[0], freq[1], pw[0], pw[1]]);
+        r[7 * voice + 4] = m.soc.read8(osc + sid_osc::control as u32);
+        r[7 * voice + 5] = attack << 4 | decay;
+        r[7 * voice + 6] = sustain & 0xf0 | release;
+    }
+    let fc = m.soc.read32(chip + sid::fc as u32);
+    r[21] = (fc & 7) as u8;
+    r[22] = (fc >> 3) as u8;
+    r[23] = m.soc.read8(chip + sid::res as u32) << 4 | m.soc.read8(chip + sid::routing as u32);
+    r[24] = m.soc.read8(chip + sid::mode_vol as u32);
+    r
+}
+
+fn asid_messages(in1: &[Vec<u8>]) -> Vec<Vec<u8>> {
+    let mut open = false;
+    for p in in1.concat().chunks(4) {
+        match p[0] & 15 {
+            4 => open = true,
+            5..=7 => open = false,
+            15 => {}
+            _ => assert!(!open, "{p:02x?} cut into a SysEx message"),
+        }
+    }
+    let mut messages = UsbHost::messages(&in1.concat());
+    messages.retain(|m| is_asid(m));
+    messages
+}
+
+fn states_sent(messages: &[Vec<u8>]) -> Vec<[u8; REGISTERS]> {
+    let mut listener = Receiver::default();
+    let mut states = Vec::new();
+    for message in messages {
+        if let Asid::Registers(_) = listener.take(message) {
+            states.push(listener.registers.map(|r| r.expect("a full frame first")));
+        }
+    }
+    states.dedup();
+    states
+}
+
+#[test]
+fn asid_out_sends_the_playing_songs_registers_frame_by_frame_and_ends_with_the_song() {
+    let Some(fw) = firmware("ASID out") else {
+        return;
+    };
+    let play = sidou_sys::PANEL_BTN_PLAY as u8;
+    let mut m = usb_machine(&fw);
+    asid_on(&mut m, &fw);
+    m.usb_frames(100);
+    assert!(asid_messages(&host(&mut m).ep1_in).is_empty(), "no song");
+    m.key(play, true);
+    let mut seen: Vec<([u8; REGISTERS], usize)> = Vec::new();
+    for ms in 0..ASID_SONG_MS {
+        match ms {
+            40 => m.key(play, false),
+            _ if ms % 100 == 0 => m.turn(K1, 1),
+            _ => {}
+        }
+        m.usb_frames(1);
+        let now = chip_registers(&mut m, &fw);
+        match seen.last_mut() {
+            Some((state, times)) if *state == now => *times += 1,
+            _ => seen.push((now, 1)),
+        }
+    }
+    m.usb_frames(5);
+    let messages = asid_messages(&host(&mut m).ep1_in);
+    assert_eq!(decode(&messages[0]), Asid::Start);
+    let sent = states_sent(&messages);
+    let mut held: Vec<_> = seen
+        .iter()
+        .filter(|(_, times)| *times >= SETTLED_MS)
+        .map(|(state, _)| *state)
+        .collect();
+    held.dedup();
+    let from = held
+        .iter()
+        .position(|state| *state == sent[0])
+        .expect("the first frame sent is one the chip held");
+    let n = (held.len() - from).min(sent.len());
+    println!(
+        "{} frames sent, {} held by the chip",
+        sent.len(),
+        held.len()
+    );
+    assert!(n > 100, "{n} frames compared");
+    assert_eq!(sent[..n], held[from..from + n]);
+
+    host(&mut m).ep1_in.clear();
+    tap_keys(&mut m, &[play]);
+    m.usb_frames(100);
+    let messages = asid_messages(&host(&mut m).ep1_in);
+    let [.., silence, stop] = &messages[..] else {
+        panic!("{messages:02x?}");
+    };
+    assert_eq!(decode(stop), Asid::Stop);
+    let mut listener = Receiver::default();
+    listener.take(silence);
+    assert!(CONTROLS
+        .iter()
+        .all(|&c| listener.registers[c].is_some_and(|v| v & 1 == 0)));
+    assert_eq!(listener.registers[VOLUME].map(|v| v & 15), Some(0));
+}
+
+#[test]
+fn asid_out_and_a_sysex_transfer_leave_each_other_whole() {
+    let Some(fw) = firmware("ASID out against SysEx") else {
+        return;
+    };
+    let mut m = usb_machine(&fw);
+    let file = reply_file();
+    put_file(&mut m, &mut Link::default(), "ASID", &file);
+    host(&mut m).ep1_in.clear();
+    asid_on(&mut m, &fw);
+    tap_keys(&mut m, &[sidou_sys::PANEL_BTN_PLAY as u8]);
+    m.usb_frames(500);
+    let mut link = Link::default();
+    let mut get = vec![0, 0];
+    get.extend(name16("ASID"));
+    link.send(&mut m, 3, 30, &get);
+    let mut got = Vec::new();
+    loop {
+        let (command, s, payload) = link.recv(&mut m, 2_000);
+        link.send(&mut m, 0x7e, s, &[]);
+        match command {
+            4 => {}
+            5 => got.extend(payload),
+            6 => break,
+            _ => panic!("GET: command {command:#x} {payload:02x?}"),
+        }
+    }
+    assert_eq!(got, file);
+    let before = asid_messages(&host(&mut m).ep1_in).len();
+    m.usb_frames(500);
+    let messages = asid_messages(&host(&mut m).ep1_in);
+    assert!(messages.len() > before, "the song's frames went on");
+    let caught = (0..40).any(|_| {
+        m.usb_frames(1);
+        let messages = asid_messages(&host(&mut m).ep1_in);
+        states_sent(&messages).last() == Some(&chip_registers(&mut m, &fw))
+    });
+    assert!(caught, "in step with the chip after the transfer");
+}
+
+#[test]
+fn asid_out_leaves_the_songs_sound_bit_exact() {
+    let Some(fw) = firmware("ASID out's sound") else {
+        return;
+    };
+    let sounds = common::par_map(&[false, true], |&on| {
+        let mut m = usb_machine(&fw);
+        if on {
+            asid_on(&mut m, &fw);
+        }
+        m.soc.periph.audio.clear();
+        m.alnk_blocks.clear();
+        tap_keys(&mut m, &[sidou_sys::PANEL_BTN_PLAY as u8]);
+        m.usb_frames(1_000);
+        let sent = asid_messages(&host(&mut m).ep1_in).len();
+        assert_eq!(sent > 0, on);
+        (m.left(), m.alnk_blocks.clone())
+    });
+    let ([(plain, without), (tapped, with)]) = &sounds[..] else {
+        unreachable!("two runs");
+    };
+    let tap = with
+        .iter()
+        .zip(without)
+        .map(|(w, o)| w.saturating_sub(*o))
+        .max()
+        .expect("audio blocks");
+    println!("ASID OUT costs an audio block at most {tap} instructions");
+    assert!((1..=common::ASID_TAP_WORST).contains(&tap));
+    let n = plain.len().min(tapped.len());
+    assert!(plain.iter().any(|&v| v.unsigned_abs() > 1_000));
+    assert!(plain[..n] == tapped[..n], "ASID OUT moved the sound");
 }

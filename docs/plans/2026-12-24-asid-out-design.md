@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # ASID out: SIDOU's songs on a real SID
 
-A design for the owner's yes, written 2026-12-24. Nothing here is built.
+Agreed by the owner and built on 2026-12-24. No real box was at hand to test it.
 
 ## What it does
 
@@ -28,40 +28,42 @@ link carries about 75 updates a second, so a multispeed song is for USB boxes.
 
 ## How
 
-1. **The tap** (`core/player/song_ctl.c`): after a player call, the audio interrupt compares the 25
-   registers the chip was given with those last sent and puts the changes, as one frame, in a small
-   ring. It takes what `song_sink` wrote to the chip, not `shadow`, which also holds muted voices.
-2. **The sender** (main loop): one frame becomes one `0x4E` message, 37 bytes or 13 USB-MIDI events
-   at most. It is queued only when all 13 fit, so notes never cut into it; clock may, as MIDI allows.
+1. **The tap** (`song_frame` in `platform/fm1/audio.c`): after a player call, the audio interrupt
+   copies the 25 registers chip A holds into a ring of four frames. It reads the chip, not the
+   player's `shadow`, which also holds muted voices.
+2. **The sender** (`app/asid_out.c`, main loop): a frame is compared with what was last sent, and
+   the changes become one `0x4E` message, 37 bytes or 13 USB-MIDI events at most. It is queued only
+   when all 13 fit, so notes never cut into it; clock may, as MIDI allows.
 3. **Start:** `0x4C`, then all 25 registers. **Stop:** every gate off, volume 0, `0x4D`.
-4. **Behind:** a full ring drops the frame and marks the next one full, so a slow or absent reader
-   costs a moment, never a wrong register that stays.
+4. **Behind:** a full ring skips the frame. The next one is compared with what was sent, so it
+   carries what the skipped one had. All 25 registers go out every 64 calls, for a listener that
+   came late or a queue USB emptied.
 
 The traffic is small: a song at 4x multispeed is 200 frames, at most 2,600 events, a second of the
 32,000 the 2 kHz poll carries.
 
 ## What it costs
 
-- **Memory is the tight part:** 220 bytes are left over the reserves (76 in the RAM region, 144 in
-  POOL). The 25 last-sent registers and a ring of four frames take about 150. A larger ring would
-  need memory from somewhere else; the reserves are not lowered for it.
-- **Flash:** an estimate of 1 to 1.5 KB of the 4,184 bytes left under the image's ceiling.
-- **The audio interrupt:** one 25-byte compare a player call, inside today's budget or not built.
+- **Memory:** 129 bytes in POOL and a flag in RAM; the reserves are kept.
+- **Flash:** 848 bytes; 3,336 are left under the image's ceiling.
+- **The audio interrupt:** at most 148 instructions in a block with a player call.
 
 ## Left out of the first version
 
 - **`.sid` tunes.** Their writes are timed to the cycle within a frame, and ASID sends one state a
   frame: hard restarts would change and digis would be lost. A later step, for plain 50 Hz tunes.
-- **LIVE, LAB, SCENE and MIDI playing.** The song only.
-- **Chip B, FX and the punch effects made after the player** (DIVE, the MUTE pad, digi drums): not
-  register writes of the player, so the real chip does not get them.
+- **LIVE, LAB, SCENE and MIDI playing** with the song stopped. A voice they take from a playing song
+  goes out as chip A has it, once a call.
+- **Chip B, FX, the MUTE pad and the digi drums:** not registers of chip A, so the real chip does
+  not get them. SLAM, DIVE and STUTTER are, and it does.
 - **The extended messages** (`0x30` to `0x32`): the original ones are what every box reads.
 
 ## Proof
 
-- **Host tests, first:** the messages decode to the registers the chip was given, for every demo
-  song; a mute sends a gate off; a dropped frame is followed by a full one.
-- **The emulator:** a song plays over USB, the decoded stream equals the emulated chip's registers
-  frame by frame, notes and SysEx answers are never cut, and the audio is bit-exact with ASID off
-  and on.
+- **Host tests** (`sidou-tests/tests/asid_out.rs`): a second chip given only the messages sounds
+  every GoatTracker example song sample for sample; mutes, skipped frames, a late listener, stop,
+  going on, a link that was gone.
+- **The emulator** (`emu-gate/tests/usb.rs`): the stream equals the emulated chip's registers frame
+  by frame over USB with knobs turning, a SysEx transfer and the stream leave each other whole, and
+  the audio is bit-exact with ASID off and on.
 - **A real SID:** needs somebody's box. Without one, 2.4 says it is untested on hardware.
