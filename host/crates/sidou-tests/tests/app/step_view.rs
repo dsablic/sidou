@@ -10,7 +10,7 @@ use sidou_tests::player::{default_options, Player};
 use sidou_tests::song::{SngSpec, Song as Model, REST as R};
 use sidou_tests::transport::Transport;
 
-use crate::song_view::{attr, ch, Song};
+use crate::song_view::{attr, ch, Call, Song};
 use crate::{PANEL_ENC_K2, PANEL_ENC_K3};
 
 pub(crate) fn settle(ui: &mut crate::views::Ui) {
@@ -740,8 +740,7 @@ fn the_keys_above_the_sixteen_steps_audition_and_a_step_key_auditions_its_note()
     assert_eq!(pattern(&s, 0).iter().filter(|r| r[0] == C3).count(), 0);
     let jam: Vec<_> = s.calls();
     assert!(
-        jam.iter()
-            .any(|c| matches!(c, crate::song_view::Call::Jam(0, _, 1))),
+        jam.iter().any(|c| matches!(c, Call::Jam(0, _, 1))),
         "{jam:?}"
     );
     s.calls();
@@ -749,23 +748,18 @@ fn the_keys_above_the_sixteen_steps_audition_and_a_step_key_auditions_its_note()
     let jam = s.calls();
     assert_eq!(
         jam,
-        [crate::song_view::Call::Jam(0, 43, 1)],
+        [Call::Jam(0, 43, 1)],
         "the step's own note, C-3 plus a fifth, at its own instrument"
     );
     release(&mut s);
     s.ui.frame();
-    assert!(
-        s.calls().contains(&crate::song_view::Call::Jam(0, 0xff, 1)),
-        "the release"
-    );
+    assert!(s.calls().contains(&Call::Jam(0, 0xff, 1)), "the release");
 }
-
-use crate::song_view::Call;
 
 const STEP_NOTE: u32 = 43;
 const TRIANGLE_SET: u32 = 0x11 << SONG_T_WAVE_SHIFT;
 
-fn holding_the_first_step() -> crate::song_view::Song {
+fn holding_the_first_step() -> Song {
     let mut s = step();
     s.calls();
     hold(&mut s, 0);
