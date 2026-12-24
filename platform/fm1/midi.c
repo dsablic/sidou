@@ -106,6 +106,7 @@ static void usb_raw_in(uint32_t pkt);
 #define FELUCCA_MIDI_IN_RAW usb_raw_in
 #define FELUCCA_USB_HOST 1
 #define FELUCCA_USB_HOST_NAME 1
+#define FELUCCA_USB_HOST_RAW 0
 
 /* clang-format off */
 #define sysex_byte ota_sysex_byte

@@ -84,6 +84,8 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
   - **The flash gate** (`e522f0f4`) reads the second core's hold from `C1_CON` bit 1, since bit 3 reads
     0 on an FM-1. SIDOU's flash unit is built without `FM1_CPU1`, so its gate is as before.
   - **A second-core fault** (`90fca9d`) is waited for up to 200 us before it is blamed on core 0.
+  - **The host's raw input** is off (`FELUCCA_USB_HOST_RAW` 0): SIDOU never reads it, and its 256-byte
+    ring left the RAM region 4,924 bytes free, under the 5,120 each region keeps.
   - **SysEx streaming** (`usb_sx_stream` and its `usb_sx_*`) is there and not called yet.
 - **`18eadadb` to `fdd709fd`** (2026-11-26, vendored 2026-11-28). What reaches SIDOU's build, found
   by preprocessing `midi.c`'s unit with the old and the new files and comparing:
