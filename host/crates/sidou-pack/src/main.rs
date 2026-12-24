@@ -8,7 +8,7 @@ use sidou_pack::{default_cache, inputs, package, product_of, sha256_hex, DEFAULT
 
 const USAGE: &str = "usage: sidou-pack --app APP.bin --loader LOADER.bin -o OUT.fwsc \
                      [--product FM-1_900] [--cache DIR] [--offline] [--ota OUT_OTA.bin] \
-                     [--test-wrong-size]\n       sidou-pack --verify PACKAGE.fwsc";
+                     [--test-wrong-size]\n       sidou-pack --verify PACKAGE.fwsc\n       sidou-pack --fetch";
 
 struct Args {
     app: PathBuf,
@@ -145,6 +145,15 @@ fn main() -> ExitCode {
             [_, path] => verify_main(path),
             _ => {
                 eprintln!("{USAGE}");
+                ExitCode::FAILURE
+            }
+        };
+    }
+    if argv == ["--fetch"] {
+        return match inputs(&default_cache(), true) {
+            Ok(_) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("sidou-pack: {e}");
                 ExitCode::FAILURE
             }
         };
