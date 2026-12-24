@@ -29,8 +29,8 @@ In this order (the owner, 2026-12-24):
   closer to the hardware. Budgets are measured again on both and not raised to fit. M.
 - **Faster transfers to and from the site:** SysEx answers streamed at the host's pace
   (`45d2a06e`, ~550 KB/s upstream against ~96). S-M.
-- **ASID out:** SIDOU's songs played on a real SID over USB (a SidStation, a TherapSID, a
-  USBSID-Pico), from the register writes its player already makes. A design first. M.
+- **ASID out** ([design](plans/2026-12-24-asid-out-design.md)): SIDOU's songs played on a real SID over USB (a
+  USBSID-Pico; DIN boxes through a computer), from the register writes its player already makes. M.
 
 ## 1.x
 
