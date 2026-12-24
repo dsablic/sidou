@@ -81,6 +81,18 @@
 #ifndef FELUCCA_USB_HOST_NAME
 #define FELUCCA_USB_HOST_NAME 0
 #endif
+/* FELUCCA_USB_HOST_DEVS=2 (with the host and its NAME): two MIDI devices behind the hub at once (a controller and a
+ * synth), taking turns on the one device address USB0 has (docs/USB_HOST.md "Two devices"). 1, the default: one device,
+ * as before. */
+#ifndef FELUCCA_USB_HOST_DEVS
+#define FELUCCA_USB_HOST_DEVS 1
+#endif
+#if FELUCCA_USB_HOST_DEVS != 1 && FELUCCA_USB_HOST_DEVS != 2
+#error "FELUCCA_USB_HOST_DEVS is 1 or 2"
+#endif
+#if FELUCCA_USB_HOST_DEVS > 1 && !FELUCCA_USB_HOST_NAME
+#error "FELUCCA_USB_HOST_DEVS 2 needs FELUCCA_USB_HOST_NAME: the application tells its devices apart by name"
+#endif
 #ifndef FELUCCA_CDC
 #define FELUCCA_CDC 0
 #endif
@@ -514,7 +526,8 @@ static struct {
     ua_smp_t last[UA_CH];        /* the last frame sent, repeated on an underrun */
 #endif
     uint32_t starts, pkts, frames;               /* frames in packets sent from the ring */
-    uint32_t underruns, overruns, missed;        /* glitches: ring empty (repeat), ring full (drop), no packet ready */
+    uint32_t underruns, overruns, missed;        /* glitches: ring empty (repeat), ring full (drop), no packet ready */                 /* (measuring) the last packet's queueing time, those queued 1.2 ms
+                                                 * and more after the one before, the longest such interval (us) */
 #if !UA_IN_PLAIN
     uint32_t ovr_pend;                           /* blocks dropped, ring full: overruns once the host takes a packet again
                                                   * (a gap in its recording); let go when it stalls or the stream changes
@@ -2266,7 +2279,11 @@ static int ep1_take(const uint8_t *b, uint32_t n)
 static int usb_midi_out_ready(void)
 {
 #if FELUCCA_USB_HOST
-    if (uh.on) return uh.run && uh.out_mps;
+#if FELUCCA_USB_HOST_DEVS > 1
+    if (uh.on) return uh.run && uh_d[uh.midi_to].run && uh_d[uh.midi_to].out_mps;   /* the device midi_out_q goes to */
+#else
+    if (uh.on) return uh.run && uh_d[0].out_mps;
+#endif
 #endif
     return usb.config;
 }
@@ -2336,6 +2353,13 @@ static void ota_idle(void);
 static int ota_wire_send(const uint8_t *p, uint32_t n)   /* F0..F7 -> USB-MIDI SysEx packets */
 {
     uint32_t i = 0, t0 = ota_now_ms();
+#ifdef FELUCCA_SX_SEND_HOOK
+    {   /* the firmware's: another way out for this frame (its answer over Bluetooth); -2 leaves it to USB */
+        int r = FELUCCA_SX_SEND_HOOK(p, n);
+        if (r != -2)
+            return r;
+    }
+#endif
     sx_busy = 1;
     while (i < n) {
         uint32_t k = n - i >= 3u ? 3u : n - i, pkt;
@@ -2517,6 +2541,58 @@ static __attribute__((unused)) void usb_mirror_pump(void)
     ep1_tx_(1);
     irq_restore(f);
 }
+#endif
+
+#if FELUCCA_OTA
+/* a long run of SysEx frames from the main loop (fm1-base files.c's streamed read), sent at the host's pace: while
+ * usb_sx_stream is on, EP1's next packet goes from every tick (usb_sx_tick: the firmware's 10 kHz TIMER5), and from
+ * the main loop as each packet's worth is queued (usb_sx_pump, the interrupts off), not only at the 2 kHz poll (16
+ * events a packet: ~96 KB/s of a frame's bytes). usb_sx_put queues a packet as ota_wire_send does; usb_sx_hold keeps
+ * sx_busy over a frame's whole length, so notes never cut into it */
+static volatile uint8_t usb_sx_fast;
+static __attribute__((unused)) void usb_sx_stream(int on) { usb_sx_fast = (uint8_t)(on != 0); }
+static __attribute__((unused)) void usb_sx_tick(void)   /* the timer's interrupt (in the render too: while a stream
+                                                        * runs nothing else touches the SIE but the pump, which holds
+                                                        * the interrupts off) */
+{
+    if (usb_sx_fast && usb.up && usb.config && so_r != so_w)
+        ep1_tx_(1);
+}
+static __attribute__((unused)) void usb_sx_pump(void)   /* the main loop's: EP1's next packet now if the last has
+                                                        * gone (as the mirror's pump), with the interrupts off */
+{
+    uint32_t f;
+    if (!usb_sx_fast || !usb.up || !usb.config || so_r == so_w)
+        return;
+    f = irq_save();
+    ep1_tx_(1);
+    irq_restore(f);
+}
+static __attribute__((noinline, unused)) int usb_sx_wait(void)   /* the queue full: pumping until it has room: 0,
+                                                              * or -1 (no host, or 200 ms without room) */
+{
+    const uint32_t t0 = ota_now_ms();
+    while (so_w - so_r >= SXQ) {
+        if (!*(volatile uint8_t *)&usb.config || ota_now_ms() - t0 > 200u)
+            return -1;
+        usb_sx_pump();
+        ota_idle();
+    }
+    return 0;
+}
+static inline __attribute__((unused)) int usb_sx_put(uint32_t pkt)   /* one USB-MIDI packet queued: 0, or -1 (as
+                                                              * usb_sx_wait) */
+{
+    if (so_w - so_r >= SXQ && usb_sx_wait())
+        return -1;
+    sx_out_q[so_w % SXQ] = pkt;
+    RING_PUBLISH();
+    so_w++;
+    if (!(so_w & 7u))                                   /* (half a packet's worth more: sent now if EP1 is free) */
+        usb_sx_pump();
+    return 0;
+}
+static __attribute__((unused)) void usb_sx_hold(int on) { sx_busy = (uint8_t)(on != 0); }
 #endif
 
 #if FELUCCA_CDC
