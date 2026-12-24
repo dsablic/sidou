@@ -569,8 +569,13 @@
     },
     {
       "caption": "dsablic.github.io/sidou and github.com/dsablic/sidou/releases",
-      "control": "let go of note key F4, then wait 1.0 s",
-      "expect": [],
+      "control": "wait 1.0 s",
+      "expect": [
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
       "focus": {
         "control": "card"
       },
@@ -585,10 +590,6 @@
       },
       "id": "get-it",
       "inputs": [
-        {
-          "note": "F4",
-          "op": "up"
-        },
         {
           "ms": 1000,
           "op": "wait"

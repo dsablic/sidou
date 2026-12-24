@@ -281,7 +281,7 @@ journey whats-new | What's new in SIDOU 2.2
   step instr | On *INSTR* too | On INSTR, hold a key and turn PRESETS through the song's instruments. | up F3; wait 600; press SEQ; wait 400; press SEQ; wait 400; press SEQ; wait 800; down A4; wait 900; turn PRESETS 1; wait 1200; turn PRESETS 1; wait 1200; turn PRESETS -2; wait 1200; up A4; wait 400 | view song_pages_instr; sound; focus PRESETS; callout HOLD A KEY + TURN PRESETS
   step arp | TABLE's *ARP* helper | On TABLE, ARP opens the arpeggio helper. Hold a key. | press SEQ; wait 800; press ARP; wait 800; down F4; wait 1200 | text HEARING DRAFT; sound; focus ARP; callout TABLE, PRESS ARP
   step arp-loop | Every *turn* is heard | K4 sets the loop, K2 a step, PRESETS the waveform, on the same held note. | turn K4 1; wait 1500; turn K2 2; wait 1500; turn PRESETS 1; wait 1500 | text HEARING DRAFT; sound; focus K4; callout TURN K4, K2, PRESETS
-  step get-it | Get *SIDOU 2.2* | dsablic.github.io/sidou and github.com/dsablic/sidou/releases | up F4; wait 1000 | focus card
+  step get-it | Get *SIDOU 2.2* | dsablic.github.io/sidou and github.com/dsablic/sidou/releases | wait 1000 | sound; focus card
 
 journey sidou-intro | SIDOU in a minute | poweron
   goal See what SIDOU makes of the FM-1, in a minute, to CHROME COMET.
