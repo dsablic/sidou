@@ -2541,7 +2541,7 @@ fn asid_out_leaves_the_songs_sound_bit_exact() {
         assert_eq!(sent > 0, on);
         (m.left(), m.alnk_blocks.clone())
     });
-    let ([(plain, without), (tapped, with)]) = &sounds[..] else {
+    let [(plain, without), (tapped, with)] = &sounds[..] else {
         unreachable!("two runs");
     };
     let tap = with
