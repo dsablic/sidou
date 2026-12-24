@@ -1,32 +1,30 @@
 {
-  "goal": "See SIDOU 2.1's highlights on SIDOU LOOP playing: copy and paste in STEP, TRACKER's command and GLO's boxes, the next ORDER entry queued on the bar, SCL's slot popup, PUNCH on LIVE while a song plays, and a USB keyboard on the FM-1's own port.",
+  "goal": "See SIDOU 2.2's highlights: hold a note and hear each edit. PRESETS on LIVE, a held step's note, waveform and accent in STEP, the instruments on INSTR, and TABLE's ARP helper.",
   "id": "whats-new",
   "prerequisites": {
     "start": "live",
-    "text": "On LIVE after the boot. SIDOU LOOP is the song loaded."
+    "text": "On LIVE after the boot. SIDOU LOOP is the song loaded, stopped."
   },
   "related": [
-    "play-over-a-song",
+    "shape-a-sound",
     "step-a-beat",
-    "mute-and-solo"
+    "chord-arpeggio"
   ],
   "schema": "sidou-recipe/1",
   "skills": [
-    "copy and paste in STEP",
-    "GLO's boxes on the song views",
-    "PLAY on ORDER queues an entry",
-    "SCL's slot popup",
-    "FX is PUNCH on LIVE while a song plays",
-    "the USB row for a keyboard"
+    "PRESETS with notes held",
+    "editing a held step by ear",
+    "trying instruments on INSTR",
+    "TABLE's ARP helper on a held note"
   ],
   "steps": [
     {
-      "caption": "SEQ opens STEP, PLAY starts SIDOU LOOP.",
-      "control": "press SEQ, then wait 0.8 s, then press PLAY, then wait 3.0 s",
+      "caption": "On LIVE, hold a chord.",
+      "control": "hold note key A3, then hold note key C4, then hold note key E4, then wait 1.5 s",
       "expect": [
         {
           "kind": "view",
-          "value": "step"
+          "value": "live"
         },
         {
           "assert": "sounding",
@@ -34,8 +32,8 @@
         }
       ],
       "focus": {
-        "callout": "SEQ, PLAY",
-        "control": "PLAY"
+        "callout": "HOLD A CHORD",
+        "control": "A3"
       },
       "harness": {
         "clip_ms": null,
@@ -46,35 +44,274 @@
         "remember": false,
         "task": null
       },
-      "id": "play",
+      "id": "hold",
       "inputs": [
         {
-          "button": "SEQ",
-          "op": "press"
+          "note": "A3",
+          "op": "down"
+        },
+        {
+          "note": "C4",
+          "op": "down"
+        },
+        {
+          "note": "E4",
+          "op": "down"
+        },
+        {
+          "ms": 1500,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "Hold a *chord*"
+    },
+    {
+      "caption": "Turn PRESETS: the chord plays again on each sound.",
+      "control": "turn PRESETS clockwise by 1 detent, then wait 1.5 s, then turn PRESETS clockwise by 1 detent, then wait 1.5 s, then turn PRESETS clockwise by 1 detent, then wait 1.5 s",
+      "expect": [
+        {
+          "kind": "param",
+          "max": 3,
+          "min": 3,
+          "name": "preset"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "TURN PRESETS",
+        "control": "PRESETS"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "presets",
+      "inputs": [
+        {
+          "detents": 1,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 1500,
+          "op": "wait"
+        },
+        {
+          "detents": 1,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 1500,
+          "op": "wait"
+        },
+        {
+          "detents": 1,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 1500,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "*PRESETS* plays it again"
+    },
+    {
+      "caption": "Let go, and SEQ opens STEP. The song is stopped.",
+      "control": "let go of note key A3, then let go of note key C4, then let go of note key E4, then wait 0.8 s, then press SEQ, then wait 1.0 s",
+      "expect": [
+        {
+          "kind": "view",
+          "value": "step"
+        }
+      ],
+      "focus": {
+        "callout": "PRESS SEQ",
+        "control": "SEQ"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "let-go",
+      "inputs": [
+        {
+          "note": "A3",
+          "op": "up"
+        },
+        {
+          "note": "C4",
+          "op": "up"
+        },
+        {
+          "note": "E4",
+          "op": "up"
         },
         {
           "ms": 800,
           "op": "wait"
         },
         {
-          "button": "PLAY",
+          "button": "SEQ",
           "op": "press"
         },
         {
-          "ms": 3000,
+          "ms": 1000,
           "op": "wait"
         }
       ],
       "needs": [],
-      "title": "SIDOU LOOP *playing*"
+      "title": "Let *go*"
     },
     {
-      "caption": "ENV copies the lane's page of 16 steps.",
-      "control": "press ENV, then wait 0.9 s",
+      "caption": "Hold a step, turn PRESETS: each new note is heard.",
+      "control": "hold note key F3, then wait 0.9 s, then turn PRESETS clockwise by 3 detents, then wait 0.9 s, then turn PRESETS clockwise by 4 detents, then wait 0.9 s, then turn PRESETS clockwise by 5 detents, then wait 0.9 s",
+      "expect": [
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        },
+        {
+          "kind": "text",
+          "value": "HELD STEP"
+        }
+      ],
+      "focus": {
+        "callout": "HOLD A STEP + TURN PRESETS",
+        "control": "PRESETS"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "step-note",
+      "inputs": [
+        {
+          "note": "F3",
+          "op": "down"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        },
+        {
+          "detents": 3,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        },
+        {
+          "detents": 4,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        },
+        {
+          "detents": 5,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "Hold a *step*"
+    },
+    {
+      "caption": "K4 plays it again on each waveform.",
+      "control": "turn K4 clockwise by 1 detent, then wait 0.9 s, then turn K4 clockwise by 1 detent, then wait 0.9 s, then turn K4 clockwise by 1 detent, then wait 0.9 s",
+      "expect": [
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        },
+        {
+          "kind": "text",
+          "value": "SET"
+        }
+      ],
+      "focus": {
+        "callout": "TURN K4",
+        "control": "K4"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "step-wave",
+      "inputs": [
+        {
+          "detents": 1,
+          "encoder": "K4",
+          "op": "turn"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        },
+        {
+          "detents": 1,
+          "encoder": "K4",
+          "op": "turn"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        },
+        {
+          "detents": 1,
+          "encoder": "K4",
+          "op": "turn"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "*K4*: its waveform"
+    },
+    {
+      "caption": "ENV switches the step's ACCENT, heard at once.",
+      "control": "press ENV, then wait 1.2 s",
       "expect": [
         {
           "kind": "text",
-          "value": "COPIED"
+          "value": "ACCENT ON"
         },
         {
           "assert": "sounding",
@@ -94,27 +331,27 @@
         "remember": false,
         "task": null
       },
-      "id": "copy",
+      "id": "step-accent",
       "inputs": [
         {
           "button": "ENV",
           "op": "press"
         },
         {
-          "ms": 900,
+          "ms": 1200,
           "op": "wait"
         }
       ],
       "needs": [],
-      "title": "*ENV* copies the page"
+      "title": "*ENV*: its accent"
     },
     {
-      "caption": "Another lane: LFO pastes the page there.",
-      "control": "turn SELECT clockwise by 1 detent, then wait 0.9 s, then press LFO, then wait 0.7 s",
+      "caption": "On INSTR, hold a key and turn PRESETS through the song's instruments.",
+      "control": "let go of note key F3, then wait 0.6 s, then press SEQ, then wait 0.4 s, then press SEQ, then wait 0.4 s, then press SEQ, then wait 0.8 s, then hold note key A4, then wait 0.9 s, then turn PRESETS clockwise by 1 detent, then wait 1.2 s, then turn PRESETS clockwise by 1 detent, then wait 1.2 s, then turn PRESETS counter-clockwise by 2 detents, then wait 1.2 s, then let go of note key A4, then wait 0.4 s",
       "expect": [
         {
-          "kind": "text",
-          "value": "PASTED"
+          "kind": "view",
+          "value": "song_pages_instr"
         },
         {
           "assert": "sounding",
@@ -122,8 +359,8 @@
         }
       ],
       "focus": {
-        "callout": "PRESS LFO",
-        "control": "LFO"
+        "callout": "HOLD A KEY + TURN PRESETS",
+        "control": "PRESETS"
       },
       "harness": {
         "clip_ms": null,
@@ -134,193 +371,160 @@
         "remember": false,
         "task": null
       },
-      "id": "paste",
+      "id": "instr",
       "inputs": [
+        {
+          "note": "F3",
+          "op": "up"
+        },
+        {
+          "ms": 600,
+          "op": "wait"
+        },
+        {
+          "button": "SEQ",
+          "op": "press"
+        },
+        {
+          "ms": 400,
+          "op": "wait"
+        },
+        {
+          "button": "SEQ",
+          "op": "press"
+        },
+        {
+          "ms": 400,
+          "op": "wait"
+        },
+        {
+          "button": "SEQ",
+          "op": "press"
+        },
+        {
+          "ms": 800,
+          "op": "wait"
+        },
+        {
+          "note": "A4",
+          "op": "down"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        },
+        {
+          "detents": 1,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 1200,
+          "op": "wait"
+        },
+        {
+          "detents": 1,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 1200,
+          "op": "wait"
+        },
+        {
+          "detents": -2,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 1200,
+          "op": "wait"
+        },
+        {
+          "note": "A4",
+          "op": "up"
+        },
+        {
+          "ms": 400,
+          "op": "wait"
+        }
+      ],
+      "needs": [],
+      "title": "On *INSTR* too"
+    },
+    {
+      "caption": "On TABLE, ARP opens the arpeggio helper: here a chord of three steps. Hold a key.",
+      "control": "press SEQ, then wait 0.8 s, then press ARP, then wait 0.6 s, then turn ALGORITHM clockwise by 2 detents, then wait 0.4 s, then turn SELECT clockwise by 1 detent, then wait 0.3 s, then turn K2 clockwise by 4 detents, then wait 0.4 s, then turn SELECT clockwise by 1 detent, then wait 0.3 s, then turn K2 clockwise by 7 detents, then wait 0.6 s, then hold note key F3, then wait 1.2 s",
+      "expect": [
+        {
+          "kind": "text",
+          "value": "HEARING DRAFT"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "TABLE, PRESS ARP",
+        "control": "ARP"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "arp",
+      "inputs": [
+        {
+          "button": "SEQ",
+          "op": "press"
+        },
+        {
+          "ms": 800,
+          "op": "wait"
+        },
+        {
+          "button": "ARP",
+          "op": "press"
+        },
+        {
+          "ms": 600,
+          "op": "wait"
+        },
+        {
+          "detents": 2,
+          "encoder": "ALGORITHM",
+          "op": "turn"
+        },
+        {
+          "ms": 400,
+          "op": "wait"
+        },
         {
           "detents": 1,
           "encoder": "SELECT",
           "op": "turn"
         },
         {
-          "ms": 900,
-          "op": "wait"
-        },
-        {
-          "button": "LFO",
-          "op": "press"
-        },
-        {
-          "ms": 700,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "*LFO* pastes it"
-    },
-    {
-      "caption": "EDIT + LFO right after a paste takes it back.",
-      "control": "hold EDIT and press LFO, then wait 1.8 s",
-      "expect": [
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "HOLD EDIT + PRESS LFO",
-        "control": "LFO"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "undo",
-      "inputs": [
-        {
-          "button": "EDIT",
-          "op": "hold_press",
-          "press": "LFO"
-        },
-        {
-          "ms": 1800,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "*EDIT + LFO* undoes"
-    },
-    {
-      "caption": "On TRACKER, GLO held: M1 M2 M3 S1 S2 S3 at the foot, a key mutes or solos.",
-      "control": "press SEQ, then wait 1.5 s, then press GLO, then wait 0.1 s, then press GLO, then wait 0.7 s, then play F#3 for 0.1 s, then wait 1.8 s, then play F#3 for 0.1 s, then wait 0.9 s, then press GLO, then wait 0.6 s",
-      "expect": [
-        {
-          "kind": "view",
-          "value": "tracker"
-        },
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "TRACKER, GLO + KEY 2",
-        "control": "GLO"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "glo",
-      "inputs": [
-        {
-          "button": "SEQ",
-          "op": "press"
-        },
-        {
-          "ms": 1500,
-          "op": "wait"
-        },
-        {
-          "button": "GLO",
-          "op": "press"
-        },
-        {
-          "ms": 120,
-          "op": "wait"
-        },
-        {
-          "button": "GLO",
-          "op": "press"
-        },
-        {
-          "ms": 700,
-          "op": "wait"
-        },
-        {
-          "ms": 150,
-          "notes": [
-            "F#3"
-          ],
-          "op": "note"
-        },
-        {
-          "ms": 1800,
-          "op": "wait"
-        },
-        {
-          "ms": 150,
-          "notes": [
-            "F#3"
-          ],
-          "op": "note"
-        },
-        {
-          "ms": 900,
-          "op": "wait"
-        },
-        {
-          "button": "GLO",
-          "op": "press"
-        },
-        {
-          "ms": 600,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "*GLO* shows the boxes"
-    },
-    {
-      "caption": "On ORDER, PLAY on another entry queues it: NEXT, then it lands on the bar.",
-      "control": "press SEQ, then wait 0.3 s, then wait for the song's next pattern, then turn SELECT clockwise by 2 detents, then wait 0.3 s, then press PLAY, then wait 0.2 s",
-      "expect": [
-        {
-          "kind": "text",
-          "value": "NEXT"
-        },
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "ORDER, SELECT, PLAY",
-        "control": "PLAY"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "queue",
-      "inputs": [
-        {
-          "button": "SEQ",
-          "op": "press"
-        },
-        {
           "ms": 300,
           "op": "wait"
         },
         {
-          "op": "sync"
+          "detents": 4,
+          "encoder": "K2",
+          "op": "turn"
         },
         {
-          "detents": 2,
+          "ms": 400,
+          "op": "wait"
+        },
+        {
+          "detents": 1,
           "encoder": "SELECT",
           "op": "turn"
         },
@@ -329,60 +533,33 @@
           "op": "wait"
         },
         {
-          "button": "PLAY",
-          "op": "press"
+          "detents": 7,
+          "encoder": "K2",
+          "op": "turn"
         },
         {
-          "ms": 200,
+          "ms": 600,
+          "op": "wait"
+        },
+        {
+          "note": "F3",
+          "op": "down"
+        },
+        {
+          "ms": 1200,
           "op": "wait"
         }
       ],
       "needs": [],
-      "title": "*PLAY* queues an entry"
+      "title": "TABLE's *ARP* helper"
     },
     {
-      "caption": "All three voices go to it at the end of the bar.",
-      "control": "wait 3.5 s",
-      "expect": [
-        {
-          "kind": "text_absent",
-          "value": "NEXT"
-        },
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "ORDER",
-        "control": "screen"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "lands",
-      "inputs": [
-        {
-          "ms": 3500,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "It lands on the *bar*"
-    },
-    {
-      "caption": "SCL names the effect slot in a popup you can read at arm's length.",
-      "control": "press SCL, then wait 0.9 s",
+      "caption": "K4 sets the loop, K2 a step, PRESETS the waveform, on the same held note.",
+      "control": "turn K4 clockwise by 1 detent, then wait 1.5 s, then turn K2 clockwise by 5 detents, then wait 1.5 s, then turn PRESETS clockwise by 1 detent, then wait 1.5 s",
       "expect": [
         {
           "kind": "text",
-          "value": "SLOT"
+          "value": "HEARING DRAFT"
         },
         {
           "assert": "sounding",
@@ -390,8 +567,8 @@
         }
       ],
       "focus": {
-        "callout": "PRESS SCL",
-        "control": "SCL"
+        "callout": "TURN K4, K2, PRESETS",
+        "control": "K4"
       },
       "harness": {
         "clip_ms": null,
@@ -402,75 +579,30 @@
         "remember": false,
         "task": null
       },
-      "id": "scl",
+      "id": "arp-loop",
       "inputs": [
         {
-          "button": "SCL",
-          "op": "press"
-        },
-        {
-          "ms": 900,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "*SCL*: the slot, large"
-    },
-    {
-      "caption": "On LIVE while a song plays, FX opens PUNCH: key 2 slams the filter.",
-      "control": "press HOME, then wait 1.0 s, then press FX, then wait 1.5 s, then hold note key F#3, then wait 2.0 s, then let go of note key F#3, then wait 1.5 s",
-      "expect": [
-        {
-          "kind": "text",
-          "value": "PUNCH"
-        },
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "PRESS FX",
-        "control": "FX"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "punch",
-      "inputs": [
-        {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 1000,
-          "op": "wait"
-        },
-        {
-          "button": "FX",
-          "op": "press"
+          "detents": 1,
+          "encoder": "K4",
+          "op": "turn"
         },
         {
           "ms": 1500,
           "op": "wait"
         },
         {
-          "note": "F#3",
-          "op": "down"
+          "detents": 5,
+          "encoder": "K2",
+          "op": "turn"
         },
         {
-          "ms": 2000,
+          "ms": 1500,
           "op": "wait"
         },
         {
-          "note": "F#3",
-          "op": "up"
+          "detents": 1,
+          "encoder": "PRESETS",
+          "op": "turn"
         },
         {
           "ms": 1500,
@@ -478,127 +610,7 @@
         }
       ],
       "needs": [],
-      "title": "*FX* is PUNCH"
-    },
-    {
-      "caption": "Key 4 repeats the beat; let go, the song is where it was going.",
-      "control": "hold note key G#3, then wait 2.5 s, then let go of note key G#3, then wait 1.5 s",
-      "expect": [
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "HOLD KEY 4",
-        "control": "G#3"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "stutter",
-      "inputs": [
-        {
-          "note": "G#3",
-          "op": "down"
-        },
-        {
-          "ms": 2500,
-          "op": "wait"
-        },
-        {
-          "note": "G#3",
-          "op": "up"
-        },
-        {
-          "ms": 1500,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "*STUTTER*"
-    },
-    {
-      "caption": "Key 5 throws the song into a delay; the echoes ring on.",
-      "control": "hold note key A3, then wait 1.5 s, then let go of note key A3, then wait 3.0 s",
-      "expect": [
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "HOLD KEY 5",
-        "control": "A3"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "echo",
-      "inputs": [
-        {
-          "note": "A3",
-          "op": "down"
-        },
-        {
-          "ms": 1500,
-          "op": "wait"
-        },
-        {
-          "note": "A3",
-          "op": "up"
-        },
-        {
-          "ms": 3000,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "Echo *throw*"
-    },
-    {
-      "caption": "SETTINGS' USB row: KEYBOARD hosts a USB-MIDI keyboard through a USB-C OTG adapter. Experimental.",
-      "control": "wait 1.0 s",
-      "expect": [
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "USB KEYBOARD <> USB-C OTG ADAPTER <> FM-1",
-        "control": "card"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "usb",
-      "inputs": [
-        {
-          "ms": 1000,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "A *USB keyboard*"
+      "title": "Every *turn* is heard"
     },
     {
       "caption": "dsablic.github.io/sidou and github.com/dsablic/sidou/releases",
@@ -629,8 +641,8 @@
         }
       ],
       "needs": [],
-      "title": "Get *SIDOU 2.1*"
+      "title": "Get *SIDOU 2.2*"
     }
   ],
-  "title": "What's new in SIDOU 2.1"
+  "title": "What's new in SIDOU 2.2"
 }
