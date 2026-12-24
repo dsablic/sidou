@@ -471,6 +471,41 @@ fn release_before_shape_preparation_finishes_follows_the_retained_note() {
     assert_eq!(transport.sc.jam_wait[2][0], 0);
 }
 
+fn sounding_first_instrument(song: &mut Song) -> Transport {
+    let mut transport = Transport::new(song);
+    assert!(transport.audition());
+    assert!(transport.run_until(300, |t| t.jam_ready() && t.calls() > 0));
+    assert!(transport.jam(0, 48, 1));
+    assert!(transport.run_until(100, |t| t.sc.shadow[4] & 1 != 0));
+    transport
+}
+
+#[test]
+fn another_instrument_on_a_sounding_voice_drops_the_gate_before_its_attack() {
+    let mut song = fixture(true, false, 48);
+    let mut transport = sounding_first_instrument(&mut song);
+    assert!(transport.jam(0, 48, 2));
+    assert!(
+        transport.run_until(100, |t| t.sc.shadow[4] & 1 == 0),
+        "the envelope is never let go"
+    );
+    assert!(transport.run_until(100, |t| t.sc.shadow[4] & 1 != 0));
+    assert_eq!(transport.sc.player.chn[0].instr, 2);
+}
+
+#[test]
+fn a_release_before_the_other_instruments_attack_cancels_it() {
+    let mut song = fixture(true, false, 48);
+    let mut transport = sounding_first_instrument(&mut song);
+    assert!(transport.jam(0, 48, 2));
+    assert!(transport.run_until(100, |t| t.sc.shadow[4] & 1 == 0));
+    assert!(transport.jam(0, SONG_JAM_RELEASE, 2));
+    assert!(
+        !transport.run_until(200, |t| t.sc.shadow[4] & 1 != 0),
+        "a note nobody holds"
+    );
+}
+
 #[test]
 fn ending_audition_cancels_a_retained_unsubmitted_note() {
     let mut song = fixture(false, true, 48);

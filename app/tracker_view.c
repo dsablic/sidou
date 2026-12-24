@@ -838,10 +838,7 @@ static int input(screen* s, void* state, const screen_event* e) {
         return 1;
     }
     if (e->id == 6u && !edit) {
-        sv->instr = clamp((int32_t)sv->instr + e->steps, GT2_MAX_INSTR);
-        if (!sv->instr) {
-            sv->instr = 1;
-        }
+        song_view_select_instrument(sv, (int32_t)sv->instr + e->steps);
         return 1;
     }
     lane ln;

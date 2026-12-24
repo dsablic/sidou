@@ -267,7 +267,7 @@ GoatTracker does). TRACKER ROWS is saved with the settings.
 | **HOME held** | the help card of the song view shown, in its state (a step held, REC on: [Help](#help)) |
 | **GLO held + note key 1, 2, 3** | mutes voice 1, 2, 3 of the song, or lets it sound again |
 | **GLO held + note key 4, 5, 6** | solos voice 1, 2, 3, or unsolos it: while any voice is soloed the soloed ones sound and the rest are silent; with none, the muted ones are silent |
-| **Note keys**, in a song view | audition the song's current instrument on the cursor's voice through the player, on chip A with the song's setup, at the panel's octave, one note at a time (the last key wins). With the song stopped the audition takes chip A for the song (the keys elsewhere move to chip B, as for PLAY; the first note sounds a few tens of milliseconds late) and gives it back two seconds after the last note is let go; no row of the song plays |
+| **Note keys**, in a song view | audition the song's current instrument on the cursor's voice through the player, on chip A with the song's setup, at the panel's octave, one note at a time (the last key wins). With the song stopped, PRESETS to another instrument plays the held key again on it (keys 17-27 on STEP). With the song stopped the audition takes chip A for the song (the keys elsewhere move to chip B, as for PLAY; the first note sounds a few tens of milliseconds late) and gives it back two seconds after the last note is let go; no row of the song plays |
 | **SAVE** | a clean release saves the song; an unnamed song opens SAVE AS. Held + K1..K4 opens MIDI learn |
 | **FX** | opens [PUNCH](#punch) over the song view (and over LIVE while a song plays; stopped, LIVE's FX opens LAB), the song playing on (STEP with a step held keeps FX for the step's SLIDE) |
 
@@ -576,7 +576,7 @@ refusals use the large toast. K1/K2 show the actual edited value in the value po
 | ORDER | EDIT + PRESETS | clockwise inserts an entry; counter-clockwise deletes it |
 | ORDER | ARP | sets the restart to the cursor's entry |
 | ORDER | PLAY | plays from the selected subtune and cursor entry; while it plays, on another entry, **queues** that entry for the bar's end ([below](#the-next-entry-queued-on-the-bar)); on the playing entry or the queued one it stops |
-| INSTR | PRESETS | selects instrument 01–3F |
+| INSTR | PRESETS | selects instrument 01–3F; with the song stopped, a held key plays again on it |
 | INSTR | SELECT | selects one of the nine parameters, then a character of its 16-byte GT2 name; with EDIT held, 8 (ATK/DEC to 1ST WAVE, then the same character on the name's other line) |
 | INSTR | K1 / K2 | coarse (16) / fine (1) adjustment of the selected byte or name character |
 | INSTR | EDIT + SEQ | on WAVE/PULSE/FILTER/VIBRATO pointer, opens that table at its pointer; otherwise asks SELECT A PTR |

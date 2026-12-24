@@ -220,6 +220,22 @@ static int going(uint32_t state) {
     return state == SONG_T_STARTING || state == SONG_T_PLAYING;
 }
 
+static void send_jam_replay(song_view* sv) {
+    sv->jam_replay = sv->jam_replay && sv->jam_key != SONG_VIEW_NO_KEY &&
+                     sv->want == WANT_NONE && !going(sv->st.state) &&
+                     !sv->t->jam(sv->t->ctx, sv->jam_voice, sv->jam_note, sv->instr);
+}
+
+void song_view_select_instrument(song_view* sv, int32_t instr) {
+    int32_t last = (int32_t)GT2_MAX_INSTR;
+    uint8_t to = (uint8_t)(instr < 1 ? 1 : instr > last ? last : instr);
+    if (to != sv->instr) {
+        sv->instr = to;
+        sv->jam_replay = 1;
+        send_jam_replay(sv);
+    }
+}
+
 static int cue(song_view* sv) {
     if (!sv->t->queue || sv->want != WANT_NONE) {
         return 0;
@@ -331,7 +347,9 @@ uint32_t song_view_keys(song_view* sv, uint32_t down, uint32_t pressed, uint32_t
                 sv->jam_off = 0;
             }
             send_jam_off(sv);
-            (void)sv->t->jam(sv->t->ctx, sv->voice, n - GT2_NOTE0, sv->instr);
+            sv->jam_note = (uint8_t)(n - GT2_NOTE0);
+            sv->jam_replay = 0;
+            (void)sv->t->jam(sv->t->ctx, sv->voice, sv->jam_note, sv->instr);
             sv->jam_voice = sv->voice;
             sv->jam_key = (uint8_t)k;
             if (!(down & bit)) {
@@ -604,6 +622,7 @@ void song_view_frame(song_view* sv, int shows) {
     }
     send_mutes(sv);
     send_jam_off(sv);
+    send_jam_replay(sv);
     if (sv->edit_pending) {
         edit_poll(sv);
     }

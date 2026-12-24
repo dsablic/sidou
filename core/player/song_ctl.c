@@ -586,13 +586,20 @@ void song_ctl_call(song_ctl* sc) {
     for (uint32_t ch = 0u; ch < GT2_PLAY_CHANNELS; ch++) {
         if (sc->jam[ch][0] && !(frozen && sc->player.initsong)) {
             sc->jam[ch][0] = 0u;
+            gt2_channel* c = &sc->player.chn[ch];
             if (sc->jam[ch][1] == SONG_JAM_RELEASE) {
-                sc->player.chn[ch].gate = 0xfeu;
+                c->gate = 0xfeu;
+                if (frozen)
+                    c->newnote = 0u;
                 continue;
             }
+            uint8_t sounded = (uint8_t)((sc->player.jam_voices >> ch) & c->gate & 1u);
+            uint8_t instr = c->instr;
             gt2_play_jam(&sc->player, ch, sc->jam[ch][1], sc->jam[ch][2], song_sink, sc);
-            if (frozen)
-                sc->player.chn[ch].counter = 1u;
+            if (frozen) {
+                uint8_t let_go = (uint8_t)(sounded & ~c->gate);
+                c->counter = let_go && c->instr != instr ? 2u : 1u;
+            }
         }
     }
     sc->call_sample = sc->samples + sc->next;

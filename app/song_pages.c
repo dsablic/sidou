@@ -508,7 +508,7 @@ static int instr_input(screen* s, void* state, const screen_event* e) {
         return 1;
     }
     if (e->id == SONG_PAGES_ENC_PRESETS) {
-        sv->instr = (uint8_t)clamp((int32_t)sv->instr + e->steps, 1u, GT2_MAX_INSTR);
+        song_view_select_instrument(sv, (int32_t)sv->instr + e->steps);
         return 1;
     }
     if (e->id != PANEL_ENC_K1 && e->id != SONG_PAGES_ENC_K2)
