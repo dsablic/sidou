@@ -31,6 +31,7 @@ typedef struct {
     uint8_t ad, sr, gatetimer, lastnote;
     uint8_t orderpos;
     uint8_t ev_pending, ev_pattern, ev_row, ev_orderpos;
+    uint8_t drafted;
     uint16_t skip[2];
     uint16_t encoding;
 } gt2_channel;
@@ -120,7 +121,7 @@ typedef struct {
 #define GT2_DRAFT_OFF 0xffu
 typedef struct {
     _Alignas(4) uint8_t channel;
-    uint8_t first, len, pad;
+    uint8_t first, len, edited;
     uint8_t rows[2u * GT2_DRAFT_ROWS];
 } gt2_draft;
 

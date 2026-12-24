@@ -634,7 +634,7 @@ the song.
 | PRESETS | the waveform the rows carry: TRI, SAW, PULSE, NOISE, TRI+SAW, TRI+PUL, SAW+PUL, ALL 3 (the gate stays; a hand-made row's sync or ring bit stays too, and a byte the list lacks shows as hex until PRESETS picks one) |
 | SAVE | writes the rows and closes the helper (**ARP SAVED**); the keys play the draft until the rows are written, then the song's rows, which are now the same |
 | HOME | closes it without writing; the keys play the song's own rows again |
-| keys | play the draft: the current instrument on the cursor's voice, its wave program starting at the helper's first row, whatever the instrument's WAVE PTR says. Every turn is heard at once on a held note. Nothing is written until SAVE |
+| keys | play the draft: the current instrument on the cursor's voice, its wave program starting at the helper's first row, whatever the instrument's WAVE PTR says. Every turn is heard on a held note, without a new attack: in HOLD the arpeggio plays on from the step turned, setting a loop sets it going again, and the waveform changes at once. Nothing is written until SAVE |
 
 The rows: row 1 holds the waveform and the first offset; each later step is a delay row of
 speed - 1 ticks (at speed 1 the waveform again) holding its offset; then a jump (`FF`) to the loop

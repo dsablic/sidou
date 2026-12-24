@@ -16,6 +16,13 @@ All notable changes are documented here. The format follows
   PRESETS plays the held key again on each instrument it turns to. The idea is dayowe's
   ([#2](https://github.com/dsablic/sidou/pull/2)).
 
+### Fixed
+- **Every turn in TABLE's ARP helper is heard on a held note.** Once an arpeggio in HOLD had played
+  to its end, nothing turned was heard until the next key, and at speeds over 1 the waveform never
+  changed on a held note. Now the arpeggio plays on from the step turned, setting a loop sets it
+  going again, and the waveform changes at once, all without a new attack
+  (dayowe, [#2](https://github.com/dsablic/sidou/pull/2)).
+
 ## [2.1.2] - 2026-12-23
 
 A save refused because another firmware's data fills the store now says so, on the FM-1 and on the site.
