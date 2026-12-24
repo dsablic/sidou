@@ -13,7 +13,7 @@ fn cached() -> Option<Inputs> {
     match inputs(&default_cache(), false) {
         Ok(i) => Some(i),
         Err(e) => {
-            println!("skipping: {e}; run sidou-pack once (it downloads the inputs into build/)");
+            println!("skipping: {e}; run sidou-pack --fetch (it downloads the inputs into build/)");
             None
         }
     }
