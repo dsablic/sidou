@@ -2686,14 +2686,14 @@ on the chip, and whether setting a lane's role reads and feels right (docs/refer
 
 - [ ] **The role:** hold EDIT, then SCL, and turn PRESETS: the frame says `PRE ROLE` and the role
   beside the root, the popup says it large; letting go rolls nothing.
-  *Emulator:* `emu-gate/tests/first_use.rs::a_bass_and_drums_lane_rolls_the_kit_and_the_bass_time_shared`,
+  *Emulator:* `emu-gate/tests/first_use.rs::a_bass_and_drums_lane_rolls_the_kit_over_the_bass_on_one_voice`,
   `sidou-tests/tests/app/song_gen_roles.rs::presets_with_edit_and_scl_held_sets_the_lanes_role_into_the_scene_chunk`,
   goldens `step-dice` and `tracker-dice`, the ergo journey `roles`.
   *Device-only:* whether the small `PRE ROLE` line is found, and the PRESETS turn feels like part
   of the chord.
 - [ ] **BASS+DRUMS:** V1 BASS+DRUMS, PRESETS (outside the chord) to the BASS instrument 02, range
   BASS (K2), EDIT + SCL, PLAY; then each rhythm (K4) in turn.
-  *Emulator:* `emu-gate/tests/first_use.rs::a_bass_and_drums_lane_rolls_the_kit_and_the_bass_time_shared`,
+  *Emulator:* `emu-gate/tests/first_use.rs::a_bass_and_drums_lane_rolls_the_kit_over_the_bass_on_one_voice`,
   `sidou-tests/tests/app/song_gen_roles.rs::dice_on_a_bass_and_drums_lane_puts_the_kit_on_the_strong_beats_and_the_bass_between`
   (GoatTracker's player plays it as SIDOU's, call for call).
   *Device-only:* by ear, on both chip models: does one voice switching between the kick, the snare

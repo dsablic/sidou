@@ -291,20 +291,26 @@ fn dice_on_a_bass_and_drums_lane_puts_the_kit_on_the_strong_beats_and_the_bass_b
             rhythm,
             RANGE_BASS,
         );
-        let rows = wave_rows_in_use(&s);
         assert_eq!(
             roll_with_seed_at_a_fixed_time(&mut s, 7).as_deref(),
             Some("NEW PATTERN")
         );
-        assert_eq!(wave_rows_in_use(&s), rows, "no table writes");
         let p = pattern(&s, 0);
         let mut bass = 0;
         for (r, c) in p.iter().enumerate() {
             let note = c[0] >= GT2_FIRSTNOTE as u8 && c[0] <= GT2_LASTNOTE as u8;
             if kicks.contains(&r) {
-                assert_eq!(*c, [C3, KICK, 0, 0], "rhythm {rhythm}: row {r} the kick");
+                assert_eq!(
+                    *c,
+                    [C3, KICK_OVER_LEAD, 0, 0],
+                    "rhythm {rhythm}: row {r} the kick, then the root"
+                );
             } else if snares.contains(&r) {
-                assert_eq!(*c, [C3, SNARE, 0, 0], "rhythm {rhythm}: row {r} the snare");
+                assert_eq!(c[1], SNARE_OVER_LEAD, "rhythm {rhythm}: row {r} the snare");
+                assert!(
+                    note && SCALES[0].contains(&((c[0] + 24 - C3) % 12)),
+                    "rhythm {rhythm}: row {r} the snare, then a note of the scale"
+                );
             } else if note {
                 assert_eq!(c[1], LEAD, "rhythm {rhythm}: row {r} the lane's instrument");
                 let d = (c[0] + 24 - C3) % 12;
@@ -315,7 +321,7 @@ fn dice_on_a_bass_and_drums_lane_puts_the_kit_on_the_strong_beats_and_the_bass_b
                 assert!(c[0] < C3 + 12, "rhythm {rhythm}: row {r} BASS's octaves");
                 bass += 1;
             } else {
-                assert_ne!(c[1], KICK);
+                assert_eq!(c[1], 0, "rhythm {rhythm}: row {r} no instrument");
             }
         }
         assert!(bass > 0, "rhythm {rhythm}: a bass between");
@@ -327,6 +333,163 @@ fn dice_on_a_bass_and_drums_lane_puts_the_kit_on_the_strong_beats_and_the_bass_b
             "rhythm {rhythm}"
         );
     }
+}
+
+pub(crate) const KICK_OVER_LEAD: u8 = 11;
+pub(crate) const SNARE_OVER_LEAD: u8 = 12;
+const VOICE1_FREQ_LO: u8 = 0;
+const VOICE1_CONTROL: u8 = 4;
+
+fn bass_and_drums(kit: bool, used: usize) -> Song {
+    let mut s = stepping(song(kit, used));
+    set_role(&mut s, 0, SONG_ROLE_BASS_DRUMS);
+    set_dice_all(&mut s, DENSITY_BUSY, SCALE_MINOR_PENTATONIC, 0, RANGE_BASS);
+    s
+}
+
+pub(crate) fn diced_bass_and_drums() -> Model {
+    let mut s = bass_and_drums(true, 0);
+    roll_with_seed_at_a_fixed_time(&mut s, 7);
+    snapshot(&s)
+}
+
+fn put_cell(m: &mut Model, row: u32, cell: [u8; 4]) {
+    let mut e = gt2_edit::default();
+    unsafe {
+        assert_eq!(gt2_set_row(m.ptr_mut(), 0, row, cell.as_ptr(), &mut e), 0);
+        gt2_edit_apply(m.ptr_mut(), &e);
+        gt2_edit_commit(m.ptr_mut(), &e);
+    }
+}
+
+fn voice1_after_each_call(calls: &[Vec<(u8, u8)>]) -> Vec<(u8, u16)> {
+    let mut regs = [0u8; 25];
+    calls
+        .iter()
+        .map(|writes| {
+            for &(reg, v) in writes {
+                regs[usize::from(reg)] = v;
+            }
+            let lo = usize::from(VOICE1_FREQ_LO);
+            (
+                regs[usize::from(VOICE1_CONTROL)],
+                u16::from_le_bytes([regs[lo], regs[lo + 1]]),
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_drum_over_the_bass_opens_as_the_drum_and_goes_on_as_the_bass_on_its_note() {
+    let mut s = bass_and_drums(true, 0);
+    roll_with_seed_at_a_fixed_time(&mut s, 7);
+    let play = |instr: u8| {
+        let mut m = snapshot(&s);
+        for r in 0..16 {
+            put_cell(&mut m, r, if r == 0 { [C3, instr, 0, 0] } else { R });
+        }
+        voice1_after_each_call(&sidou_calls(&m, 12))
+    };
+    let bass = play(LEAD).last().copied().unwrap();
+    assert_eq!(bass.0, 0x41);
+    for (instr, drum, noisy) in [
+        (KICK_OVER_LEAD, KICK, false),
+        (SNARE_OVER_LEAD, SNARE, true),
+    ] {
+        let heard = play(instr);
+        let on = heard.iter().position(|v| v.0 & 1 == 1).unwrap();
+        assert_eq!(
+            heard[on..on + 3].iter().any(|v| v.0 == 0x81),
+            noisy,
+            "instrument {instr}: {heard:02x?}"
+        );
+        assert!(
+            heard[on..on + 3].iter().all(|v| v.1 != bass.1),
+            "instrument {instr} opens on the drum's own pitches: {heard:02x?}"
+        );
+        assert!(
+            heard[on + 3..].iter().all(|v| *v == bass),
+            "instrument {instr} goes on as the bass: {heard:02x?}"
+        );
+        let alone = play(drum);
+        assert_eq!(
+            alone.iter().position(|v| v.0 & 1 == 1),
+            Some(on),
+            "it strikes when the kit's own drum does"
+        );
+    }
+}
+
+#[test]
+fn rolling_again_writes_no_second_pair_and_another_bass_gets_its_own() {
+    let mut s = bass_and_drums(true, 0);
+    let before = wave_rows_in_use(&s).len();
+    roll_with_seed_at_a_fixed_time(&mut s, 7);
+    let rows = wave_rows_in_use(&s);
+    assert_eq!(rows.len(), before + 8, "four rows a drum");
+    for seed in 8..11 {
+        roll_with_seed_at_a_fixed_time(&mut s, seed);
+    }
+    assert_eq!(wave_rows_in_use(&s), rows);
+    s.ui.v.step.instr[0] = KICK_OVER_LEAD;
+    roll_with_seed_at_a_fixed_time(&mut s, 7);
+    assert_eq!(wave_rows_in_use(&s), rows, "a pair's bass is the lane's");
+    assert_eq!(pattern(&s, 0)[0][1], KICK_OVER_LEAD);
+    s.ui.v.step.instr[0] = 2;
+    roll_with_seed_at_a_fixed_time(&mut s, 7);
+    assert_eq!(pattern(&s, 0)[0][1], SNARE_OVER_LEAD + 1);
+    assert_eq!(pattern(&s, 0)[4][1], SNARE_OVER_LEAD + 2);
+}
+
+#[test]
+fn a_bass_and_drums_roll_without_room_for_the_pair_uses_the_plain_kit() {
+    let mut full = song(true, 0);
+    for i in unsafe { &mut *full.ptr_mut() }.instr.iter_mut().skip(10) {
+        i[0] = 1;
+    }
+    let crowded = {
+        let mut s = stepping(full);
+        set_role(&mut s, 0, SONG_ROLE_BASS_DRUMS);
+        s
+    };
+    for (what, mut s) in [
+        ("the wavetable", bass_and_drums(true, 201)),
+        ("the instruments", crowded),
+    ] {
+        let rows = wave_rows_in_use(&s);
+        assert_eq!(
+            roll_with_seed_at_a_fixed_time(&mut s, 7).as_deref(),
+            Some("PLAIN KIT"),
+            "{what}"
+        );
+        assert_eq!(wave_rows_in_use(&s), rows, "{what}: nothing written");
+        let p = pattern(&s, 0);
+        assert_eq!(p[0], [C3, KICK, 0, 0], "{what}");
+        assert_eq!(p[4], [C3, SNARE, 0, 0], "{what}");
+    }
+}
+
+#[test]
+fn a_staccato_drum_over_the_bass_holds_a_second_row_for_the_bass() {
+    let mut s = bass_and_drums(true, 0);
+    set_dice_all(&mut s, 0, SCALE_MINOR_PENTATONIC, 0, RANGE_BASS);
+    let (mut held, mut cut) = (0, 0);
+    for seed in 1..=8 {
+        roll_with_seed_at_a_fixed_time(&mut s, seed);
+        let p = pattern(&s, 0);
+        for r in (0..16).step_by(4) {
+            if is_note(p[r + 1][0]) {
+                continue;
+            }
+            assert_eq!(p[r + 1][0], GT2_REST as u8, "seed {seed}: row {r} rings on");
+            held += 1;
+            if !is_note(p[r + 2][0]) {
+                assert_eq!(p[r + 2][0], GT2_KEYOFF as u8, "seed {seed}: row {r} ends");
+                cut += 1;
+            }
+        }
+    }
+    assert!(held > 0 && cut > 0, "{held} held, {cut} cut");
 }
 
 fn is_note(n: u8) -> bool {
@@ -460,7 +623,7 @@ fn presets_with_edit_and_scl_held_sets_the_lanes_role_into_the_scene_chunk() {
         roll_with_seed_at_a_fixed_time(&mut s, 7).as_deref(),
         Some("NEW PATTERN")
     );
-    assert_eq!(pattern(&s, 1)[0][1], KICK);
+    assert_eq!(pattern(&s, 1)[0][1], KICK_OVER_LEAD);
 }
 
 #[test]

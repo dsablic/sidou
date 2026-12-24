@@ -408,9 +408,17 @@ between the drums and a bass: the NEW song's **KICK** and **SNARE** (instruments
 by their bytes; a song without them says `NO DRUM KIT`) on the rhythm's strong rows of each bar of
 16 rows, four a beat (`STRAIGHT` and `OFFBEAT` a kick on beats 1 and 3, the snare on 2 and 4;
 `3-3-2` kicks on rows `00 03 08 0B`, the snare on `06 0E`; `FOUR` a kick on every beat; `BROKEN`
-kicks on `00 07 0A`, the snare on `04 0C`; TRACKER's row numbers within the bar), on the lane's root, and between them the lane's instrument as the bass, notes
-of the scale in the range at the density (`BASS` range suits it). Pattern cells only: no instrument
-or table is written. `BASS`, `LEAD`, `NONE` and `AUTO` roll as before; MUTATE leaves a chord's
+kicks on `00 07 0A`, the snare on `04 0C`; TRACKER's row numbers within the bar), and between them the lane's instrument as the bass, notes
+of the scale in the range at the density (`BASS` range suits it). A strong row's instrument is a
+**drum over the bass**: three frames of the kick or the snare, then the bass's own wave program on
+the row's note, the root for a kick and a note of the scale for a snare. In a staccato lane its key
+off comes a row later than a note's, so the bass is heard. The first roll writes the two
+instruments, named `KICK+` and `SNR+` and the bass's name, and eight wavetable rows; later rolls
+find them, and another bass gets its own two. They copy the bass's envelope, pulse and filter as it
+is then, and share its wave program: change the bass's envelope, pulse or filter and the next roll
+writes a new pair. When the song has no room for them (two instruments, eight wavetable rows), or
+the bass's wave program does not start with a gated waveform and a note, the roll says `PLAIN KIT`
+and puts the KICK and SNARE themselves there, on the lane's root, as SIDOU did up to 2.2. `BASS`, `LEAD`, `NONE` and `AUTO` roll as before; MUTATE leaves a chord's
 command as it is.
 
 **Gate.** A staccato lane writes a key off on the next row if that row has no note, and takes
@@ -516,7 +524,7 @@ REC records (the song playing).
 
 DICE's roles work as in STEP: an ARP voice rolls chords (`NEW CHORDS`) and the command line
 under the rows names the chord of the cursor's row (`V1 8 07 CHORD A MIN` in place of `WAVETABLE
-POINTER`); a BASS+DRUMS voice rolls the kit and the bass with the current instrument as the bass.
+POINTER`); a BASS+DRUMS voice rolls the kick and snare over the bass, with the current instrument as the bass.
 
 A row whose step STEP gave a **chance** below 100 % shows a yellow `%` beside its number; the
 chance itself is edited in STEP (a step held + ALGORITHM).
@@ -1149,7 +1157,7 @@ store formatted. What moves it (`app/scene_song.h`, `app/scene_rmr.h`):
 starts with noise is the drums (a kick under MIDI note 100, a hat from 106, a snare between,
 by the first wavetable step's note), the lowest of the others the bass, the rest the arp. A
 BASS+DRUMS voice (1.5; set in DICE's frame) is the drums where it plays the NEW song's KICK or
-SNARE and the bass elsewhere; an ACID voice (1.8) is the bass.
+SNARE, both the drums and the bass on DICE's drum over the bass, and the bass elsewhere; an ACID voice (1.8) is the bass.
 A row is each row of voice 1; the bar has 4 beats of the `MIDI` chunk's rows a beat (4 by
 default). The bass is high above the middle of its range over the current and the last bar.
 A muted voice plays no part: muted drums stop the chops and parries.

@@ -36,6 +36,7 @@ static const char CHORD_NAMES[SONG_GEN_CHORDS][5] = {"MAJ", "MIN", "SUS4", "7"};
 static const uint16_t DRUM_KICK[SONG_DICE_RHYTHMS] = {0x0101, 0x0101, 0x0909, 0x1111, 0x0481};
 static const uint16_t DRUM_SNARE[SONG_DICE_RHYTHMS] = {0x1010, 0x1010, 0x4040, 0x0000, 0x1010};
 #define CMD_WAVEPTR 0x08u
+static const char PLAIN_KIT[] = "PLAIN KIT";
 
 static const uint8_t SCALES[SONG_DICE_SCALES][13] = {
     {5, 0, 3, 5, 7, 10},          {5, 0, 2, 4, 7, 9},         {7, 0, 2, 3, 5, 7, 8, 10},
@@ -283,6 +284,17 @@ static uint32_t hit_kind(const song_gen* g, uint32_t r) {
     return (uint32_t)song_gen_hit(g, r);
 }
 
+static int key_off_after_a_hit(const song_gen* g, uint32_t r) {
+    if (!r || g->legato) {
+        return 0;
+    }
+    uint32_t before = hit_kind(g, r - 1u);
+    if (!g->over) {
+        return before != 0u;
+    }
+    return before == 1u || (!before && r > 1u && hit_kind(g, r - 2u) > 1u);
+}
+
 static uint32_t chord_pick(const song_gen* g, uint32_t h, uint32_t* note) {
     uint32_t root = g->root[g->voice], fits = 0u, n = 0u, count = 0u;
     for (uint32_t k = 0; k < 12u && !fits; k++) {
@@ -350,7 +362,7 @@ static int dice_row(screen* s, song_view* sv, uint32_t r) {
     uint32_t kind = hit_kind(g, r), h = song_mix(g->seed ^ r), n = song_gen_note(g, h);
     int arp = g->role == SONG_ROLE_ARP;
     if (kind > 1u) {
-        n = g->root[g->voice];
+        n = g->over && kind == 3u ? n : g->root[g->voice];
     } else if (kind && arp) {
         uint32_t c = chord_pick(g, h, &n);
         cell[2] = CMD_WAVEPTR;
@@ -359,8 +371,8 @@ static int dice_row(screen* s, song_view* sv, uint32_t r) {
         cell[2] = cell[3] = 0u;
     }
     cell[0] = kind ? (uint8_t)(GT2_FIRSTNOTE + n)
-              : r && !g->legato && hit_kind(g, r - 1u) ? GT2_KEYOFF
-                                                       : GT2_REST;
+              : key_off_after_a_hit(g, r) ? GT2_KEYOFF
+                                          : GT2_REST;
     cell[1] = kind == 1u ? g->instr : kind == 2u ? g->kick : kind == 3u ? g->snare : 0u;
     int locked = g->role == SONG_ROLE_ACID && acid_locks(s, sv, r, kind, h);
     if (!g->run) {
@@ -470,6 +482,28 @@ static int euclid_row(screen* s, song_view* sv, uint32_t r) {
     return 1;
 }
 
+static int take_pair(song_gen* g, const gt2_song* song) {
+    uint32_t kick = gt2_kit_over_find(song, GT2_KIT_KICK, g->instr);
+    uint32_t snare = gt2_kit_over_find(song, GT2_KIT_SNARE, g->instr);
+    g->over = (uint8_t)(kick && snare);
+    if (g->over) {
+        g->kick = (uint8_t)kick;
+        g->snare = (uint8_t)snare;
+    }
+    return g->over;
+}
+
+static void take_chords(song_gen* g, screen* s, const gt2_song* song) {
+    for (uint32_t c = 0; c < SONG_GEN_CHORDS; c++) {
+        g->chord[c] = (uint8_t)song_gen_chord_find(song, c);
+        if (!g->chord[c]) {
+            const char* why = song_pages_message(g->pages);
+            g->run = 0u;
+            refuse(s, *why ? why : "TABLE FULL");
+        }
+    }
+}
+
 static void run_now(screen* s, song_view* sv) {
     song_gen* g = &sv->gen;
     uint32_t rows = sv->song ? gt2_pattern_rows(sv->song, g->pattern) - 1u : 0u;
@@ -485,12 +519,10 @@ static void run_now(screen* s, song_view* sv) {
             return;
         }
         g->wait = 0u;
-        for (uint32_t c = 0; c < SONG_GEN_CHORDS; c++) {
-            g->chord[c] = (uint8_t)song_gen_chord_find(sv->song, c);
-            if (!g->chord[c]) {
-                g->run = 0u;
-                refuse(s, *song_pages_message(p) ? song_pages_message(p) : "TABLE FULL");
-            }
+        if (g->role == SONG_ROLE_ARP) {
+            take_chords(g, s, sv->song);
+        } else if (!take_pair(g, sv->song)) {
+            refuse(s, PLAIN_KIT);
         }
     } else {
         uint32_t every = g->run == SONG_GEN_SWEEP ? SONG_GEN_SWEEP_EVERY : 1u;
@@ -505,6 +537,52 @@ static void run_now(screen* s, song_view* sv) {
         }
         g->run = 0u;
     }
+}
+
+static int batch_sent(song_pages* p, screen* s, const char* why) {
+    if (why) {
+        p->batch_runs = p->batch_end = p->batch_used = 0u;
+    } else if (!song_pages_batch_go(p)) {
+        why = song_pages_message(p);
+    }
+    if (why) {
+        refuse(s, why);
+        return -1;
+    }
+    return 0;
+}
+
+static int pair_ready(song_view* sv, screen* s) {
+    song_gen* g = &sv->gen;
+    song_pages* p = g->pages;
+    const gt2_song* song = sv->song;
+    if (take_pair(g, song)) {
+        return 1;
+    }
+    uint8_t left[GT2_KIT_OVER_DRUMS][GT2_KIT_OVER_ROWS], right[GT2_KIT_OVER_DRUMS][GT2_KIT_OVER_ROWS];
+    uint8_t bytes[GT2_KIT_OVER_DRUMS][GT2_INSTR_BYTES], to[GT2_KIT_OVER_DRUMS];
+    uint32_t at = lab_song_table_end(song, GT2_WTBL), slot = 0u;
+    int room = at + GT2_KIT_OVER_DRUMS * GT2_KIT_OVER_ROWS <= GT2_TABLE_ROWS;
+    for (uint32_t d = 0; room && d < GT2_KIT_OVER_DRUMS; d++) {
+        slot = lab_song_free_after(song, slot);
+        to[d] = (uint8_t)slot;
+        room = slot && gt2_kit_over(song, d, g->instr, at + d * GT2_KIT_OVER_ROWS + 1u, left[d],
+                                    right[d], bytes[d]);
+    }
+    if (!room) {
+        return 1;
+    }
+    if (!p || p->pending || !song_pages_batch_begin(p)) {
+        refuse(s, "WAITING");
+        return -1;
+    }
+    const char* why = NULL;
+    for (uint32_t d = 0; !why && d < GT2_KIT_OVER_DRUMS; d++) {
+        why = song_pages_batch_rows(p, GT2_WTBL, at + d * GT2_KIT_OVER_ROWS, GT2_KIT_OVER_ROWS, 0u,
+                                    left[d], right[d]);
+        why = why ? why : song_pages_batch_instr(p, to[d], bytes[d]);
+    }
+    return batch_sent(p, s, why);
 }
 
 static int chords_ready(song_view* sv, screen* s) {
@@ -533,16 +611,7 @@ static int chords_ready(song_view* sv, screen* s) {
             at += n;
         }
     }
-    if (why) {
-        p->batch_runs = p->batch_end = p->batch_used = 0u;
-    } else if (!song_pages_batch_go(p)) {
-        why = song_pages_message(p);
-    }
-    if (why) {
-        refuse(s, why);
-        return -1;
-    }
-    return 0;
+    return batch_sent(p, s, why);
 }
 
 void song_gen_start(song_view* sv, screen* s, uint32_t kind, uint32_t pattern, uint32_t voice,
@@ -561,7 +630,9 @@ void song_gen_start(song_view* sv, screen* s, uint32_t kind, uint32_t pattern, u
     g->seed = song_mix(g->seed ^ s->now ^ s->frame);
     g->role = (uint8_t)song_gen_role(sv, voice);
     g->drums = g->role == SONG_ROLE_DRUMS;
-    g->wait = 0u;
+    g->wait = g->over = 0u;
+    g->instr = (uint8_t)instr;
+    int ready = 1;
     if (kind == SONG_GEN_DICE && g->role == SONG_ROLE_BASS_DRUMS) {
         g->kick = (uint8_t)gt2_kit_find(sv->song, GT2_KIT_KICK);
         g->snare = (uint8_t)gt2_kit_find(sv->song, GT2_KIT_SNARE);
@@ -569,18 +640,18 @@ void song_gen_start(song_view* sv, screen* s, uint32_t kind, uint32_t pattern, u
             refuse(s, "NO DRUM KIT");
             return;
         }
+        g->instr = (uint8_t)gt2_kit_over_bass(sv->song, instr);
+        ready = pair_ready(sv, s);
+    } else if (kind == SONG_GEN_DICE && g->role == SONG_ROLE_ARP) {
+        ready = chords_ready(sv, s);
     }
-    if (kind == SONG_GEN_DICE && g->role == SONG_ROLE_ARP) {
-        int ready = chords_ready(sv, s);
-        if (ready < 0) {
-            return;
-        }
-        g->wait = (uint8_t)!ready;
+    if (ready < 0) {
+        return;
     }
+    g->wait = (uint8_t)!ready;
     g->pattern = (uint8_t)pattern;
     g->voice = (uint8_t)voice;
     g->row = 0u;
-    g->instr = (uint8_t)instr;
     g->legato = (uint8_t)(g->gate ? *g->gate >> voice & 1u : 0u);
     g->dens = d.density;
     g->scale = d.scale[voice];
@@ -588,8 +659,11 @@ void song_gen_start(song_view* sv, screen* s, uint32_t kind, uint32_t pattern, u
     g->range = d.range;
     g->up = (uint8_t)(g->seed >> 9 & 1u);
     g->run = (uint8_t)kind;
+    int plain = g->role == SONG_ROLE_BASS_DRUMS && ready && !g->over;
     refuse(s, kind == SONG_GEN_MUTATE ? "MUTATED"
-              : kind == SONG_GEN_DICE ? (g->role == SONG_ROLE_ARP ? "NEW CHORDS" : "NEW PATTERN")
+              : kind == SONG_GEN_DICE ? (g->role == SONG_ROLE_ARP ? "NEW CHORDS"
+                                         : plain                  ? PLAIN_KIT
+                                                                  : "NEW PATTERN")
               : g->up                 ? "SWEEP UP"
                                       : "SWEEP DOWN");
 }

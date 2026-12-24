@@ -367,8 +367,8 @@ A voice left AUTO, and a drum voice's instrument not in the table, are guessed a
 
 The roles also steer DICE in STEP and TRACKER ([controls](controls.md#step): EDIT + SCL held,
 PRESETS sets the selected lane's, and SIDOU 1.5 writes the chunk with 3 voices, the others AUTO,
-when a song has none): DRUMS one note, ARP chords, BASS+DRUMS the NEW song's kick and snare
-time-shared with a bass. **BASS+DRUMS** (6) is 1.5's: the chunk's layout and version are
+when a song has none): DRUMS one note, ARP chords, BASS+DRUMS a kick and snare
+over a bass, as ordinary instruments ([controls](controls.md#step)). **BASS+DRUMS** (6) is 1.5's: the chunk's layout and version are
 unchanged, so SIDOU 1.0 and 1.1 read it as before and keep it as written (they check no role's
 value and have no gesture that writes the chunk). There the role is none of theirs: DICE rolls the
 lane as a melodic one (the scale on the root, with the lane's instrument), and RED MOON RITE gives

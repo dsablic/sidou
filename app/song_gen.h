@@ -39,7 +39,7 @@ typedef struct {
     uint8_t follow, follow_row;
     uint8_t follow_cell[4];
     uint32_t seed;
-    uint8_t role, kick, snare, wait;
+    uint8_t role, kick, snare, over, wait;
     uint8_t chord[SONG_GEN_CHORDS];
     uint8_t swing, swing_given, swing_turned, swing_refused, swing_wait, swing_due;
     uint8_t swing_short, swing_long, swing_eighths, swing_first, swing_sub, swing_poke;

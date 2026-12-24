@@ -207,6 +207,13 @@ static void roles(const scene_song* ss, uint8_t out[SCENE_SONG_VOICES]) {
     }
 }
 
+static uint32_t plain_drum(const gt2_song* s, uint32_t instr) {
+    return !s || !instr                               ? GT2_KIT_DRUMS
+           : instr == gt2_kit_find(s, GT2_KIT_KICK)  ? GT2_KIT_KICK
+           : instr == gt2_kit_find(s, GT2_KIT_SNARE) ? GT2_KIT_SNARE
+                                                     : GT2_KIT_DRUMS;
+}
+
 static void flush(scene_song* ss) {
     if (!ss->open) {
         return;
@@ -253,15 +260,17 @@ static void flush(scene_song* ss) {
             break;
         case SONG_ROLE_BASS:
         case SONG_ROLE_ACID: b.bass = bass_of(ss, MIDI_OF(ss->note[v])); break;
-        case SONG_ROLE_BASS_DRUMS:
-            if (s && ss->instr[v] && ss->instr[v] == gt2_kit_find(s, GT2_KIT_KICK)) {
-                b.hits |= SCENE_RMR_KICK;
-            } else if (s && ss->instr[v] && ss->instr[v] == gt2_kit_find(s, GT2_KIT_SNARE)) {
-                b.hits |= SCENE_RMR_SNARE;
-            } else {
+        case SONG_ROLE_BASS_DRUMS: {
+            uint32_t over = s ? gt2_kit_over_drum(s, ss->instr[v]) : GT2_KIT_DRUMS;
+            uint32_t drum = over != GT2_KIT_DRUMS ? over : plain_drum(s, ss->instr[v]);
+            b.hits |= drum == GT2_KIT_KICK    ? SCENE_RMR_KICK
+                      : drum == GT2_KIT_SNARE ? SCENE_RMR_SNARE
+                                              : 0u;
+            if (drum == GT2_KIT_DRUMS || over != GT2_KIT_DRUMS) {
                 b.bass = bass_of(ss, MIDI_OF(ss->note[v]));
             }
             break;
+        }
         case SONG_ROLE_ARP:
         case SONG_ROLE_LEAD: b.hits |= SCENE_RMR_ARP; break;
         default: break;
