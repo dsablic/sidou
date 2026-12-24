@@ -3424,6 +3424,10 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   as PLAY does. With no song played yet the analysis runs first, then a paused start; an audition
   after a stop, with chip A handed back meanwhile, takes chip A again and leaves the song where it
   stopped.
+- An audition of another instrument on a voice still sounding (PRESETS with a key held) waits one
+  call with the gate off. Its first call would otherwise open the gate in the call that closed it,
+  and the chip would never see the edge that starts the attack. A key let go in that call drops the
+  waiting note. An instrument whose notes start legato keeps the gate, as in a song.
 - `SONG_LOADING` ends in one of four states: a PLAY command (the song plays), a paused PLAY (an
   audition, no song played yet), chip A taken again for an audition of a stopped song, or chip A
   taken again and then CONTINUE.

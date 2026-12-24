@@ -931,6 +931,63 @@ fn a_new_song_plays_and_auditions_its_lead_at_pitch() {
 }
 
 #[test]
+fn a_held_key_restarts_on_the_instrument_presets_turns_to_and_still_releases() {
+    const VIEWS: [&str; 4] = [
+        "step_view_view",
+        "tracker_view_view",
+        "song_pages_order_view",
+        "song_pages_instr_view",
+    ];
+    const HELD_KEY: u8 = KEY0 + 20;
+    let Some(fw) = firmware("the song store tests") else {
+        return;
+    };
+    let mut m = boot(&fw, None);
+    complete(&mut m, &fw, NEW, "");
+    let chn = fw.symbol("song_transport")
+        + ilp32::song_ctl::player as u32
+        + ilp32::gt2_player::chn as u32;
+    let voice = |m: &mut Machine| {
+        (
+            m.soc.read8(chn + ilp32::gt2_channel::instr as u32),
+            m.soc.read8(chn + ilp32::gt2_channel::gate as u32),
+        )
+    };
+    let mut replayed = 0;
+    let mut instr = 1;
+    for _ in VIEWS {
+        press(&mut m, SEQ);
+        m.run_ms(SETTLE_MS);
+        let top = top_view(&mut m, &fw);
+        let view = VIEWS.iter().find(|v| fw.symbol(v) == top);
+        if !matches!(view, Some(&"step_view_view" | &"song_pages_instr_view")) {
+            continue;
+        }
+        m.key(HELD_KEY, true);
+        m.run_ms(400);
+        assert_eq!(voice(&mut m), (instr, GATE_ON), "{view:?}: the key sounds");
+        m.turn(PRESETS, 2);
+        instr += 2;
+        let mut gate_fell = false;
+        let restarted = (0..AUDITION_WINDOW_MS).any(|_| {
+            m.run_ms(1);
+            let now = voice(&mut m);
+            gate_fell |= now.1 != GATE_ON;
+            gate_fell && now == (instr, GATE_ON)
+        });
+        assert!(restarted, "{view:?}: instrument {instr:02X} never attacked");
+        m.run_ms(200);
+        m.turn(PRESETS, 1);
+        instr += 1;
+        m.key(HELD_KEY, false);
+        m.run_ms(400);
+        assert_eq!(voice(&mut m).1, GATE_RELEASED, "{view:?}: a stuck note");
+        replayed += 1;
+    }
+    assert_eq!(replayed, 2, "STEP and INSTR were both tried");
+}
+
+#[test]
 fn a_tap_after_presets_auditions_the_new_instrument_for_its_hold() {
     const TAP_MS: u64 = 40;
     let Some(fw) = firmware("the song store tests") else {

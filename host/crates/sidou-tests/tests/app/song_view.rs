@@ -733,6 +733,73 @@ fn a_key_in_a_song_view_jams_the_current_instrument_on_the_cursors_voice() {
     );
 }
 
+fn holding_a_key_in(view: &str) -> Song {
+    let mut s = Song::playing(Some(sidou_tests::song::Song::device()));
+    to_song_view(&mut s.ui, view);
+    if view == "TRACKER" {
+        s.ui.press(PANEL_BTN_REC);
+    }
+    s.calls();
+    s.ui.note_keys(key(16), key(16));
+    settle(&mut s.ui);
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 1)], "{view}");
+    s
+}
+
+#[test]
+fn a_new_instrument_replays_the_held_key_in_instr_tracker_and_step() {
+    for view in ["INSTR", "TRACKER", "STEP"] {
+        let mut s = holding_a_key_in(view);
+        let written = s.f.cell_writes;
+        s.ui.turn(PANEL_ENC_PRESETS, -1);
+        assert!(s.calls().is_empty(), "{view}: 01 is the first");
+        s.ui.press(PANEL_BTN_OCT_UP);
+        s.ui.turn(PANEL_ENC_PRESETS, 2);
+        settle(&mut s.ui);
+        assert_eq!(s.calls(), [Call::Jam(0, 57, 3)], "{view}: the same note");
+        assert_eq!(s.f.cell_writes, written, "{view}: nothing is written");
+        s.ui.note_keys(0, 0);
+        assert_eq!(s.calls(), [Call::Jam(0, SONG_T_RELEASE, 3)], "{view}");
+        s.ui.turn(PANEL_ENC_PRESETS, 1);
+        settle(&mut s.ui);
+        assert!(s.calls().is_empty(), "{view}: no key is held");
+    }
+}
+
+#[test]
+fn an_instrument_replay_the_player_cannot_take_yet_follows_with_the_last_one_turned_to() {
+    let mut s = holding_a_key_in("INSTR");
+    s.f.refuse = true;
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    assert!(s.calls().is_empty());
+    s.f.refuse = false;
+    settle(&mut s.ui);
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 3)]);
+
+    s.f.refuse = true;
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    s.ui.note_keys(0, 0);
+    s.f.refuse = false;
+    settle(&mut s.ui);
+    assert_eq!(
+        s.calls(),
+        [Call::Jam(0, SONG_T_RELEASE, 4)],
+        "let go before it could sound"
+    );
+}
+
+#[test]
+fn a_new_instrument_leaves_the_held_key_alone_while_the_song_plays() {
+    let mut s = holding_a_key_in("INSTR");
+    s.f.st.state = SONG_T_PLAYING as u8;
+    settle(&mut s.ui);
+    s.ui.turn(PANEL_ENC_PRESETS, 1);
+    settle(&mut s.ui);
+    assert_eq!(s.ui.v.song.instr, 2);
+    assert!(s.calls().is_empty());
+}
+
 #[test]
 fn a_key_held_into_a_song_view_plays_on_and_a_jam_key_releases_outside() {
     let mut s = Song::new();
