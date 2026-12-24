@@ -1320,12 +1320,15 @@ fn an_audition_after_a_stop_keeps_where_continue_goes_on() {
     );
 }
 
-fn arp_helper_rows(first: u32, offsets: &[i8], speed: u8) -> (Vec<u8>, Vec<u8>) {
+const ARP_HOLD: u8 = 0;
+const ARP_TRIANGLE: u8 = 0x11;
+
+fn arp_rows(first: u32, offsets: &[i8], speed: u8, loop_: u8, wave: u8) -> (Vec<u8>, Vec<u8>) {
     let mut a = song_pages_arp {
         steps: offsets.len() as u8,
         speed,
-        loop_: 1,
-        wave: SONG_PAGES_ARP_WAVE as u8,
+        loop_,
+        wave,
         ..Default::default()
     };
     a.off[..offsets.len()].copy_from_slice(offsets);
@@ -1333,6 +1336,14 @@ fn arp_helper_rows(first: u32, offsets: &[i8], speed: u8) -> (Vec<u8>, Vec<u8>) 
     let mut right = [0u8; SONG_PAGES_ARP_ROWS as usize];
     let n = unsafe { song_pages_arp_encode(&a, first, left.as_mut_ptr(), right.as_mut_ptr()) };
     (left[..n as usize].to_vec(), right[..n as usize].to_vec())
+}
+
+fn arp_helper_rows(first: u32, offsets: &[i8], speed: u8) -> (Vec<u8>, Vec<u8>) {
+    arp_rows(first, offsets, speed, 1, SONG_PAGES_ARP_WAVE as u8)
+}
+
+fn arp_held_at_its_end(first: u32, offsets: &[i8], speed: u8) -> (Vec<u8>, Vec<u8>) {
+    arp_rows(first, offsets, speed, ARP_HOLD, SONG_PAGES_ARP_WAVE as u8)
 }
 
 fn draft_song(saved: Option<&(Vec<u8>, Vec<u8>)>) -> Vec<u8> {
@@ -1474,6 +1485,127 @@ fn a_drafts_change_is_heard_on_the_held_note() {
     assert!(
         seen.iter().all(|&f| f == base || f > base * 19 / 10),
         "and only the draft's steps: {seen:?}"
+    );
+}
+
+const DRAFT_NOTE: u8 = 36;
+
+fn heard_for(t: &mut Transport, calls: u32) -> Vec<(u32, u32, u8)> {
+    let end = t.calls() + calls;
+    let mut out = Vec::new();
+    while t.calls() < end {
+        let c = t.calls();
+        t.pass();
+        t.block_silent();
+        if t.calls() != c {
+            out.push(voice_freq_pulse_control(t, 0));
+        }
+    }
+    out
+}
+
+fn steps_heard(heard: &[(u32, u32, u8)]) -> Vec<i32> {
+    let mut steps: Vec<i32> = heard
+        .iter()
+        .map(|v| {
+            let nearest = (0..96u8).min_by_key(|&n| gt2_freq(n).abs_diff(v.0));
+            i32::from(nearest.unwrap()) - i32::from(DRAFT_NOTE)
+        })
+        .collect();
+    steps.dedup();
+    steps
+}
+
+fn gt2_freq(note: u8) -> u32 {
+    let n = usize::from(note);
+    unsafe { u32::from(gt2_freq_lo[n]) | u32::from(gt2_freq_hi[n]) << 8 }
+}
+
+fn holding_draft(song: &mut Song, rows: &(Vec<u8>, Vec<u8>)) -> Transport {
+    let mut t = Transport::new(song);
+    auditioning(&mut t);
+    draft(&mut t, 0, 3, rows);
+    assert!(t.run_until(400, |t| t.sc.draft_grow == 0 && t.sc.deriving == 0));
+    jam_heard(&mut t, u32::from(DRAFT_NOTE), 40);
+    t
+}
+
+#[test]
+fn a_held_arpeggio_that_ended_plays_each_edit_from_the_edited_step() {
+    let mut song = song_of(&draft_song(None), None);
+    let mut t = holding_draft(&mut song, &arp_held_at_its_end(3, &[0, 4, 7], 4));
+    assert_eq!(steps_heard(&heard_for(&mut t, 10)), [7], "it holds its end");
+
+    draft(&mut t, 0, 3, &arp_held_at_its_end(3, &[0, 4, 9], 4));
+    let last = heard_for(&mut t, 20);
+    assert_eq!(steps_heard(&last[2..]), [9], "the last step, at once");
+
+    draft(&mut t, 0, 3, &arp_held_at_its_end(3, &[0, 5, 9], 4));
+    let middle = heard_for(&mut t, 20);
+    assert_eq!(steps_heard(&middle[2..]), [5, 9], "from the middle step on");
+
+    draft(&mut t, 0, 3, &arp_held_at_its_end(3, &[0, 6, 9], 4));
+    heard_for(&mut t, 7);
+    draft(&mut t, 0, 3, &arp_held_at_its_end(3, &[0, 7, 9], 4));
+    let again = heard_for(&mut t, 20);
+    assert_eq!(steps_heard(&again[2..]), [7, 9], "a turn while it runs on");
+    for heard in [last, middle, again] {
+        assert!(heard.iter().all(|v| v.2 & 1 != 0), "no new note: {heard:?}");
+    }
+}
+
+#[test]
+fn a_held_arpeggio_that_ended_loops_again_when_a_loop_is_set() {
+    let mut song = song_of(&draft_song(None), None);
+    for (speed, loop_, steps) in [(1, 1, [0, 4, 7]), (3, 1, [0, 4, 7]), (3, 2, [4, 7, 4])] {
+        let mut t = holding_draft(&mut song, &arp_held_at_its_end(3, &[0, 4, 7], speed));
+        let wave = SONG_PAGES_ARP_WAVE as u8;
+        draft(&mut t, 0, 3, &arp_rows(3, &[0, 4, 7], speed, loop_, wave));
+        let heard = heard_for(&mut t, 40);
+        let played = steps_heard(&heard);
+        assert!(
+            played.windows(3).filter(|w| *w == steps).count() >= 2,
+            "speed {speed}, loop {loop_}: {played:?}"
+        );
+        assert!(heard.iter().all(|v| v.2 & 1 != 0), "no new note");
+    }
+}
+
+#[test]
+fn a_held_arpeggio_takes_a_new_waveform_looping_or_ended() {
+    let mut song = song_of(&draft_song(None), None);
+    for loop_ in [ARP_HOLD, 1] {
+        let with = |wave| arp_rows(3, &[0, 4, 7], 3, loop_, wave);
+        let mut t = holding_draft(&mut song, &with(SONG_PAGES_ARP_WAVE as u8));
+        draft(&mut t, 0, 3, &with(ARP_TRIANGLE));
+        let heard = heard_for(&mut t, 12);
+        assert!(
+            heard[2..].iter().all(|v| v.2 == ARP_TRIANGLE),
+            "loop {loop_}: {heard:?}"
+        );
+    }
+}
+
+#[test]
+fn a_draft_leaves_a_released_note_and_a_note_it_did_not_start_alone() {
+    let edited = arp_held_at_its_end(3, &[0, 4, 9], 2);
+    let mut song = song_of(&draft_song(None), None);
+    let mut t = holding_draft(&mut song, &arp_held_at_its_end(3, &[0, 4, 7], 2));
+    assert!(t.jam(0, SONG_JAM_RELEASE, 2));
+    heard_for(&mut t, 4);
+    draft(&mut t, 0, 3, &edited);
+    assert_eq!(steps_heard(&heard_for(&mut t, 10)), [7], "released");
+
+    let mut t = Transport::new(&mut song);
+    auditioning(&mut t);
+    assert!(t.jam(0, u32::from(DRAFT_NOTE), 1));
+    heard_for(&mut t, 20);
+    let before = heard_for(&mut t, 1);
+    draft(&mut t, 0, 3, &edited);
+    let after = heard_for(&mut t, 20);
+    assert!(
+        after.iter().all(|v| *v == before[0]),
+        "not the draft's note"
     );
 }
 

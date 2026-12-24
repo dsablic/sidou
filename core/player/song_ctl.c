@@ -1100,6 +1100,14 @@ static void draft_fresh(song_ctl* sc, gt2_analysis* a) {
     sc->draft_grow = 0u;
 }
 
+static uint32_t draft_edited(const song_ctl* sc, const uint8_t* right, uint32_t n) {
+    uint32_t last = n > 1u ? n - 2u : 0u;
+    for (uint32_t i = 0u; i < last; i++)
+        if (sc->draft_rows[i + GT2_DRAFT_ROWS] != right[i])
+            return i;
+    return last;
+}
+
 int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const uint8_t* left,
                    const uint8_t* right) {
     if (room(sc) < 1u)
@@ -1114,6 +1122,7 @@ int song_ctl_draft(song_ctl* sc, uint32_t ch, uint32_t first, uint32_t n, const 
     c.u.draft.channel = (uint8_t)ch;
     c.u.draft.first = (uint8_t)first;
     c.u.draft.len = (uint8_t)n;
+    c.u.draft.edited = (uint8_t)draft_edited(sc, right, n);
     for (uint32_t i = 0u; i < n; i++) {
         c.u.draft.rows[i] = left[i];
         c.u.draft.rows[i + GT2_DRAFT_ROWS] = right[i];

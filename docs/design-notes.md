@@ -3444,6 +3444,12 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   notes count from 0) and the highest relative note. A fresh analysis reads the draft's rows and
   covers what they need; a draft wider than the shape sets a flag, and the shape is derived again
   before the next jam.
+- A turn is heard on a note the draft started (`gt2_channel.drafted`) while its gate is on. In HOLD
+  the wave program has ended, so nothing would read the new rows: the voice goes back to the row
+  the turn changed, its delay already spent, and the player's own code plays on from there. With no
+  pitch changed that is the last row, which also leads into a loop just set. The main loop finds
+  the changed row, the interrupt only takes it. The waveform is set directly, because only the
+  first row carries it at speeds over 1.
 
 ### Parameter locks and chance
 

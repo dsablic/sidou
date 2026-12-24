@@ -692,7 +692,8 @@ static void exec_channel(out* o, uint32_t ch) {
         }
         table_encoding(p, c, WAVE_ENCODING);
         c->waveptr = ins[GT2_INS_WAVE];
-        if (p->draft_jam && ch == p->draft->channel) {
+        c->drafted = (uint8_t)(p->draft_jam && ch == p->draft->channel);
+        if (c->drafted) {
             p->draft_jam = 0u;
             c->waveptr = p->draft->first;
         }
@@ -982,6 +983,19 @@ void gt2_play_jam(gt2_player* p, uint32_t ch, uint8_t note, uint8_t instr, gt2_s
     note_start(&o, c, ch * 7u, (uint8_t)(note + NOTE));
 }
 
+static void hear_edit(gt2_channel* c, const gt2_draft* d) {
+    if (!c->drafted || !(c->gate & 1u))
+        return;
+    c->wave = d->rows[0];
+    uint32_t edited = (uint32_t)d->first + d->edited;
+    int ends = d->rows[GT2_DRAFT_ROWS + d->len - 1u] == 0u;
+    if (c->waveptr == 0u || (ends && edited < c->waveptr)) {
+        uint8_t delay = d->rows[d->edited];
+        c->waveptr = (uint8_t)edited;
+        c->wavetime = delay < 0x10u ? delay : 0u;
+    }
+}
+
 void gt2_play_draft(gt2_player* p, const gt2_draft* d) {
     p->draft = d;
     if (d->channel >= GT2_PLAY_CHANNELS || !p->shape) {
@@ -992,4 +1006,5 @@ void gt2_play_draft(gt2_player* p, const gt2_draft* d) {
     uint32_t w = (uint32_t)c->waveptr - d->first;
     if (w < GT2_DRAFT_ROWS && (w >= d->len || d->rows[w] == LOOP))
         c->waveptr = d->first;
+    hear_edit(c, d);
 }

@@ -5,7 +5,7 @@ mod common;
 
 use common::panel::{
     chord, holding, press, select_menu_item, A4_KEY, ALGORITHM, ARP, ENV, GLO, HOME, K1, K2, K4,
-    KEY0, LFO, PLAY, REC, SELECT, SEQ, UI_WAIT_MS,
+    KEY0, LFO, PLAY, PRESETS, REC, SELECT, SEQ, UI_WAIT_MS,
 };
 use common::*;
 use fm1_core::Bus;
@@ -2144,6 +2144,54 @@ fn freqs_for(m: &mut Machine, fw: &Firmware, ms: u64) -> Vec<u32> {
         .collect()
 }
 
+fn arp_second_step_an_octave_up(m: &mut Machine) {
+    let (two_steps, to_step_2, an_octave) = (1, 1, 1);
+    for (encoder, clicks) in [(ALGORITHM, two_steps), (SELECT, to_step_2), (K1, an_octave)] {
+        m.turn(encoder, clicks);
+        m.run_ms(100);
+    }
+}
+
+#[test]
+fn every_turn_in_the_arp_helper_is_heard_on_a_note_held_past_the_arpeggios_end() {
+    const HEARD_MS: u64 = 120;
+    let Some((_, fw)) = build_and_firmware("the ARP helper's held note") else {
+        return;
+    };
+    let mut m = Machine::boot(&fw.image);
+    run_past_boot(&mut m, &fw);
+    open_song_pages(&mut m, PAGES_TO_TABLE, 300);
+    press(&mut m, ARP);
+    m.run_ms(200);
+    arp_second_step_an_octave_up(&mut m);
+    m.key(KEY0 + 12, true);
+    m.run_ms(600);
+    let (octave, wave, gate) = chip_a_voice(&mut m, &fw, 0);
+    assert_eq!(gate, 1);
+    let turned = |m: &mut Machine, encoder: u8, clicks: i32| {
+        m.turn(encoder, clicks);
+        for _ in 0..HEARD_MS {
+            m.run_ms(1);
+            assert_eq!(chip_a_voice(m, &fw, 0).2, 1, "the note starts over");
+        }
+        chip_a_voice(m, &fw, 0)
+    };
+    let (a_semitone, the_next_wave, looping_at_step_1) = (1, 1, 1);
+    let up = f64::from(turned(&mut m, K2, a_semitone).0) / f64::from(octave);
+    assert!(
+        (up - 2f64.powf(1.0 / 12.0)).abs() < 0.01,
+        "the last step a semitone up: {up}"
+    );
+    let next = turned(&mut m, PRESETS, the_next_wave).1;
+    assert_ne!(next & 0xf0, wave & 0xf0, "the waveform");
+    turned(&mut m, K4, looping_at_step_1);
+    let heard: std::collections::BTreeSet<u32> = freqs_for(&mut m, &fw, 400).into_iter().collect();
+    assert_eq!(heard.len(), 2, "both steps again: {heard:?}");
+    m.key(KEY0 + 12, false);
+    m.run_ms(100);
+    assert_eq!(chip_a_voice(&mut m, &fw, 0).2, 0, "released");
+}
+
 #[test]
 fn the_arp_helpers_draft_plays_on_chip_a_before_save_and_home_takes_it_off_unwritten() {
     let Some((_, fw)) = build_and_firmware("the ARP helper's audition") else {
@@ -2164,13 +2212,8 @@ fn the_arp_helpers_draft_plays_on_chip_a_before_save_and_home_takes_it_off_unwri
         (0, 1, 2),
         "the draft on voice 1 from row 01"
     );
-    let (two_steps, to_step_2, an_octave, looping_at_step_1) = (1, 1, 1, 1);
-    m.turn(ALGORITHM, two_steps);
-    m.run_ms(100);
-    m.turn(SELECT, to_step_2);
-    m.run_ms(100);
-    m.turn(K1, an_octave);
-    m.run_ms(100);
+    let looping_at_step_1 = 1;
+    arp_second_step_an_octave_up(&mut m);
     m.turn(K4, looping_at_step_1);
     m.run_ms(200);
     assert_eq!(draft_of(&mut m, &fw), (0, 1, 3), "each change heard");
