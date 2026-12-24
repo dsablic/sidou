@@ -267,21 +267,21 @@ journey lift-a-sound | Lift a sound from a .sid
   step keep | *SAVE* keeps it | SAVE keeps it as a USER sound. | press SAVE; wait 2500 | text KEPT AS; focus SAVE; callout PRESS SAVE
   step back | *HOME*: back to the tune | HOME: back to the tune, still playing. | press HOME; wait 1200 | view sid_view_playing; text PLAYING; sound; focus HOME; callout PRESS HOME
 
-journey whats-new | What's new in SIDOU 2.2
-  goal See SIDOU 2.2's highlights: hold a note and hear each edit. PRESETS on LIVE, a held step's note, waveform and accent in STEP, the instruments on INSTR, and TABLE's ARP helper.
-  prereq On LIVE after the boot. SIDOU LOOP is the song loaded, stopped.
-  skills PRESETS with notes held; editing a held step by ear; trying instruments on INSTR; TABLE's ARP helper on a held note
-  related shape-a-sound; step-a-beat; chord-arpeggio
-  step hold | Hold a *chord* | On LIVE, hold a chord. | down A3; down C4; down E4; wait 1500 | view live; sound; focus A3; callout HOLD A CHORD
-  step presets | *PRESETS* plays it again | Turn PRESETS: the chord plays again on each sound. | turn PRESETS 1; wait 1500; turn PRESETS 1; wait 1500; turn PRESETS 1; wait 1500 | value preset 3 3; sound; focus PRESETS; callout TURN PRESETS
-  step let-go | Let *go* | Let go, and SEQ opens STEP. The song is stopped. | up A3; up C4; up E4; wait 800; press SEQ; wait 1000 | view step; focus SEQ; callout PRESS SEQ
-  step step-note | Hold a *step* | Hold a step, turn PRESETS: each new note is heard. | down F3; wait 900; turn PRESETS 3; wait 900; turn PRESETS 4; wait 900; turn PRESETS 5; wait 900 | sound; text HELD STEP; focus PRESETS; callout HOLD A STEP + TURN PRESETS
-  step step-wave | *K4*: its waveform | K4 plays it again on each waveform. | turn K4 1; wait 900; turn K4 1; wait 900; turn K4 1; wait 900 | sound; text SET; focus K4; callout TURN K4
-  step step-accent | *ENV*: its accent | ENV switches the step's ACCENT, heard at once. | press ENV; wait 1200 | text ACCENT ON; sound; focus ENV; callout PRESS ENV
-  step instr | On *INSTR* too | On INSTR, hold a key and turn PRESETS through the song's instruments. | up F3; wait 600; press SEQ; wait 400; press SEQ; wait 400; press SEQ; wait 800; down A4; wait 900; turn PRESETS 1; wait 1200; turn PRESETS 1; wait 1200; turn PRESETS -2; wait 1200; up A4; wait 400 | view song_pages_instr; sound; focus PRESETS; callout HOLD A KEY + TURN PRESETS
-  step arp | TABLE's *ARP* helper | On TABLE, ARP opens the arpeggio helper: here a chord of three steps. Hold a key. | press SEQ; wait 800; press ARP; wait 600; turn ALGORITHM 2; wait 400; turn SELECT 1; wait 300; turn K2 4; wait 400; turn SELECT 1; wait 300; turn K2 7; wait 600; down F3; wait 1200 | text HEARING DRAFT; sound; focus ARP; callout TABLE, PRESS ARP
-  step arp-loop | Every *turn* is heard | K4 sets the loop, K2 a step, PRESETS the waveform, on the same held note. | turn K4 1; wait 1500; turn K2 5; wait 1500; turn PRESETS 1; wait 1500 | text HEARING DRAFT; sound; focus K4; callout TURN K4, K2, PRESETS
-  step get-it | Get *SIDOU 2.2* | dsablic.github.io/sidou and github.com/dsablic/sidou/releases | wait 1000 | sound; focus card
+journey whats-new | What's new in SIDOU 2.3
+  goal Hear SIDOU 2.3's new roll: DICE writes a kick and a snare that go on as the bass, so one voice carries the drums and the bass, and a second lane adds chords.
+  prereq On LIVE after the boot.
+  skills a lane's role; DICE on a BASS+DRUMS lane; the instruments it writes; chords on an ARP lane
+  related step-a-beat; step-generative; chord-arpeggio
+  step new-song | A *new* song | SONG, NEW: a lead, a bass and the drum kit. | press HOME; wait 500; select-item SONG; turn ALGORITHM 1; wait 300; turn SELECT 1; wait 300; turn ALGORITHM 1; wait 1200 | view song_menu; absent BUSY; screen 0 0 30 15; callout SONG > NEW
+  step open-step | Open *STEP* | SEQ opens STEP. | press SEQ; wait 1200 | view step; focus SEQ; callout PRESS SEQ
+  step bass | Pick the *bass* | PRESETS picks the lane's instrument: 02 BASS. | turn PRESETS 1; wait 1500 | text I02; focus PRESETS; callout TURN PRESETS
+  step role | *BASS+DRUMS* | Hold EDIT + SCL and turn PRESETS: the lane's role. | hold2turn EDIT SCL PRESETS 3; wait 900 | text BASS+DRUMS; focus PRESETS; callout HOLD EDIT + SCL, TURN PRESETS
+  step range | Down in the *bass* | The same hold, K2: the range. | hold2turn EDIT SCL K2 2; wait 900 | text RANGE; focus K2; callout HOLD EDIT + SCL, TURN K2
+  step roll | *DICE* | EDIT + SCL rolls the pattern. | holdpress EDIT SCL; wait 100 | text NEW PATTERN; focus SCL; callout HOLD EDIT + SCL
+  step play | One *voice* | PLAY: each kick and snare goes on as the bass. | wait 1500; press PLAY; wait 8000 | sound; focus PLAY; callout PRESS PLAY
+  step again | *Roll* again | Each roll keeps the drums on the beat and moves the bass. | holdpress EDIT SCL; wait 8000 | sound; focus SCL; callout HOLD EDIT + SCL
+  step chords | *Chords* on top | Lane 2, role ARP, and a roll: chords over the bass. | turn SELECT 1; wait 600; hold2turn EDIT SCL PRESETS 5; wait 900; holdpress EDIT SCL; wait 8000 | sound; focus SCL; callout SELECT, ROLE ARP, ROLL
+  step get-it | Get *SIDOU 2.3* | dsablic.github.io/sidou and github.com/dsablic/sidou/releases | wait 1000 | sound; focus card
 
 journey sidou-intro | SIDOU in a minute | poweron
   goal See what SIDOU makes of the FM-1, in a minute, to CHROME COMET.

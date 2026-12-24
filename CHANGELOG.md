@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-24
+
+DICE's kick and snare go on as the bass, on one voice.
+
 ### Changed
 - **DICE's BASS+DRUMS lane keeps its bass under the drums.** Each strong beat is now one instrument
   that opens as the kick or the snare for three frames and goes on as the lane's bass, on the root

@@ -19,6 +19,19 @@ Sizes: S is under a day of work, M a few days, L more.
   the device sessions (the MIDI floods, the `-Oz` items and LIVE's flood margin were settled
   2026-12-04/05, design notes). M.
 
+## Next: 2.4
+
+In this order (the owner, 2026-12-24):
+
+- **The board support and the emulator brought up to date:** felucca-bsp past `fdd709fd`, for USB
+  devices that did not connect to the FM-1's own port (`e8258822`, `3c723e77`: another bus reset
+  when no frames go out or an address goes unanswered), and fm1-emu past `3e94cf01`, for a core
+  closer to the hardware. Budgets are measured again on both and not raised to fit. M.
+- **Faster transfers to and from the site:** SysEx answers streamed at the host's pace
+  (`45d2a06e`, ~550 KB/s upstream against ~96). S-M.
+- **ASID out:** SIDOU's songs played on a real SID over USB (a SidStation, a TherapSID, a
+  USBSID-Pico), from the register writes its player already makes. A design first. M.
+
 ## 1.x
 
 **Songs**
@@ -66,7 +79,7 @@ Sizes: S is under a day of work, M a few days, L more.
 ## Later and ideas
 
 - **A second engine on the FM-1's second core** (research): users want SID beside polyphonic
-  synthesis without re-flashing. Flash is the limit (2,364 bytes left in the slot), so it needs
+  synthesis without re-flashing. Flash is the limit (6,760 bytes left in the slot in 2.3.0), so it needs
   room found first.
 - **Faster firmware switching from the site** (research): the Library page installs another
   firmware package and brings SIDOU back, keeping the songs and sounds on the FM-1.
