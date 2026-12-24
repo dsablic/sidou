@@ -14,10 +14,10 @@ FM-1 from the demo's [Songs page](https://dsablic.github.io/sidou/songs.html), o
 
 ## Watch
 
-All of them play on the [videos page](https://dsablic.github.io/sidou/videos.html); the MP4s are attached to the [v2.1.0 release](https://github.com/dsablic/sidou/releases/tag/v2.1.0) as `video-ID.mp4` (the name the videos page plays).
+All of them play on the [videos page](https://dsablic.github.io/sidou/videos.html); the MP4s are attached to the [v2.2.0 release](https://github.com/dsablic/sidou/releases/tag/v2.2.0) as `video-ID.mp4` (the name the videos page plays).
 
 - [SIDOU in 80 seconds](https://dsablic.github.io/sidou/videos.html#sidou-intro)
-- [What's new in 2.1](https://dsablic.github.io/sidou/videos.html#whats-new)
+- [What's new in 2.2](https://dsablic.github.io/sidou/videos.html#whats-new)
 - [First sound](https://dsablic.github.io/sidou/videos.html#first-sound)
 - [Shape a sound](https://dsablic.github.io/sidou/videos.html#shape-a-sound)
 - [Shape a sound in LAB and keep it](https://dsablic.github.io/sidou/videos.html#shape-in-lab)
@@ -48,7 +48,7 @@ marks.
 | Video | Preview | What it teaches | Length (wide, MB) |
 |---|---|---|---|
 | [sidou-intro](recipes/sidou-intro.json) | ![sidou-intro](media/videos/sidou-intro.webp) | SIDOU in a minute: GoatTracker 2 songs written on the FM-1, STEP with locks, a song on one SID while you play the other, SPREAD putting the two chips left and right, the chip's character, chord arpeggios, RED MOON RITE, and a closing card for .sid files and LAB | 80.3 s, 8.6 MB |
-| [whats-new](recipes/whats-new.json) | ![whats-new](media/videos/whats-new.webp) | The 2.1 highlights on SIDOU LOOP playing: STEP's page copied with ENV, pasted with LFO and undone with EDIT + LFO; GLO latched on TRACKER showing the M1 to S3 boxes and a mute; PLAY on ORDER queuing an entry (NEXT, then it lands on the bar); SCL's large slot popup; FX opening PUNCH on LIVE while the song plays (STUTTER on key 4, ECHO THROW on key 5); and a card for a USB keyboard on the FM-1's own port (experimental) | 65.0 s, 5.3 MB |
+| [whats-new](recipes/whats-new.json) | ![whats-new](media/videos/whats-new.webp) | The 2.2 highlights, all on held notes: PRESETS on LIVE playing a held chord again on each sound; a step held in STEP while PRESETS changes its note, K4 its waveform and ENV its accent; INSTR's instruments tried on a held key; and TABLE's ARP helper heard at every turn | 65.0 s, 5.3 MB |
 | [first-sound](recipes/first-sound.json) | ![first-sound](media/videos/first-sound.webp) | Switch on and play: a key sounds at once, LIVE, three voices, OCT+ | 30.9 s, 2.6 MB |
 | [shape-a-sound](recipes/shape-a-sound.json) | ![shape-a-sound](media/videos/shape-a-sound.webp) | K1 closes and opens the filter, K2 adds resonance, PRESETS picks another sound | 32.7 s, 2.4 MB |
 | [shape-in-lab](recipes/shape-in-lab.json) | ![shape-in-lab](media/videos/shape-in-lab.webp) | ENV opens LAB from LIVE, K1-K4 cards, SELECT through OSC, FILTER, MOD and FX with the drawings moving, EDIT A/B, EDIT + ARP vary, SAVE keeps as KEPT AS U01 LAB 01, PRESETS finds it on LIVE | 66.4 s, 4.9 MB |

@@ -3782,6 +3782,19 @@ before this section was run: the change is messages only, proven in fm1-emu with
   *Emulator:* `emu-gate/tests/usb.rs::another_firmwares_data_refuses_a_put_as_foreign_until_formatted_on_the_uc25hq80`
   and `..._on_the_puya`.
 
+## 55. 2.2.0: the release package
+
+What it decides: that the 2.2.0 package installs and runs on a real unit, and that edits are heard
+on held notes there. Every step waits for the owner's yes. Released before this section was run:
+the behaviour is proven in fm1-emu.
+
+- [ ] **The release package** installed with Felucca's installer; ABOUT says 2.2.0.
+- [ ] **LIVE:** a chord held, PRESETS turned: it plays again on each sound, no note stuck after it.
+- [ ] **STEP, the song stopped:** a step held on instrument 03 (KICK), PRESETS, K4 and ENV: each is
+  heard with its attack; silent when let go.
+  *Emulator:* `emu-gate/tests/song_store.rs::a_held_step_sounds_each_new_note_with_its_attack_even_after_it_died_away`.
+- [ ] **TABLE's ARP helper:** a key held past the end of an arpeggio in HOLD, each turn heard.
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3841,3 +3854,4 @@ before this section was run: the change is messages only, proven in fm1-emu with
 | 52 An install cut off inside the write pass | Pass | 2026-12-05, power-off and cable cuts |
 | 53 2.1.1: the release package | Pass | 2026-12-05 |
 | 54 2.1.2: the release package | | not run: released on the emulator's tests |
+| 55 2.2.0: the release package | | not run: released on the emulator's tests |
