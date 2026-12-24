@@ -18,6 +18,8 @@ extern "C" {
 #define GT2_ORDER_STREAM 256u
 #define GT2_VAR_MAX (GT2_SID_REGS + 5u * 7u * GT2_PLAY_CHANNELS)
 
+#define GT2_CMD_WAVE 7u
+
 typedef void (*gt2_sid_fn)(void* ctx, uint8_t reg, uint8_t value);
 
 typedef struct {

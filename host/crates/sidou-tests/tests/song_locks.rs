@@ -647,7 +647,7 @@ fn held(t: &mut Transport, ch: u32, locks: &[(u32, u32)]) {
     );
 }
 
-fn locked_regs(t: &Transport) -> (u32, u8, u8, u8, u32, u32, u8) {
+fn locked_regs(t: &Transport) -> (u32, u8, u8, u8, u32, u32, (u8, u8)) {
     (
         t.chip.fc,
         t.chip.res,
@@ -655,15 +655,38 @@ fn locked_regs(t: &Transport) -> (u32, u8, u8, u8, u32, u32, u8) {
         t.chip.routing & 1,
         t.chip.osc[0].pw,
         t.chip.osc[0].freq,
-        t.chip.osc[0].control,
+        (t.chip.osc[0].control, t.chip.env[0].sustain),
     )
 }
 
 #[test]
 fn a_held_steps_audition_plays_its_row_as_the_sequencer_does() {
+    audition_plays_as_the_row(&HELD, None);
+}
+
+#[test]
+fn a_held_steps_audition_has_its_accent_and_its_waveform_set() {
+    const TRIANGLE: u8 = 0x11;
+    let accented = [HELD[0], HELD[1], (SONG_LOCK_ACCENT, 1)];
+    audition_plays_as_the_row(&accented, None);
+    audition_plays_as_the_row(&[HELD[0]], Some(TRIANGLE));
+}
+
+fn audition_plays_as_the_row(locks: &[(u32, u32)], set: Option<u8>) {
     let mut s = song();
-    for (p, v) in HELD {
+    for &(p, v) in locks {
         put(&mut s, 0, 0, p, v);
+    }
+    if let Some(wave) = set {
+        let cell = [(GT2_FIRSTNOTE + 36) as u8, 1, 7, wave];
+        let mut edit = gt2_edit::default();
+        unsafe {
+            assert_eq!(
+                gt2_set_row(s.ptr_mut(), 0, 0, cell.as_ptr(), &mut edit),
+                GT2_OK
+            );
+            gt2_edit_apply(s.ptr_mut(), &edit);
+        }
     }
     let mut t = Transport::new(&mut s);
     assert!(t.play(0, 0));
@@ -676,14 +699,15 @@ fn a_held_steps_audition_plays_its_row_as_the_sequencer_does() {
             row.push(locked_regs(&t));
         }
     }
-    assert_eq!(row[0].0, 1234);
+    assert!(row[0].0 >= HELD[0].1, "the row plays its locks");
 
     let mut song_without_locks = song();
     let mut t = Transport::new(&mut song_without_locks);
     assert!(t.audition());
     assert!(t.run_until(400, |t| t.jam_ready()));
-    held(&mut t, 0, &HELD);
-    assert!(t.jam(0, 36, 1));
+    held(&mut t, 0, locks);
+    let wave = u32::from(set.unwrap_or(0)) << SONG_JAM_WAVE_SHIFT;
+    assert!(t.jam(0, 36, 1 | wave));
     let mut heard = Vec::new();
     let mut guard = 0;
     while heard.len() < 6 {

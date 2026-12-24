@@ -4355,6 +4355,16 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - A preset resets the voices, so the replay is a fresh attack. Only as many notes as there are
   voices are replayed, the newest; the arpeggiator takes the whole list on its one voice.
 - A program change over MIDI does not replay: a sequencer sends its own notes.
+- In the song views a replay is a jam marked `SONG_JAM_AGAIN`: on a sounding voice its gate is off
+  for one player call first, or the envelope would not attack again. A plain jam keeps its timing.
+- STEP replays the held step on a new note, waveform or accent rather than bending the sounding one:
+  a sound that has died away (a drum, a pluck) would show nothing, and a wave program that plays
+  fixed pitches cannot be bent. It replays only while the song is stopped.
+- A held step's SET travels with its note (`SONG_JAM_WAVE_SHIFT`) and runs as the row's own `7XY`,
+  so the audition is the row register for register, wave program included; forcing the waveform on
+  the chip would sound unlike the song. A frozen player clears the channel's last command before a
+  jam, or a tone portamento left by the song would swallow the attack.
+- A held step's ACCENT is not auditioned while the song plays: it would sit on the song's own notes.
 
 ### Profiles and presets
 
