@@ -2,23 +2,31 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "views_int.h"
 
+int song_held_up(const views* v) {
+    return v->tune || sid_view_state(&v->sids) != SID_T_NONE ||
+           (v->song.io && (v->song.io->about || song_view_loading(&v->song)));
+}
+
 int song_refused(views* v) {
+    if (!song_held_up(v)) {
+        return SONG_OPENS;
+    }
     uint32_t tune = sid_view_state(&v->sids);
+    int answer = SONG_LOADS;
+    const char* why = "LOADING";
     if (v->tune || tune != SID_T_NONE) {
         if (tune == SID_T_STOPPED || tune == SID_T_FAILED || tune == SID_T_ENDING) {
             (void)v->sids.t->end(v->sids.t->ctx);
-            screen_toast(&v->s, "LOADING", SCREEN_TOAST_MS);
         } else {
-            screen_toast(&v->s, "SID PLAYING: STOP TO EDIT", SCREEN_TOAST_MS);
+            why = "SID PLAYING: STOP TO EDIT";
+            answer = SONG_REFUSED;
         }
-        return 1;
+    } else if (screen_top(&v->s) == &about_view) {
+        why = "LEAVE ABOUT FIRST";
+        answer = SONG_REFUSED;
     }
-    if (!v->song.io || !(v->song.io->about || song_view_loading(&v->song))) {
-        return 0;
-    }
-    screen_toast(&v->s, screen_top(&v->s) == &about_view ? "LEAVE ABOUT FIRST" : "LOADING",
-                 SCREEN_TOAST_MS);
-    return 1;
+    screen_toast(&v->s, why, SCREEN_TOAST_MS);
+    return answer;
 }
 
 enum { SONG_MENU_LOAD, SONG_MENU_NEW, SONG_MENU_SAVE, SONG_MENU_DELETE };

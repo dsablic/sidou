@@ -68,6 +68,8 @@ int views_status_cores_save(views* v);
 void views_look(const views* v, uint32_t blink, uint8_t out[VIEWS_LOOK]);
 int views_looks_changed(const views* v, uint32_t blink);
 
+enum { SONG_OPENS, SONG_REFUSED, SONG_LOADS };
+int song_held_up(const views* v);
 int song_refused(views* v);
 void song_open(void* ctx, int32_t steps);
 int song_menu_back(views* v);

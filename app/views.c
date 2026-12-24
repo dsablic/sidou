@@ -258,13 +258,24 @@ static void remember(views* v) {
 static void song_step(views* v) {
     const view* top = screen_top(&v->s);
     const view* next = !song_view_is(top) && v->song_last ? v->song_last : song_view_next(top);
-    if (!next || next == top || song_refused(v)) {
+    if (!next || next == top) {
+        return;
+    }
+    int answer = song_refused(v);
+    v->seq_waits = answer == SONG_LOADS;
+    if (answer != SONG_OPENS) {
         return;
     }
     if (song_view_is(top)) {
         screen_pop(&v->s, SCREEN_CUT);
     }
     screen_push(&v->s, next, song_state(v, next), SCREEN_WIPE_DOWN);
+}
+
+static void seq_catch_up(views* v) {
+    if (v->seq_waits && !song_held_up(v)) {
+        song_step(v);
+    }
 }
 
 static uint32_t glo_on(const panel* p) {
@@ -1104,6 +1115,9 @@ static void punch_open(views* v) {
 
 void views_buttons(views* v, panel* p, uint32_t pressed, uint32_t held) {
     knob_page(v, p);
+    if (pressed) {
+        v->seq_waits = 0;
+    }
     if (((pressed >> PANEL_BTN_EDIT) | v->lab.edit_down) & 1u) {
         lab_buttons(v, pressed, held);
     }
@@ -1216,6 +1230,7 @@ void views_encoder(views* v, panel* p, uint32_t enc, int32_t steps) {
     }
     int32_t clamped = steps > INT16_MAX ? INT16_MAX : steps < -INT16_MAX ? -INT16_MAX : steps;
     screen_event e = {SCREEN_TURN, (uint8_t)enc, (int16_t)clamped, p->held};
+    v->seq_waits = 0;
     knob_page(v, p);
     if (v->key.down) {
         save_key_spoil(&v->key);
@@ -1510,6 +1525,7 @@ void views_frame(views* v, uint32_t now_ms) {
     if (v->l->settings_dirty) {
         store_frame(v, now_ms);
     }
+    seq_catch_up(v);
     const view* top = views_shows(v);
     int in_song = song_view_is(top);
     if (in_song) {

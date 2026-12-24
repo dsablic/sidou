@@ -174,8 +174,7 @@ fn encoders_never_confirm(ui: &mut Ui, io: *const song_io) {
     assert!(ui.row(6).contains("DISCARD") || ui.row(6).contains("DELETE"));
 }
 
-#[test]
-fn seq_while_the_song_loads_keeps_the_screen_clean_and_says_loading() {
+fn seq_pressed_while_loading() -> (Ui, Box<song_io>) {
     let mut ui = Ui::new();
     let mut io = Box::<song_io>::default();
     unsafe { views_song_io(&mut *ui.v, &mut *io) };
@@ -183,11 +182,51 @@ fn seq_while_the_song_loads_keeps_the_screen_clean_and_says_loading() {
     song_frames(&mut ui);
     io.state = SONG_IO_READ as u8;
     ui.press(PANEL_BTN_SEQ);
+    (ui, io)
+}
+
+#[test]
+fn seq_while_the_song_loads_keeps_the_screen_clean_and_says_loading() {
+    let (mut ui, _io) = seq_pressed_while_loading();
     assert_eq!(ui.toast().as_deref(), Some("LOADING"));
     song_frames(&mut ui);
     let band = |r: usize| (0..COLS).all(|c| ui.g.ch[r * COLS + c] == FONT_FULL as u8);
     assert_eq!((0..GRID_ROWS as usize).filter(|&r| band(r)).count(), 0);
     assert_eq!(ui.top(), "SONG", "the switch waits for the song");
+}
+
+#[test]
+fn a_seq_press_while_the_song_loads_opens_step_once_when_it_is_in() {
+    let (mut ui, mut io) = seq_pressed_while_loading();
+    ui.press(PANEL_BTN_SEQ);
+    song_frames(&mut ui);
+    assert_eq!(ui.top(), "SONG");
+    io.state = SONG_IO_IDLE as u8;
+    song_frames(&mut ui);
+    assert_eq!(ui.top(), "STEP", "two presses while it loads are one");
+    io.state = SONG_IO_READ as u8;
+    song_frames(&mut ui);
+    io.state = SONG_IO_IDLE as u8;
+    song_frames(&mut ui);
+    assert_eq!(ui.top(), "STEP", "the next load finds no press left");
+}
+
+#[test]
+fn anything_else_pressed_or_turned_while_the_song_loads_takes_the_seq_press_back() {
+    type Act = fn(&mut Ui);
+    let acts: [(&str, Act); 2] = [
+        ("HOME", |ui| ui.press(PANEL_BTN_HOME)),
+        ("SELECT", |ui| ui.turn(PANEL_ENC_SELECT, 1)),
+    ];
+    for (name, act) in acts {
+        let (mut ui, mut io) = seq_pressed_while_loading();
+        act(&mut ui);
+        song_frames(&mut ui);
+        let stays_on = ui.top();
+        io.state = SONG_IO_IDLE as u8;
+        song_frames(&mut ui);
+        assert_eq!(ui.top(), stays_on, "{name}");
+    }
 }
 
 #[test]

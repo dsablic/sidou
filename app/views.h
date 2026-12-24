@@ -199,6 +199,7 @@ typedef struct {
     uint16_t toast_held;
     const view* song_last;
     uint8_t tune;
+    uint8_t seq_waits;
     uint8_t status_page;
     menu setup;
     uint8_t setup_drawn[VIEWS_SETTINGS_LOOK];
