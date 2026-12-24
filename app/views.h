@@ -194,6 +194,7 @@ typedef struct {
     uint8_t tour;
     uint8_t user_hint;
     uint8_t dice_seen;
+    uint8_t seq_waits;
     uint32_t tour_at;
     uint16_t tour_ref;
     uint16_t toast_held;

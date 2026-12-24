@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::ffi::{c_char, c_void, CStr, CString};
+use std::sync::MutexGuard;
 
 use sidou_sys::*;
 
 use crate::drain;
-use crate::views::{ascii_or_hash, open_setting, open_status, settings_settle, Ui, FRAME_MS};
+use crate::views::{
+    ascii_or_hash, open_setting, open_status, row_text_alone, settings_settle, Ui, FRAME_MS,
+};
 
 const ROW: usize = VIEWS_SETTINGS_BLUETOOTH as usize;
 const LINE_CHARS: usize = VIEWS_DEVICE_LINE as usize;
@@ -74,6 +77,7 @@ struct Bound {
     ui: Ui,
     radio: Box<Radio>,
     _table: Box<views_radio>,
+    _row_text_is_one_buffer: MutexGuard<'static, ()>,
 }
 
 fn bound() -> Bound {
@@ -93,6 +97,7 @@ fn bound() -> Bound {
         ui,
         radio,
         _table: table,
+        _row_text_is_one_buffer: row_text_alone(),
     }
 }
 

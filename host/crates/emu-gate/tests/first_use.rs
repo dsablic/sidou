@@ -154,6 +154,23 @@ fn new_song(m: &mut Machine, fw: &Firmware) {
     home_to_live(m, fw);
 }
 
+#[test]
+fn seq_pressed_right_after_new_opens_step_when_the_song_is_ready() {
+    let Some(fw) = firmware("SEQ while NEW loads") else {
+        return;
+    };
+    let mut m = booted(&fw);
+    idle(&mut m, &fw);
+    open_song_page(&mut m, &fw, SONG_NEW);
+    turn(&mut m, ALGORITHM, 1);
+    press(&mut m, SEQ);
+    m.run_ms(WIPE_MS);
+    assert_view(&mut m, &fw, "views_song_menu_view", "the song still loads");
+    idle(&mut m, &fw);
+    m.run_ms(WIPE_MS);
+    assert_view(&mut m, &fw, "step_view_view", "SEQ's press was kept");
+}
+
 fn open_step(m: &mut Machine, fw: &Firmware) {
     press(m, SEQ);
     m.run_ms(WIPE_MS);

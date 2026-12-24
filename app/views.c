@@ -258,13 +258,27 @@ static void remember(views* v) {
 static void song_step(views* v) {
     const view* top = screen_top(&v->s);
     const view* next = !song_view_is(top) && v->song_last ? v->song_last : song_view_next(top);
-    if (!next || next == top || song_refused(v)) {
+    if (!next || next == top) {
+        return;
+    }
+    int answer = song_refused(v);
+    v->seq_waits = answer == SONG_LOADS ? v->s.depth : 0u;
+    if (answer != SONG_OPENS) {
         return;
     }
     if (song_view_is(top)) {
         screen_pop(&v->s, SCREEN_CUT);
     }
     screen_push(&v->s, next, song_state(v, next), SCREEN_WIPE_DOWN);
+}
+
+static void seq_catch_up(views* v) {
+    if (v->seq_waits && !song_held_up(v)) {
+        if (v->seq_waits == v->s.depth) {
+            song_step(v);
+        }
+        v->seq_waits = 0;
+    }
 }
 
 static uint32_t glo_on(const panel* p) {
@@ -386,11 +400,7 @@ __attribute__((noinline, unused)) LIVE_COLD static void lab_lift(views* v) {
     (void)screen_push(&v->s, &lab_view_view, &v->lab, SCREEN_WIPE_DOWN);
 }
 
-int global(void* ctx, const screen_event* e) {
-    views* v = ctx;
-    if (e->kind != SCREEN_PRESS) {
-        return 0;
-    }
+__attribute__((noinline)) static int global_press(views* v, const screen_event* e) {
     if (e->id == PANEL_BTN_HOME) {
         v->format_arm = 0;
 #if defined(SIDOU_CPU2)
@@ -432,6 +442,10 @@ int global(void* ctx, const screen_event* e) {
         glo_tap(v);
     }
     return 0;
+}
+
+int global(void* ctx, const screen_event* e) {
+    return e->kind == SCREEN_PRESS ? global_press(ctx, e) : 0;
 }
 
 static void master_moved(void* ctx) {
@@ -1104,6 +1118,9 @@ static void punch_open(views* v) {
 
 void views_buttons(views* v, panel* p, uint32_t pressed, uint32_t held) {
     knob_page(v, p);
+    if (pressed) {
+        v->seq_waits = 0;
+    }
     if (((pressed >> PANEL_BTN_EDIT) | v->lab.edit_down) & 1u) {
         lab_buttons(v, pressed, held);
     }
@@ -1510,6 +1527,7 @@ void views_frame(views* v, uint32_t now_ms) {
     if (v->l->settings_dirty) {
         store_frame(v, now_ms);
     }
+    seq_catch_up(v);
     const view* top = views_shows(v);
     int in_song = song_view_is(top);
     if (in_song) {

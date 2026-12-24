@@ -21,12 +21,11 @@ Sizes: S is under a day of work, M a few days, L more.
 
 ## Next: 2.4
 
-Built: felucca-bsp `c29b1693` and fm1-emu 0.6.1, and
-[ASID out](plans/2026-12-24-asid-out-design.md). Dropped: streamed SysEx answers, which would save
-under a second on the largest file (64 KB, about 3 s from the FM-1), since most of a packet's time
-is not USB's.
+Built: felucca-bsp `c29b1693` and fm1-emu 0.6.1,
+[ASID out](plans/2026-12-24-asid-out-design.md), and a SEQ press kept while a song loads. Dropped:
+streamed SysEx answers, which would save under a second on the largest file (64 KB, about 3 s from
+the FM-1), since most of a packet's time is not USB's.
 
-- **A SEQ press remembered while a new song loads,** opening STEP once it is ready (proposed; the owner has not said yes). S.
 - **On a real FM-1 before the release:** a USB keyboard, the keys and their LEDs.
 
 ## 1.x
