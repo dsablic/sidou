@@ -11,6 +11,12 @@ static uint32_t uac_h_clock_ticks;
 static void fm1_delay_ms(uint32_t ms) {
     (void)ms;
 }
+static uint32_t irq_save(void) {
+    return 0;
+}
+static void irq_restore(uint32_t f) {
+    (void)f;
+}
 #pragma GCC diagnostic ignored "-Wint-to-pointer-cast"
 #include "bsp/chip/usb.c"
 static uint32_t ota_now_ms(void) {

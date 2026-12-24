@@ -324,16 +324,16 @@ dependencies = [
 
 [[package]]
 name = "fm1-core"
-version = "0.5.1"
-source = "git+https://github.com/joakimeriksson/fm1-emu?rev=3e94cf0170479ca49b8d6a2228c84d41cfb4cf0f#3e94cf0170479ca49b8d6a2228c84d41cfb4cf0f"
+version = "0.6.1"
+source = "git+https://github.com/joakimeriksson/fm1-emu?rev=80943d68cb508865701e057a755be468e51d8837#80943d68cb508865701e057a755be468e51d8837"
 dependencies = [
  "fm1-isa",
 ]
 
 [[package]]
 name = "fm1-isa"
-version = "0.5.1"
-source = "git+https://github.com/joakimeriksson/fm1-emu?rev=3e94cf0170479ca49b8d6a2228c84d41cfb4cf0f#3e94cf0170479ca49b8d6a2228c84d41cfb4cf0f"
+version = "0.6.1"
+source = "git+https://github.com/joakimeriksson/fm1-emu?rev=80943d68cb508865701e057a755be468e51d8837#80943d68cb508865701e057a755be468e51d8837"
 
 [[package]]
 name = "fm1-live-link"
@@ -341,8 +341,8 @@ version = "0.0.0"
 
 [[package]]
 name = "fm1-soc"
-version = "0.5.1"
-source = "git+https://github.com/joakimeriksson/fm1-emu?rev=3e94cf0170479ca49b8d6a2228c84d41cfb4cf0f#3e94cf0170479ca49b8d6a2228c84d41cfb4cf0f"
+version = "0.6.1"
+source = "git+https://github.com/joakimeriksson/fm1-emu?rev=80943d68cb508865701e057a755be468e51d8837#80943d68cb508865701e057a755be468e51d8837"
 dependencies = [
  "fm1-core",
 ]

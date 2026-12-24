@@ -5,7 +5,15 @@
 ## felucca-bsp (`bsp/`)
 
 - **Source:** <https://github.com/hugelton/felucca-bsp>, `chip/` and `boards/fm1/`
-- **Commit:** `fdd709fd` (main, 2026-11-26). Since the pin before it, `18eadadb`, the files SIDOU
+- **Commit:** `c29b1693` (main, 2026-12-23). Nine files changed since the pin before it, `fdd709fd`: `chip/usb.c`,
+  `usb_host.c`, `usb_host_desc.h`, `fm1_cpu1.h`, `fm1_irq.h`, `fm1_flash.h`, `fm1_flash_access.h`,
+  `fm1_flash_api.h` and `boards/fm1/fm1_input.h`. What reaches SIDOU's build is in the
+  [design notes](../../docs/design-notes.md); the settings new since then stay at their defaults
+  (`FELUCCA_USB_HOST_DEVS` 1, `_MSC` off, `FELUCCA_SX_SEND_HOOK` and `FLS_GAP_HOOK` not defined),
+  but for `FELUCCA_USB_HOST_RAW` 0 (`midi.c`): SIDOU takes no raw input. The app is 528 bytes bigger
+  (574,804 to 575,332).
+
+  Before it, `fdd709fd` (2026-11-26). Since the pin before that, `18eadadb`, the files SIDOU
   vendors changed so (everything new is a setting SIDOU leaves at its default, off, unless said):
   - `chip/usb.c`: a host that stops reading EP1 IN for `FELUCCA_MIDI_TX_STALL_POLLS` polls (default
     100, 50 ms at SIDOU's 2 kHz poll) counts as deaf, and what waits in `midi_out_q` (notes, clock,

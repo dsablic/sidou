@@ -47,7 +47,7 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
 
 ### Board support (felucca-bsp)
 
-- Since 1.8 the app builds from felucca-bsp (`fdd709fd` since 2026-11-28, `18eadadb` from 2026-11-15, `7e09895c` from 2026-11-08, `f8788009` in 1.8.0;
+- Since 1.8 the app builds from felucca-bsp (`c29b1693` since 2026-12-24, `fdd709fd` from 2026-11-28, `18eadadb` from 2026-11-15, `7e09895c` from 2026-11-08, `f8788009` in 1.8.0;
   MPL-2.0) byte for byte, in
   `platform/fm1/bsp/` (`chip/`, `boards/fm1/`); Felucca 1.6.1's copies stay for the update loader
   alone, whose SHA-256 is pinned (decision 0011, the owner, 2026-11-05). `platform/fm1/VENDORED.md`
@@ -74,6 +74,19 @@ in [decisions/](decisions/); history lives in git and [CHANGELOG.md](../CHANGELO
   image grew 400 bytes (577,152 to 577,552, 1,964 under the 579,516 ceiling); RAMTEXT did not
   (44,864 of 49,152). emu-gate reads `uac`'s counters at new offsets (the struct gained the
   loop's state).
+- **`fdd709fd` to `c29b1693`** (2026-12-23, vendored 2026-12-24). What reaches SIDOU's build:
+  - **USB devices that did not connect to the FM-1's own port** (`e8258822`, `3c723e77`): the host
+    resets the bus again when no frames go out after a reset, or when SET_ADDRESS goes unanswered.
+    The emulator has no such device: a real keyboard proves it.
+  - **The key scan** (`fm1_input.h`): a column is one shifted bit in 9 ticks of 11 instead of 16, and
+    the keys are debounced inside the LEDs' dim pulse. Keys and LED brightness are worth a look on a
+    real unit.
+  - **The flash gate** (`e522f0f4`) reads the second core's hold from `C1_CON` bit 1, since bit 3 reads
+    0 on an FM-1. SIDOU's flash unit is built without `FM1_CPU1`, so its gate is as before.
+  - **A second-core fault** (`90fca9d`) is waited for up to 200 us before it is blamed on core 0.
+  - **The host's raw input** is off (`FELUCCA_USB_HOST_RAW` 0): SIDOU never reads it, and its 256-byte
+    ring left the RAM region 4,924 bytes free, under the 5,120 each region keeps.
+  - **SysEx streaming** (`usb_sx_stream` and its `usb_sx_*`) is there and not called yet.
 - **`18eadadb` to `fdd709fd`** (2026-11-26, vendored 2026-11-28). What reaches SIDOU's build, found
   by preprocessing `midi.c`'s unit with the old and the new files and comparing:
   - **A host that stops reading** (`4649f1e`, `7f86288`, upstream's default, kept): after 100
