@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::ffi::{c_void, CStr};
+use std::sync::MutexGuard;
 
 use sidou_sys::*;
 
-use crate::views::{ascii_or_hash, open_setting, settings_settle, Ui};
+use crate::views::{ascii_or_hash, open_setting, row_text_alone, settings_settle, Ui};
 
 const ROW: usize = VIEWS_SETTINGS_USB as usize;
 const TITLE_ROW: usize = 1;
@@ -37,6 +38,7 @@ struct Bound {
     ui: Ui,
     port: Box<Port>,
     _tables: (Box<views_usb>, Box<views_radio>),
+    _row_text_is_one_buffer: MutexGuard<'static, ()>,
 }
 
 fn bound() -> Bound {
@@ -60,6 +62,7 @@ fn bound() -> Bound {
         ui,
         port,
         _tables: (usb, radio),
+        _row_text_is_one_buffer: row_text_alone(),
     }
 }
 

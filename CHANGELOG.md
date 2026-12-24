@@ -19,8 +19,8 @@ Songs on a real SID: ASID out over USB.
 
 ### Changed
 - **SEQ pressed while a song loads is kept.** After NEW or LOAD, SEQ says `LOADING` and the song view
-  opens by itself when the song is ready (about four seconds after NEW), where the press used to be lost. Any
-  other button or encoder takes it back.
+  opens by itself when the song is ready (about four seconds after NEW), where the press used to be lost. Another
+  button, or opening another view, takes it back.
 - **The FM-1's board support (felucca-bsp) is brought up to `c29b1693`:** two fixes for USB devices
   that did not connect to the FM-1's own port, and a new key scan. fm1-emu is at 0.6.1.
 

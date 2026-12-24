@@ -262,7 +262,7 @@ static void song_step(views* v) {
         return;
     }
     int answer = song_refused(v);
-    v->seq_waits = answer == SONG_LOADS;
+    v->seq_waits = answer == SONG_LOADS ? v->s.depth : 0u;
     if (answer != SONG_OPENS) {
         return;
     }
@@ -274,7 +274,10 @@ static void song_step(views* v) {
 
 static void seq_catch_up(views* v) {
     if (v->seq_waits && !song_held_up(v)) {
-        song_step(v);
+        if (v->seq_waits == v->s.depth) {
+            song_step(v);
+        }
+        v->seq_waits = 0;
     }
 }
 
@@ -397,11 +400,7 @@ __attribute__((noinline, unused)) LIVE_COLD static void lab_lift(views* v) {
     (void)screen_push(&v->s, &lab_view_view, &v->lab, SCREEN_WIPE_DOWN);
 }
 
-int global(void* ctx, const screen_event* e) {
-    views* v = ctx;
-    if (e->kind != SCREEN_PRESS) {
-        return 0;
-    }
+__attribute__((noinline)) static int global_press(views* v, const screen_event* e) {
     if (e->id == PANEL_BTN_HOME) {
         v->format_arm = 0;
 #if defined(SIDOU_CPU2)
@@ -443,6 +442,10 @@ int global(void* ctx, const screen_event* e) {
         glo_tap(v);
     }
     return 0;
+}
+
+int global(void* ctx, const screen_event* e) {
+    return e->kind == SCREEN_PRESS ? global_press(ctx, e) : 0;
 }
 
 static void master_moved(void* ctx) {
@@ -1230,7 +1233,6 @@ void views_encoder(views* v, panel* p, uint32_t enc, int32_t steps) {
     }
     int32_t clamped = steps > INT16_MAX ? INT16_MAX : steps < -INT16_MAX ? -INT16_MAX : steps;
     screen_event e = {SCREEN_TURN, (uint8_t)enc, (int16_t)clamped, p->held};
-    v->seq_waits = 0;
     knob_page(v, p);
     if (v->key.down) {
         save_key_spoil(&v->key);

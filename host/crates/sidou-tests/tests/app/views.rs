@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use std::ffi::CStr;
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use sidou_sys::*;
 
@@ -19,6 +20,14 @@ pub(crate) fn ascii_or_hash(text: String) -> String {
     text.chars()
         .map(|c| if c.is_ascii() { c } else { '#' })
         .collect()
+}
+
+static SETTINGS_ROW_TEXT: Mutex<()> = Mutex::new(());
+
+pub(crate) fn row_text_alone() -> MutexGuard<'static, ()> {
+    SETTINGS_ROW_TEXT
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
 }
 
 fn open_song(ui: &mut Ui) {
@@ -212,20 +221,28 @@ fn a_seq_press_while_the_song_loads_opens_step_once_when_it_is_in() {
 }
 
 #[test]
-fn anything_else_pressed_or_turned_while_the_song_loads_takes_the_seq_press_back() {
+fn another_button_or_another_view_takes_the_seq_press_back_and_a_turn_keeps_it() {
     type Act = fn(&mut Ui);
-    let acts: [(&str, Act); 2] = [
-        ("HOME", |ui| ui.press(PANEL_BTN_HOME)),
-        ("SELECT", |ui| ui.turn(PANEL_ENC_SELECT, 1)),
+    let acts: [(&str, Act, Option<&str>); 3] = [
+        ("HOME", |ui| ui.press(PANEL_BTN_HOME), None),
+        ("another view", |ui| ui.turn(PANEL_ENC_ALGORITHM, 1), None),
+        ("SELECT", |ui| ui.turn(PANEL_ENC_SELECT, 1), Some("STEP")),
     ];
-    for (name, act) in acts {
-        let (mut ui, mut io) = seq_pressed_while_loading();
+    for (name, act, opens) in acts {
+        let mut ui = Ui::new();
+        let mut io = Box::<song_io>::default();
+        unsafe { views_song_io(&mut *ui.v, &mut *io) };
+        ui.press(PANEL_BTN_HOME);
+        song_frames(&mut ui);
+        io.state = SONG_IO_READ as u8;
+        ui.press(PANEL_BTN_SEQ);
         act(&mut ui);
         song_frames(&mut ui);
         let stays_on = ui.top();
+        assert_eq!(stays_on == "MENU", opens.is_some(), "{name}: {stays_on}");
         io.state = SONG_IO_IDLE as u8;
         song_frames(&mut ui);
-        assert_eq!(ui.top(), stays_on, "{name}");
+        assert_eq!(ui.top(), opens.unwrap_or(&stays_on), "{name}");
     }
 }
 

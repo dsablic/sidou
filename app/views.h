@@ -194,12 +194,12 @@ typedef struct {
     uint8_t tour;
     uint8_t user_hint;
     uint8_t dice_seen;
+    uint8_t seq_waits;
     uint32_t tour_at;
     uint16_t tour_ref;
     uint16_t toast_held;
     const view* song_last;
     uint8_t tune;
-    uint8_t seq_waits;
     uint8_t status_page;
     menu setup;
     uint8_t setup_drawn[VIEWS_SETTINGS_LOOK];
