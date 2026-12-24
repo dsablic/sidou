@@ -70,6 +70,7 @@ typedef struct song_view {
     uint8_t jam_off;
     uint8_t jam_note;
     uint8_t jam_replay;
+    uint16_t jam_instr;
     uint32_t jam_keys;
     const gt2_song* song;
     uint32_t song_edits;
@@ -142,6 +143,8 @@ int song_view_loading(const song_view* sv);
 uint32_t song_view_mute_mask(const song_view* sv);
 uint32_t song_view_keys(song_view* sv, uint32_t down, uint32_t pressed, uint32_t owned,
                         int take, screen* recording_screen, screen* live_screen);
+void song_view_sound(song_view* sv, uint32_t voice, uint32_t note, uint32_t instr);
+void song_view_sound_again(song_view* sv, uint32_t note, uint32_t instr);
 void song_view_select_instrument(song_view* sv, int32_t instr);
 void song_view_frame(song_view* sv, int shows);
 int song_view_playing(const song_view* sv);

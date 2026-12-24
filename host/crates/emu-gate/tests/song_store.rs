@@ -988,6 +988,43 @@ fn a_held_key_restarts_on_the_instrument_presets_turns_to_and_still_releases() {
 }
 
 #[test]
+fn a_held_step_sounds_each_new_note_with_its_attack_even_after_it_died_away() {
+    const DIED_AWAY_MS: u64 = 1500;
+    const OCTAVE: i32 = 12;
+    const TO_THE_KICK: i32 = 2;
+    let Some(fw) = firmware("the song store tests") else {
+        return;
+    };
+    let mut m = boot(&fw, None);
+    complete(&mut m, &fw, NEW, "");
+    press(&mut m, SEQ);
+    m.run_ms(SETTLE_MS);
+    let gate = fw.symbol("song_transport")
+        + ilp32::song_ctl::player as u32
+        + ilp32::gt2_player::chn as u32
+        + ilp32::gt2_channel::gate as u32;
+    m.turn(PRESETS, TO_THE_KICK);
+    m.run_ms(SETTLE_MS);
+    let level = |m: &mut Machine, ms: u64| {
+        let from = m.soc.periph.audio.len();
+        m.run_ms(ms);
+        zero_crossings_and_rms(&m.soc.periph.audio[from..])
+    };
+    m.key(KEY0, true);
+    let struck = level(&mut m, 400).1;
+    m.run_ms(DIED_AWAY_MS);
+    let faded = level(&mut m, 200).1;
+    m.turn(PRESETS, OCTAVE);
+    let again = level(&mut m, 500).1;
+    println!("rms struck {struck:.0}, faded {faded:.0}, turned {again:.0}");
+    assert!(faded < struck / 4.0, "this instrument dies away");
+    assert!(again > struck / 4.0, "the new note is heard");
+    m.key(KEY0, false);
+    m.run_ms(200);
+    assert_eq!(m.soc.read8(gate), GATE_RELEASED, "let go");
+}
+
+#[test]
 fn a_tap_after_presets_auditions_the_new_instrument_for_its_hold() {
     const TAP_MS: u64 = 40;
     let Some(fw) = firmware("the song store tests") else {

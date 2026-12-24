@@ -579,7 +579,7 @@ static void note_start(out* o, gt2_channel* c, uint32_t x, uint8_t newnote) {
 static void getnewnote(out* o, gt2_channel* c, uint32_t x) {
     gt2_player* p = o->p;
     if (p->frozen) {
-        if (!(p->shape->flags & GT2_PF_NOEFFECTS))
+        if (!(p->shape->flags & GT2_PF_NOEFFECTS) && c->newnote == 0u)
             c->newfx = 0u;
         loadregs(o, c, x);
         return;
@@ -704,8 +704,12 @@ static void exec_channel(out* o, uint32_t ch) {
             set_sr(o, c, x, ins[GT2_INS_SR]);
             set_ad(o, c, x, ins[GT2_INS_AD]);
         }
-        if (!(p->shape->flags & GT2_PF_NOEFFECTS))
+        if (!(p->shape->flags & GT2_PF_NOEFFECTS)) {
             tick0_cmd(o, c, x, c->newfx, c->newparam);
+        } else if (c->newfx == GT2_CMD_WAVE) {
+            c->wave = c->newparam;
+            c->newfx = 0u;
+        }
         if (!unbuffered(o))
             loadregs(o, c, x);
         else if (!(p->shape->flags & GT2_PF_ALT))

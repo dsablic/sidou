@@ -1021,7 +1021,7 @@ static void song_io_test(void) {
 
 static song_status song_seen;
 static uint8_t jam_wait[3];
-static uint8_t jam_instr;
+static uint16_t jam_instr;
 static uint8_t jam_wait_off;
 static uint8_t jam_held;
 static uint32_t jam_last_ms;
@@ -1118,7 +1118,7 @@ static int st_jam(void* ctx, uint32_t voice, uint32_t note, uint32_t instr) {
     jam_wait[0] = 1;
     jam_wait[1] = (uint8_t)voice;
     jam_wait[2] = (uint8_t)note;
-    jam_instr = (uint8_t)instr;
+    jam_instr = (uint16_t)instr;
     jam_wait_off = 0;
     jam_held = 1;
     return 1;
@@ -1137,6 +1137,8 @@ static int st_funktempo(void* ctx, uint32_t left, uint32_t right) {
     return song_away ? 0 : song_ctl_funktempo(ctx, left, right);
 }
 
+_Static_assert(SONG_T_AGAIN == SONG_JAM_AGAIN && SONG_T_WAVE_SHIFT == SONG_JAM_WAVE_SHIFT,
+               "the transport's note flags are the player's");
 _Static_assert(SONG_T_PUNCH_MUTE == SONG_PUNCH_MUTE && SONG_T_PUNCH_SLAM == SONG_PUNCH_SLAM &&
                    SONG_T_PUNCH_DIVE == SONG_PUNCH_DIVE &&
                    SONG_T_PUNCH_STUTTER == SONG_PUNCH_STUTTER,

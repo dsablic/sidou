@@ -84,7 +84,7 @@ void song_view_init(song_view* sv, live* l) {
     sv->rows_beat = SONG_VIEW_ROWS_A_BEAT;
     sv->jam_key = SONG_VIEW_NO_KEY;
     sv->jam_voice = 0;
-    sv->jam_off = 0;
+    sv->jam_off = sv->jam_replay = 0;
     sv->jam_keys = 0;
     sv->song = NULL;
     sv->song_edits = 0;
@@ -168,6 +168,9 @@ static void send_play(song_view* sv) {
 }
 
 static void send_jam_off(song_view* sv) {
+    if (sv->jam_off) {
+        sv->jam_replay = 0;
+    }
     if (sv->t && sv->jam_off &&
         sv->t->jam(sv->t->ctx, sv->jam_voice, SONG_T_RELEASE, sv->instr)) {
         sv->jam_off = 0;
@@ -183,7 +186,7 @@ void song_view_set_transport(song_view* sv, const song_transport* t) {
     sv->built = 0;
     sv->sent = 0xffu;
     sv->want = WANT_NONE;
-    sv->jam_off = 0;
+    sv->jam_off = sv->jam_replay = 0;
     sv->jam_key = SONG_VIEW_NO_KEY;
     if (sv->editor) {
         song_edit_init(sv->editor, t);
@@ -208,7 +211,7 @@ void song_view_loaded(song_view* sv) {
     sv->want = WANT_NONE;
     sv->jam_key = SONG_VIEW_NO_KEY;
     sv->jam_keys = 0;
-    sv->jam_off = 0;
+    sv->jam_off = sv->jam_replay = 0;
     sv->built = 0;
     sv->unbuilt = 0;
     sv->rec_n = 0;
@@ -221,9 +224,25 @@ static int going(uint32_t state) {
 }
 
 static void send_jam_replay(song_view* sv) {
-    sv->jam_replay = sv->jam_replay && sv->jam_key != SONG_VIEW_NO_KEY &&
-                     sv->want == WANT_NONE && !going(sv->st.state) &&
-                     !sv->t->jam(sv->t->ctx, sv->jam_voice, sv->jam_note, sv->instr);
+    sv->jam_replay = sv->jam_replay && sv->want == WANT_NONE && !going(sv->st.state) &&
+                     !sv->t->jam(sv->t->ctx, sv->jam_voice, sv->jam_note, sv->jam_instr);
+}
+
+void song_view_sound(song_view* sv, uint32_t voice, uint32_t note, uint32_t instr) {
+    if (sv->jam_off && sv->jam_voice != voice) {
+        (void)sv->t->jam(sv->t->ctx, sv->jam_voice, SONG_T_RELEASE, sv->instr);
+    }
+    sv->jam_off = sv->jam_replay = 0;
+    sv->jam_voice = (uint8_t)voice;
+    sv->jam_note = (uint8_t)note;
+    (void)sv->t->jam(sv->t->ctx, voice, note, instr);
+}
+
+void song_view_sound_again(song_view* sv, uint32_t note, uint32_t instr) {
+    sv->jam_note = (uint8_t)note;
+    sv->jam_instr = (uint16_t)(instr | SONG_T_AGAIN);
+    sv->jam_replay = 1;
+    send_jam_replay(sv);
 }
 
 void song_view_select_instrument(song_view* sv, int32_t instr) {
@@ -231,8 +250,9 @@ void song_view_select_instrument(song_view* sv, int32_t instr) {
     uint8_t to = (uint8_t)(instr < 1 ? 1 : instr > last ? last : instr);
     if (to != sv->instr) {
         sv->instr = to;
-        sv->jam_replay = 1;
-        send_jam_replay(sv);
+        if (sv->jam_key != SONG_VIEW_NO_KEY) {
+            song_view_sound_again(sv, sv->jam_note, to);
+        }
     }
 }
 
@@ -343,14 +363,7 @@ uint32_t song_view_keys(song_view* sv, uint32_t down, uint32_t pressed, uint32_t
             if (n == LIVE_NO_NOTE || n < GT2_NOTE0 || n - GT2_NOTE0 >= GT2_NOTES) {
                 continue;
             }
-            if (sv->jam_off && sv->jam_voice == sv->voice) {
-                sv->jam_off = 0;
-            }
-            send_jam_off(sv);
-            sv->jam_note = (uint8_t)(n - GT2_NOTE0);
-            sv->jam_replay = 0;
-            (void)sv->t->jam(sv->t->ctx, sv->voice, sv->jam_note, sv->instr);
-            sv->jam_voice = sv->voice;
+            song_view_sound(sv, sv->voice, n - GT2_NOTE0, sv->instr);
             sv->jam_key = (uint8_t)k;
             if (!(down & bit)) {
                 sv->jam_key = SONG_VIEW_NO_KEY;

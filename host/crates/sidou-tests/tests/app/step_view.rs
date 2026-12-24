@@ -10,7 +10,7 @@ use sidou_tests::player::{default_options, Player};
 use sidou_tests::song::{SngSpec, Song as Model, REST as R};
 use sidou_tests::transport::Transport;
 
-use crate::song_view::{attr, ch, Song};
+use crate::song_view::{attr, ch, Call, Song};
 use crate::{PANEL_ENC_K2, PANEL_ENC_K3};
 
 pub(crate) fn settle(ui: &mut crate::views::Ui) {
@@ -740,8 +740,7 @@ fn the_keys_above_the_sixteen_steps_audition_and_a_step_key_auditions_its_note()
     assert_eq!(pattern(&s, 0).iter().filter(|r| r[0] == C3).count(), 0);
     let jam: Vec<_> = s.calls();
     assert!(
-        jam.iter()
-            .any(|c| matches!(c, crate::song_view::Call::Jam(0, _, 1))),
+        jam.iter().any(|c| matches!(c, Call::Jam(0, _, 1))),
         "{jam:?}"
     );
     s.calls();
@@ -749,14 +748,94 @@ fn the_keys_above_the_sixteen_steps_audition_and_a_step_key_auditions_its_note()
     let jam = s.calls();
     assert_eq!(
         jam,
-        [crate::song_view::Call::Jam(0, 43, 1)],
+        [Call::Jam(0, 43, 1)],
         "the step's own note, C-3 plus a fifth, at its own instrument"
     );
     release(&mut s);
     s.ui.frame();
+    assert!(s.calls().contains(&Call::Jam(0, 0xff, 1)), "the release");
+}
+
+const STEP_NOTE: u32 = 43;
+const TRIANGLE_SET: u32 = 0x11 << SONG_T_WAVE_SHIFT;
+
+fn holding_the_first_step() -> Song {
+    let mut s = step();
+    s.calls();
+    hold(&mut s, 0);
+    assert_eq!(s.calls(), [Call::Jam(0, STEP_NOTE, 1)]);
+    s
+}
+
+#[test]
+fn a_held_step_plays_again_on_each_new_note_waveform_and_accent() {
+    let again = 1 | SONG_T_AGAIN;
+    let mut s = holding_the_first_step();
+    s.ui.turn(PRESETS, 2);
+    settle(&mut s.ui);
+    assert_eq!(s.calls(), [Call::Jam(0, STEP_NOTE + 2, again)], "the note");
+    s.ui.turn(PANEL_ENC_K4, 1);
+    settle(&mut s.ui);
+    let set = Call::Jam(0, STEP_NOTE + 2, again | TRIANGLE_SET);
+    assert_eq!(s.calls(), [set], "the waveform");
+    s.ui.press(PANEL_BTN_ENV);
+    settle(&mut s.ui);
+    assert_eq!(s.calls(), [set], "the accent");
+    let accent = (SONG_LOCK_ACCENT as u8, 1);
+    assert_eq!(s.f.held_step_locks.last(), Some(&(0, vec![accent])));
+    s.ui.press(PANEL_BTN_LFO);
+    settle(&mut s.ui);
+    assert_eq!(
+        s.calls(),
+        [Call::Jam(0, STEP_NOTE + 2, again)],
+        "LFO clears all but the note"
+    );
+    assert_eq!(s.f.held_step_locks.last(), Some(&(0, vec![])));
+    release(&mut s);
+    assert_eq!(s.calls(), [Call::Jam(0, SONG_T_RELEASE, 1)]);
+}
+
+#[test]
+fn a_held_steps_first_audition_has_its_waveform_set() {
+    let mut s = holding_the_first_step();
+    s.ui.turn(PANEL_ENC_K4, 1);
+    release(&mut s);
+    settle(&mut s.ui);
+    s.calls();
+    hold(&mut s, 0);
+    assert_eq!(s.calls(), [Call::Jam(0, STEP_NOTE, 1 | TRIANGLE_SET)]);
+}
+
+#[test]
+fn a_held_steps_new_note_waits_for_the_player_and_goes_with_the_key() {
+    let mut s = holding_the_first_step();
+    s.f.refuse = true;
+    s.ui.turn(PRESETS, 1);
+    s.ui.turn(PRESETS, 1);
+    s.f.refuse = false;
+    settle(&mut s.ui);
+    let last = Call::Jam(0, STEP_NOTE + 2, 1 | SONG_T_AGAIN);
+    assert_eq!(s.calls().last(), Some(&last), "the last note turned to");
+    s.f.refuse = true;
+    s.ui.turn(PRESETS, 1);
+    release(&mut s);
+    s.f.refuse = false;
+    settle(&mut s.ui);
+    assert_eq!(s.calls(), [Call::Jam(0, SONG_T_RELEASE, 1)]);
+}
+
+#[test]
+fn a_held_step_does_not_play_again_while_the_song_plays() {
+    let mut s = holding_the_first_step();
+    s.f.st.state = SONG_T_PLAYING as u8;
+    settle(&mut s.ui);
+    s.ui.turn(PRESETS, 1);
+    s.ui.press(PANEL_BTN_ENV);
+    settle(&mut s.ui);
+    assert!(s.calls().is_empty());
     assert!(
-        s.calls().contains(&crate::song_view::Call::Jam(0, 0xff, 1)),
-        "the release"
+        s.f.held_step_locks.iter().all(|(_, l)| l.is_empty()),
+        "an accent would sit on the song's own notes"
     );
 }
 

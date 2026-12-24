@@ -13,7 +13,9 @@ All notable changes are documented here. The format follows
   again on the new sound with a fresh attack, on LIVE, in LAB and wherever PRESETS picks the
   sound, and EDIT + PRESETS replays them on the sound it puts back. Until now a preset change
   silenced them. In INSTR, TRACKER with REC on and STEP (keys 17-27), with the song stopped,
-  PRESETS plays the held key again on each instrument it turns to. The idea is dayowe's
+  PRESETS plays the held key again on each instrument it turns to. In STEP, with the song stopped,
+  a held step plays again on each note PRESETS turns to, each waveform K4 turns to and with its
+  ACCENT, and holding a step now sounds its waveform SET and its ACCENT too. The idea is dayowe's
   ([#2](https://github.com/dsablic/sidou/pull/2)).
 
 ### Fixed

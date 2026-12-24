@@ -481,23 +481,23 @@ fn sounding_first_instrument(song: &mut Song) -> Transport {
 }
 
 #[test]
-fn another_instrument_on_a_sounding_voice_drops_the_gate_before_its_attack() {
+fn a_note_played_again_on_a_sounding_voice_drops_the_gate_before_its_attack() {
     let mut song = fixture(true, false, 48);
     let mut transport = sounding_first_instrument(&mut song);
-    assert!(transport.jam(0, 48, 2));
+    assert!(transport.jam(0, 50, 1 | SONG_JAM_AGAIN));
     assert!(
         transport.run_until(100, |t| t.sc.shadow[4] & 1 == 0),
         "the envelope is never let go"
     );
     assert!(transport.run_until(100, |t| t.sc.shadow[4] & 1 != 0));
-    assert_eq!(transport.sc.player.chn[0].instr, 2);
+    assert_eq!(transport.sc.player.chn[0].note, 50);
 }
 
 #[test]
-fn a_release_before_the_other_instruments_attack_cancels_it() {
+fn a_release_before_the_note_played_again_attacks_cancels_it() {
     let mut song = fixture(true, false, 48);
     let mut transport = sounding_first_instrument(&mut song);
-    assert!(transport.jam(0, 48, 2));
+    assert!(transport.jam(0, 48, 2 | SONG_JAM_AGAIN));
     assert!(transport.run_until(100, |t| t.sc.shadow[4] & 1 == 0));
     assert!(transport.jam(0, SONG_JAM_RELEASE, 2));
     assert!(

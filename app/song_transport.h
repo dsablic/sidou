@@ -69,6 +69,9 @@ typedef struct {
 } song_edit_request;
 enum { SONG_EDIT_GUARD_OK, SONG_EDIT_GUARD_SAVING, SONG_EDIT_GUARD_FULL, SONG_EDIT_GUARD_BUSY };
 
+#define SONG_T_AGAIN 0x80u
+#define SONG_T_WAVE_SHIFT 8u
+
 typedef struct {
     int (*play)(void* ctx, uint32_t order_pos);
     int (*stop)(void* ctx);

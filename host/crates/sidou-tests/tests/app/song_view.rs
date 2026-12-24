@@ -756,7 +756,11 @@ fn a_new_instrument_replays_the_held_key_in_instr_tracker_and_step() {
         s.ui.press(PANEL_BTN_OCT_UP);
         s.ui.turn(PANEL_ENC_PRESETS, 2);
         settle(&mut s.ui);
-        assert_eq!(s.calls(), [Call::Jam(0, 57, 3)], "{view}: the same note");
+        assert_eq!(
+            s.calls(),
+            [Call::Jam(0, 57, 3 | SONG_T_AGAIN)],
+            "{view}: the same note"
+        );
         assert_eq!(s.f.cell_writes, written, "{view}: nothing is written");
         s.ui.note_keys(0, 0);
         assert_eq!(s.calls(), [Call::Jam(0, SONG_T_RELEASE, 3)], "{view}");
@@ -775,7 +779,7 @@ fn an_instrument_replay_the_player_cannot_take_yet_follows_with_the_last_one_tur
     assert!(s.calls().is_empty());
     s.f.refuse = false;
     settle(&mut s.ui);
-    assert_eq!(s.calls(), [Call::Jam(0, 57, 3)]);
+    assert_eq!(s.calls(), [Call::Jam(0, 57, 3 | SONG_T_AGAIN)]);
 
     s.f.refuse = true;
     s.ui.turn(PANEL_ENC_PRESETS, 1);

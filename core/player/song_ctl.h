@@ -55,7 +55,7 @@ enum {
 #define SONG_PUNCH_BEAT_MAX 0xffffu
 enum { SONG_STUTTER_OFF, SONG_STUTTER_HOLD, SONG_STUTTER_LEAVING };
 
-#define SONG_HELD_LOCKS (SONG_LOCK_PULSE + 1u)
+#define SONG_HELD_LOCKS (SONG_LOCK_PULSE + 2u)
 
 typedef struct {
     uint8_t kind;
@@ -65,6 +65,7 @@ typedef struct {
         gt2_edit edit;
         gt2_draft draft;
         uint8_t held[3u * SONG_HELD_LOCKS];
+        uint8_t jam_wave;
         struct {
             const void* ptr, *ptr2;
             uint32_t x, y, z;
@@ -138,7 +139,7 @@ typedef struct song_ctl {
     uint8_t taken;
     uint8_t armed, armed_now;
     uint8_t armed_rows, armed_voice, armed_lead;
-    uint8_t jam[GT2_PLAY_CHANNELS][3];
+    uint8_t jam[GT2_PLAY_CHANNELS][4];
     song_lock_set lock_next[GT2_PLAY_CHANNELS][2];
     volatile uint8_t lock_pub[GT2_PLAY_CHANNELS];
     volatile uint8_t row_seq[GT2_PLAY_CHANNELS];
@@ -219,7 +220,7 @@ typedef struct song_ctl {
     uint8_t from_top;
     uint32_t jam_instruments[2];
     uint32_t jam_seq[GT2_PLAY_CHANNELS];
-    uint8_t jam_wait[GT2_PLAY_CHANNELS][3];
+    uint8_t jam_wait[GT2_PLAY_CHANNELS][4];
     uint8_t jam_lo, jam_hi, jam_live, jam_release;
     uint8_t mute_user, mute_sent, digi_hold;
     uint8_t digi_any;
@@ -266,6 +267,8 @@ int song_ctl_mute(song_ctl* sc, uint32_t mask);
 int song_ctl_take(song_ctl* sc, uint32_t mask);
 int song_ctl_jam(song_ctl* sc, uint32_t voice, uint32_t note, uint32_t instr);
 #define SONG_JAM_RELEASE 0xffu
+#define SONG_JAM_AGAIN 0x80u
+#define SONG_JAM_WAVE_SHIFT 8u
 int song_ctl_audition(song_ctl* sc);
 int song_ctl_audition_end(song_ctl* sc);
 uint32_t song_ctl_shown_state(const song_ctl* sc);
