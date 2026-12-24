@@ -717,7 +717,7 @@ LIVE_COLD static void sound_apply(live* l, const uint8_t in[LAB_SOUND_BYTES]) {
     uint8_t layers = mono || in[LAB_SOUND_LAYERS] > LIVE_LAYERS_MAX ? 0u : in[LAB_SOUND_LAYERS];
     layers_apply(l, in);
     if (mono != l->mono_sync || layers != l->layers) {
-        live_all_notes_off(l);
+        li_release_all(l);
         l->mono_sync = mono;
         l->layers = layers;
         li_write_controls(l);
@@ -816,7 +816,14 @@ static uint32_t dice_seed(const live* l) {
 
 #define STEP_END (LIVE_PRESET_SLOTS + LIVE_SOUNDS)
 
-LIVE_COLD void live_preset_step(live* l, int32_t steps, int revert) {
+LIVE_COLD static void replay_held(live* l) {
+    uint32_t heard = l->arp_on ? LIVE_ARP_HELD : (uint32_t)voice_count(l);
+    for (uint32_t i = l->held_n > heard ? l->held_n - heard : 0u; i < l->held_n; i++) {
+        live_note_on(l, l->held[i].note, l->held[i].velocity);
+    }
+}
+
+LIVE_COLD static int preset_step(live* l, int32_t steps, int revert) {
     if (revert) {
         if (l->user_sound) {
             live_sound_apply(l, l->base);
@@ -827,7 +834,7 @@ LIVE_COLD void live_preset_step(live* l, int32_t steps, int revert) {
         } else {
             live_set_preset(l, l->preset);
         }
-        return;
+        return 1;
     }
     uint32_t at = l->user_sound ? LIVE_PRESET_SLOTS - 1u + l->user_sound : l->preset;
     uint32_t to = at;
@@ -843,9 +850,10 @@ LIVE_COLD void live_preset_step(live* l, int32_t steps, int revert) {
         to = n;
     }
     if (to == at) {
-        if (at == LIVE_PRESET_DICE) {
-            live_dice_roll(l, dice_seed(l));
+        if (at != LIVE_PRESET_DICE) {
+            return 0;
         }
+        live_dice_roll(l, dice_seed(l));
     } else if (to < LIVE_PRESET_SLOTS) {
         uint32_t fresh = to == LIVE_PRESET_DICE && !l->edits[to].valid;
         live_recall_preset(l, (uint8_t)to);
@@ -869,7 +877,15 @@ LIVE_COLD void live_preset_step(live* l, int32_t steps, int revert) {
             if (!l->user_sound) {
                 edit_apply(l, &l->edits[l->preset]);
             }
+            return 0;
         }
+    }
+    return 1;
+}
+
+LIVE_COLD void live_preset_step(live* l, int32_t steps, int revert) {
+    if (preset_step(l, steps, revert)) {
+        replay_held(l);
     }
 }
 

@@ -102,6 +102,7 @@ typedef enum {
     LIVE_SLOT_MIX = 4
 } live_slot_field;
 
+#define LIVE_HELD 8u
 #define LIVE_ARP_HELD 8u
 #define LIVE_ARP_RATES 9u
 #define LIVE_ARP_RATE_CLOCK 6u
@@ -245,6 +246,10 @@ typedef struct {
     uint16_t freq_out;
     uint16_t pw_out;
 } live_voice;
+
+typedef struct {
+    uint8_t note, velocity;
+} live_held;
 
 typedef struct {
     uint8_t control, attack_decay, sustain_release;
@@ -395,6 +400,8 @@ typedef struct {
     uint8_t lfo_edit;
     uint8_t vol_out;
     uint8_t level_cut[LIVE_VOICES];
+    live_held held[LIVE_HELD];
+    uint8_t held_n;
 } live;
 
 #define LIVE_PROFILE_NONE 0xffu

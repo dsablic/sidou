@@ -4142,18 +4142,18 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   whole or not at all. A full ring never drops a write (a dropped one could leave a gate stuck or
   the wrong model): the sink commits and waits for the consumer, which on the device sleeps until
   the next interrupt. So the producer must never run with interrupts off once the audio runs.
-- `REG_RING_SIZE` is 1024 entries, 2 bytes each. The worst main-loop pass is 449
-  (`REG_RING_WORST_PASS`): the instrument's 391 on one chip (`REG_RING_LIVE_PASS`), the song's 28
+- `REG_RING_SIZE` is 1024 entries, 2 bytes each. The worst main-loop pass is 485
+  (`REG_RING_WORST_PASS`): the instrument's 427 on one chip (`REG_RING_LIVE_PASS`), the song's 28
   on the other (`REG_RING_SONG_PASS`) and a move of the keys' 30 (`REG_RING_MOVE_PASS`). The
   instrument's: a model change with its reset, gate reset and registers (27), ALGORITHM (1), a
-  preset's registers (25), K1-K3 (9), two catch-up ticks (30), all 27 note keys pressed and
-  released in the pass (27 × 11 = 297) and two character ticks (2). 27 × 11 bounds the keys
+  preset's registers (25) and the held notes it replays (36: three voices, 12 each), K1-K3 (9),
+  two catch-up ticks (30), all 27 note keys pressed and released in the pass (27 × 11 = 297) and two character ticks (2). 27 × 11 bounds the keys
   although a note-on can write 12: the pulse width and the cutoff are stale only after MIDI, a
   preset, a model change or a note of another velocity, and the panel's notes share one velocity.
   The host tests push this pass and check it needs no wait.
 - The rest of the ring is MIDI's: the device's MIDI drain (`platform/fm1/midi.c`,
   `MIDI_DRAIN_RESERVE`) takes a message only while the pass's worst case and the message's own
-  writes still fit, which takes up to 19 program changes between two blocks where the TRS jack
+  writes still fit, which takes up to 18 program changes between two blocks where the TRS jack
   delivers 9. A 512-entry ring would leave room for 2, and a flood would overflow the MIDI ring in
   about 150 ms.
 - Both chips share one ring, so a pass's writes to A and B stay in order. Bit 6 of an entry's
@@ -4336,6 +4336,15 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   past release 6's position, 710 of 977 phases: 32 of the 44 sampled.
 - Gate off and on with no chip cycles between must still latch the attack, and the envelope state
   follows the gate two cycles later, as on the chip (reSIDfp's pipeline).
+
+### Held notes over a preset change
+
+- `live.held` lists the notes held now, oldest first, with their velocities, whoever plays them
+  (panel, MIDI). `live_preset_step` replays it, so every view that turns PRESETS behaves alike. The
+  voices could not serve as the list: a mono preset or a fourth note forgets notes still held.
+- A preset resets the voices, so the replay is a fresh attack. Only as many notes as there are
+  voices are replayed, the newest; the arpeggiator takes the whole list on its one voice.
+- A program change over MIDI does not replay: a sequencer sends its own notes.
 
 ### Profiles and presets
 

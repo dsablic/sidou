@@ -8,6 +8,13 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **Hold a note and turn PRESETS to hear each sound.** Notes held on the keys or over MIDI play
+  again on the new sound with a fresh attack, on LIVE, in LAB and wherever PRESETS picks the
+  sound, and EDIT + PRESETS replays them on the sound it puts back. Until now a preset change
+  silenced them. The idea is dayowe's
+  ([#2](https://github.com/dsablic/sidou/pull/2)).
+
 ## [2.1.2] - 2026-12-23
 
 A save refused because another firmware's data fills the store now says so, on the FM-1 and on the site.

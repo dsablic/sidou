@@ -1622,6 +1622,57 @@ fn chance_dice_and_mutate_on_step_do_what_they_say() {
     }
 }
 
+fn pitches(voices: &[Voice]) -> Vec<u32> {
+    let mut freqs: Vec<u32> = voices.iter().map(|v| v.freq).collect();
+    freqs.sort_unstable();
+    freqs
+}
+
+fn gated_voices(m: &mut Machine, fw: &Firmware) -> Vec<Voice> {
+    (0..3)
+        .map(|v| chip_a_voice(m, fw, v))
+        .filter(|v| v.gate != 0)
+        .collect()
+}
+
+#[test]
+fn turning_presets_replays_a_held_key_and_a_held_midi_note_on_live_and_lab() {
+    const MIDI_NOTE: u8 = 64;
+    const PULSE: u8 = 0x40;
+    let Some(fw) = firmware("the held notes on a preset change") else {
+        return;
+    };
+    for lab in [false, true] {
+        let mut m = booted(&fw);
+        if lab {
+            press(&mut m, ENV);
+            m.run_ms(WIPE_MS);
+            assert_view(&mut m, &fw, "lab_view_view", "ENV opens LAB");
+        }
+        holding(&mut m, A4_KEY, |m| {
+            m.midi(&[0x90, MIDI_NOTE, 100]);
+            m.run_ms(350);
+            let before = gated_voices(m, &fw);
+            assert_eq!(before.len(), 2, "the key and the MIDI note sound");
+            turn(m, PRESETS, 1);
+            m.run_ms(180);
+            let after = gated_voices(m, &fw);
+            assert_eq!(after.len(), 2, "both sound on the new preset, lab {lab}");
+            assert!(
+                after.iter().all(|v| v.control & 0xf0 == PULSE),
+                "PWM BASS took over"
+            );
+            assert_eq!(pitches(&after), pitches(&before));
+            assert!(rms(&record(m, 180)) > AUDIBLE_RMS);
+            m.midi(&[0x80, MIDI_NOTE, 0]);
+            m.run_ms(20);
+            assert_eq!(gated_voices(m, &fw).len(), 1, "the key is still held");
+        });
+        m.run_ms(120);
+        assert!(gated_voices(&mut m, &fw).is_empty());
+    }
+}
+
 #[test]
 fn every_note_key_sounds_its_note_and_lights_while_held() {
     let Some(fw) = firmware("the first-use tests") else {

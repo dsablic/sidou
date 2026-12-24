@@ -745,6 +745,11 @@ fn the_worst_pass_fits_the_ring_without_waiting() {
     let mut direct = DirectSink::new(SID_MODEL_6581);
     unsafe { live_set_preset(&mut *dev.live, 1) };
     unsafe { live_set_preset(&mut *direct.live, 1) };
+    for note in [48, 52, 55] {
+        play_into_both(&mut dev, &mut direct, |l| unsafe {
+            live_note_on(l, note, 100)
+        });
+    }
     dev.block();
     let (mut pd, mut pr) = (panel_box(), panel_box());
 

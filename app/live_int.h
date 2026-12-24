@@ -66,6 +66,7 @@ void li_set_cutoff(live* l, uint16_t value);
 void li_set_resonance(live* l, uint8_t value);
 void li_set_pulse_width(live* l, uint16_t value);
 void li_release(live* l, int v);
+void li_release_all(live* l);
 void li_arp_rewind(live* l);
 void li_arp_sound(live* l);
 void li_arp_resync(live* l);

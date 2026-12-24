@@ -451,7 +451,6 @@ fn presets_are_saw_lead_pwm_bass_sync_lead_and_noise() {
 fn preset_knob_switches_and_loads_the_preset() {
     let mut rig = Rig::new(SID_MODEL_8580);
     rig.knob(LIVE_KNOB_CUTOFF, -5);
-    rig.note_on(60);
     rig.preset_step(1);
     let p = preset(PWM_BASS);
     let l = &*rig.live;
@@ -460,7 +459,6 @@ fn preset_knob_switches_and_loads_the_preset() {
         (l.cutoff, l.resonance, l.pulse_width),
         (p.cutoff, p.resonance, p.pulse_width)
     );
-    assert_eq!(gates(&rig), [false; 3], "switching releases held notes");
     for v in 0..3 {
         assert_eq!(rig.control(v), p.control);
         assert_eq!(rig.reg(v * 7 + 5), p.attack_decay);
@@ -1453,4 +1451,107 @@ fn edit_presets_reverts() {
     rig.preset_step(1);
     rig.preset_step(-1);
     assert_eq!(rig.live.cutoff, 1200);
+}
+
+fn notes_gated(rig: &Rig) -> Vec<u8> {
+    let mut notes: Vec<u8> = (0..3)
+        .filter(|&v| rig.gated(v))
+        .map(|v| rig.live.voice[usize::from(v)].note)
+        .collect();
+    notes.sort_unstable();
+    notes
+}
+
+#[test]
+fn turning_presets_replays_the_held_notes_with_their_own_velocities() {
+    let mut rig = Rig::new(SID_MODEL_6581);
+    unsafe { live_note_on(&mut *rig.live, 60, 40) };
+    unsafe { live_note_on(&mut *rig.live, 67, 90) };
+    rig.note_on(64);
+    rig.note_off(64);
+    let attacks = rig.live.note_ons;
+    rig.preset_step(1);
+    assert_eq!(rig.live.preset, PWM_BASS);
+    assert_eq!(notes_gated(&rig), [60, 67], "a released note stays silent");
+    assert_eq!(rig.live.note_ons, attacks + 2, "a fresh attack each");
+    let velocity = |note| rig.live.voice[usize::from(voice_playing(&rig, note))].velocity;
+    assert_eq!((velocity(60), velocity(67)), (40, 90));
+    rig.note_off(60);
+    rig.note_off(67);
+    assert!(notes_gated(&rig).is_empty());
+    rig.preset_step(1);
+    assert!(notes_gated(&rig).is_empty(), "nothing held, nothing played");
+}
+
+#[test]
+fn a_held_chord_comes_back_after_a_mono_preset() {
+    let mut rig = Rig::new(SID_MODEL_6581);
+    rig.note_on(69);
+    rig.note_on(60);
+    rig.preset_step(i32::from(SYNC_LEAD));
+    assert_eq!(
+        rig.live.voice[0].note, 60,
+        "mono plays the last key pressed"
+    );
+    rig.preset_step(-i32::from(SYNC_LEAD));
+    assert_eq!(notes_gated(&rig), [60, 69]);
+}
+
+#[test]
+fn a_chord_wider_than_the_voices_replays_its_newest_notes_once_each() {
+    let mut rig = Rig::new(SID_MODEL_6581);
+    for note in [60, 64, 67, 71] {
+        rig.note_on(note);
+    }
+    let attacks = rig.live.note_ons;
+    rig.preset_step(1);
+    assert_eq!(notes_gated(&rig), [64, 67, 71]);
+    assert_eq!(rig.live.note_ons, attacks + 3);
+}
+
+#[test]
+fn turning_presets_past_the_end_leaves_the_held_note_alone() {
+    let mut rig = Rig::new(SID_MODEL_6581);
+    rig.note_on(60);
+    let attacks = rig.live.note_ons;
+    rig.preset_step(-1);
+    assert_eq!(rig.live.note_ons, attacks);
+    assert_eq!(notes_gated(&rig), [60]);
+}
+
+#[test]
+fn turning_presets_back_to_an_arpeggio_takes_up_the_held_chord() {
+    let mut rig = Rig::new(SID_MODEL_6581);
+    unsafe { live_arp_set(&mut *rig.live, LIVE_ARP_ON, 1) };
+    rig.note_on(60);
+    rig.note_on(64);
+    rig.preset_step(1);
+    assert_eq!(
+        notes_gated(&rig),
+        [60, 64],
+        "a chord without the arpeggiator"
+    );
+    rig.preset_step(-1);
+    assert_eq!((rig.live.arp_on, rig.live.arp_n), (1, 2));
+    assert_eq!(notes_gated(&rig).len(), 1);
+}
+
+#[test]
+fn putting_a_preset_back_replays_the_held_notes() {
+    let mut rig = Rig::new(SID_MODEL_6581);
+    rig.knob(LIVE_KNOB_CUTOFF, -10);
+    rig.note_on(60);
+    rig.note_on(64);
+    unsafe { live_preset_step(&mut *rig.live, 1, 1) };
+    assert!(!edited(&rig.live));
+    assert_eq!(notes_gated(&rig), [60, 64]);
+}
+
+#[test]
+fn all_notes_off_leaves_nothing_for_presets_to_replay() {
+    let mut rig = Rig::new(SID_MODEL_6581);
+    rig.note_on(60);
+    rig.cc(LIVE_CC_ALL_NOTES_OFF, 0);
+    rig.preset_step(1);
+    assert!(notes_gated(&rig).is_empty());
 }
