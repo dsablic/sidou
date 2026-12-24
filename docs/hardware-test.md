@@ -3795,6 +3795,16 @@ the behaviour is proven in fm1-emu.
   *Emulator:* `emu-gate/tests/song_store.rs::a_held_step_sounds_each_new_note_with_its_attack_even_after_it_died_away`.
 - [ ] **TABLE's ARP helper:** a key held past the end of an arpeggio in HOLD, each turn heard.
 
+## 56. 2.3.0: DICE's drums over the bass
+
+What it decides: that three frames of drum before the bass are the right length by ear.
+
+- [x] **The roll:** SONG, NEW; SEQ to STEP; PRESETS to instrument 02 BASS; V1 BASS+DRUMS, range BASS;
+  EDIT + SCL (`NEW PATTERN`), PLAY. 2026-12-24, main at 8ad3d643: the owner found it sounds OK.
+  *Emulator:* `emu-gate/tests/first_use.rs::a_bass_and_drums_lane_rolls_the_kit_over_the_bass_on_one_voice`,
+  `sidou-tests/tests/app/song_gen_roles.rs::a_drum_over_the_bass_opens_as_the_drum_and_goes_on_as_the_bass_on_its_note`.
+- [ ] **The release package** installed with Felucca's installer; ABOUT says 2.3.0.
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3855,3 +3865,4 @@ the behaviour is proven in fm1-emu.
 | 53 2.1.1: the release package | Pass | 2026-12-05 |
 | 54 2.1.2: the release package | | not run: released on the emulator's tests |
 | 55 2.2.0: the release package | | not run: released on the emulator's tests |
+| 56 2.3.0: DICE's drums over the bass | Pass (the roll) | 2026-12-24, by ear on main's build (FM-1_900); the release package not installed |
