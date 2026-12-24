@@ -65,8 +65,8 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   keys play the draft before you save it. MUTATE, DICE (density, range, scale, rhythm and a root
   for each lane) and a filter sweep write patterns in STEP and TRACKER; a lane given the ARP role
   rolls chords (shared wavetable chord programs, C64 style), an ACID lane a bassline with
-  slides and accents, and a BASS+DRUMS lane the kit's kick
-  and snare time-shared with a bass on one voice. STEP's GROOVE page, the page after the
+  slides and accents, and a BASS+DRUMS lane a kick and snare that each
+  turn into the bass, on one voice. STEP's GROOVE page, the page after the
   pattern's last, has a knob each and no held keys: SWING shuffles the song's eighths or
   sixteenths, whichever it plays (light, shuffle or hard, heard as you turn), as GoatTracker's
   funktempo, so it swings the same in GoatTracker, a lane's HITS and ROTATE

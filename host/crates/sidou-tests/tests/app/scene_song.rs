@@ -221,6 +221,24 @@ fn a_bass_and_drums_voice_is_the_kits_drums_and_the_bass() {
 }
 
 #[test]
+fn a_drum_over_the_bass_is_heard_as_both() {
+    let mut song = crate::song_gen_roles::diced_bass_and_drums();
+    let sc = playing(&mut song);
+    let mut e = Ears::new();
+    let (kick, snare) = (
+        crate::song_gen_roles::KICK_OVER_LEAD,
+        crate::song_gen_roles::SNARE_OVER_LEAD,
+    );
+    e.feed(&sc, &row_call(0, 0, [Some((36, kick)), None, None]));
+    e.feed(&sc, &row_call(1, 1, [Some((24, snare)), None, None]));
+    let out = e.frame();
+    for (b, hit) in out.beat.iter().zip([SCENE_RMR_KICK, SCENE_RMR_SNARE]) {
+        assert_eq!(b.hits, hit as u8);
+        assert_ne!(b.bass, SCENE_RMR_BASS_NONE as u8, "the bass under it");
+    }
+}
+
+#[test]
 fn an_acid_voice_is_the_bass_and_no_other_is() {
     let mut song = crate::song_gen_roles::song(true, 0);
     let mut v = song_scene {

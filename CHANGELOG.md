@@ -8,6 +8,14 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- **DICE's BASS+DRUMS lane keeps its bass under the drums.** Each strong beat is now one instrument
+  that opens as the kick or the snare for three frames and goes on as the lane's bass, on the root
+  under a kick and on a note of the scale under a snare, where the drum used to cut the bass off.
+  The first roll writes the two instruments (`KICK+BASS`, `SNR+BASS`) and later rolls use them;
+  with no room for them DICE says `PLAIN KIT` and rolls as before. They are plain GoatTracker
+  instruments, and RED MOON RITE hears both the hit and the bass.
+
 ## [2.2.0] - 2026-12-24
 
 Hold a note and hear each edit: presets, instruments, the ARP helper and a held step's note, waveform and accent.

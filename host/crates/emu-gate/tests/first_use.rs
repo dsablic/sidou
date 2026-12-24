@@ -1351,7 +1351,7 @@ fn tracker_dices_the_shown_voice_on_its_root_and_sweeps_its_filter() {
 }
 
 #[test]
-fn a_bass_and_drums_lane_rolls_the_kit_and_the_bass_time_shared() {
+fn a_bass_and_drums_lane_rolls_the_kit_over_the_bass_on_one_voice() {
     let Some(fw) = firmware("the first-use tests") else {
         return;
     };
@@ -1389,14 +1389,20 @@ fn a_bass_and_drums_lane_rolls_the_kit_and_the_bass_time_shared() {
     step_settled(&mut m, &fw);
     let s = song(&mut m, &fw);
     let p = s.pattern(0).unwrap();
+    let over = |drum| unsafe { gt2_kit_over_find(s.ptr(), drum, 1) } as u8;
+    let (kick, snare) = (over(GT2_KIT_KICK), over(GT2_KIT_SNARE));
+    assert!(kick != 0 && snare != 0, "the pair is in the song");
     let mut bass = 0;
     for (row, c) in p.iter().enumerate().take(p.len() - 1) {
         match row % 8 {
-            0 => assert_eq!(c[..2], [GT2_FIRSTNOTE as u8 + 36, 3], "row {row}: the kick"),
-            4 => assert_eq!(
+            0 => assert_eq!(
                 c[..2],
-                [GT2_FIRSTNOTE as u8 + 36, 4],
-                "row {row}: the snare"
+                [GT2_FIRSTNOTE as u8 + 36, kick],
+                "row {row}: the kick"
+            ),
+            4 => assert!(
+                is_note(c[0]) && c[1] == snare,
+                "row {row}: the snare: {c:02x?}"
             ),
             _ if is_note(c[0]) => {
                 assert_eq!(c[1], 1, "row {row}: the lane's instrument");
@@ -1406,7 +1412,13 @@ fn a_bass_and_drums_lane_rolls_the_kit_and_the_bass_time_shared() {
         }
     }
     assert!(bass > 4, "the bass between: {bass}");
-    assert_eq!(s.raw().ltable, waves, "no table writes");
+    let t = GT2_WTBL as usize;
+    let used = waves[t].iter().rposition(|&b| b != 0).unwrap() + 1;
+    assert_eq!(
+        s.raw().ltable[t][..used],
+        waves[t][..used],
+        "the song's own rows stay"
+    );
 }
 
 #[test]

@@ -622,7 +622,11 @@ void lab_song_words(uint32_t notes, int dropped, char* out, uint32_t max) {
 }
 
 uint32_t lab_song_free(const gt2_song* s) {
-    for (uint32_t i = 0u; i < GT2_MAX_INSTR; i++) {
+    return lab_song_free_after(s, 0u);
+}
+
+uint32_t lab_song_free_after(const gt2_song* s, uint32_t instr) {
+    for (uint32_t i = instr; i < GT2_MAX_INSTR; i++) {
         uint32_t any = 0u;
         for (uint32_t k = 0u; k < GT2_INSTR_BYTES; k++)
             any |= s->instr[i][k];

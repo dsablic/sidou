@@ -3624,11 +3624,22 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   programs (MAJ, MIN, SUS4, dominant seventh), a chord whose tones are in the lane's scale, the
   seed's pick. The missing programs are written first, once, after the table's last row, through the
   batch writer (TABLE FULL with nothing written when there is no room).
-- On a BASS+DRUMS lane: the kit's kick and snare (from `gt2_kit.h`) on the rhythm's strong rows and
-  the lane's instrument (the bass) between. STRAIGHT and OFFBEAT have a backbeat, 3-3-2 the
+- On a BASS+DRUMS lane: a kick and a snare on the rhythm's strong rows, each going on as the lane's
+  instrument (the bass), and the bass between. STRAIGHT and OFFBEAT have a backbeat, 3-3-2 the
   tresillo's kicks, FOUR a kick on every beat, BROKEN a breakbeat. The kit is found by its bytes, NO
   DRUM KIT without it. The role is kept in the SCNE chunk, which firmware without roles reads as
   written.
+- A drum over the bass (`gt2_kit_over`, `core/song/gt2_kit.c`) is a plain GoatTracker instrument:
+  three wavetable rows of the drum at absolute notes (`GT2_KIT_OVER_FRAMES`), then a jump into the
+  bass's own program, so a waveform edit to the bass reaches its drums. Three frames leave half of a
+  tempo 6 row to the bass. The rest of the head is the bass's, with two changes: the first frame is
+  the test bit, as the kit's, so the drum never sounds the last note's pitch, and an attack
+  over 1 is 1, or a pad's drums would be silent. The snare opens on a triangle and not the kit's
+  pulse, which a bass without a pulse table would leave silent.
+- The pair is found by its bytes, not its name, so it survives a rename and a save, and a lane set to
+  one of the pair rolls on the bass under it, not on a drum over a drum. Both instruments go
+  through the batch writer in one batch or not at all; with no room the roll uses the plain kit
+  (PLAIN KIT) because a full song rolled before the pair existed.
 - On an ACID lane (1.8): the notes as on a melodic lane, and on each a SLIDE lock
   (`ACID_SLIDE_PERCENT`, 30, only when the next row is a hit: a slide into a rest glides nowhere)
   and an ACCENT lock (`ACID_ACCENT_PERCENT`, 35), each from its own hash of the row's, so they do
@@ -7076,8 +7087,8 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   first, at absolute notes $D4, $DC and $DF). Under KEYS A the keys' voices count as muted. With
   no song the instrument plays: a noise voice's note-ons are the drums, the lowest held note the
   bass, the others the arp, and a free clock makes a row every `SCENE_SONG_FREE_FRAMES` frames.
-- A BASS+DRUMS voice (DICE's time-shared kit and bass) gives its kit's kick and snare as drums and
-  its other notes as the bass; an older SIDOU reads the role as none of its own, so the voice
+- A BASS+DRUMS voice gives its kit's kick and snare as drums, DICE's drums over the bass as the drum
+  and the bass at once, and its other notes as the bass; an older SIDOU reads the role as none of its own, so the voice
   plays no part. An SCNE chunk without the drum table reads as no drums. An ACID voice (1.8) is
   the bass.
 

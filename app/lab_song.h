@@ -65,6 +65,7 @@ void lab_song_name(const gt2_song* s, uint32_t instr, char out[LAB_SOUND_NAME + 
 void lab_song_words(uint32_t notes, int dropped, char* out, uint32_t max);
 
 uint32_t lab_song_free(const gt2_song* s);
+uint32_t lab_song_free_after(const gt2_song* s, uint32_t instr);
 uint32_t lab_song_table_end(const gt2_song* s, uint32_t t);
 int lab_song_shared(const gt2_song* s, uint32_t instr, uint32_t t, uint32_t first, uint32_t n);
 

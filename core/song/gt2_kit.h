@@ -29,6 +29,16 @@ extern const uint8_t gt2_kit_pulse[2][GT2_KIT_PULSE_ROWS];
 
 uint32_t gt2_kit_find(const gt2_song* s, uint32_t drum);
 
+#define GT2_KIT_OVER_FRAMES 3u
+#define GT2_KIT_OVER_ROWS (GT2_KIT_OVER_FRAMES + 1u)
+#define GT2_KIT_OVER_DRUMS 2u
+int gt2_kit_over(const gt2_song* s, uint32_t drum, uint32_t bass, uint32_t wave,
+                 uint8_t left[GT2_KIT_OVER_ROWS], uint8_t right[GT2_KIT_OVER_ROWS],
+                 uint8_t instr[GT2_INSTR_BYTES]);
+uint32_t gt2_kit_over_drum(const gt2_song* s, uint32_t instr);
+uint32_t gt2_kit_over_bass(const gt2_song* s, uint32_t instr);
+uint32_t gt2_kit_over_find(const gt2_song* s, uint32_t drum, uint32_t bass);
+
 #ifdef __cplusplus
 }
 #endif
