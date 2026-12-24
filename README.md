@@ -221,7 +221,7 @@ On LIVE:
 | K1, K2 | cutoff, resonance |
 | K3 | the sound's own control: pulse width, decay or sync ratio |
 | K4 | release |
-| PRESETS | the preset (DICE after the fourth) |
+| PRESETS | the preset (DICE after the fourth); held notes play again on it |
 | SELECT / ALGORITHM | the knob page (TONE, DIST, MOD, FX) / the chip profile (the 6581s and the 8580) or the effect's algorithm |
 | EDIT held + K1 to K4 | the selected effect slot's amount, A, B and mix |
 | SCL | the next effect slot (a popup names it and its effect where the slot is not on screen) |

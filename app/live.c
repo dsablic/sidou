@@ -628,6 +628,33 @@ static int free_voice(live* l) {
 static void arp_note_on(live* l, uint8_t note, uint8_t velocity);
 static void arp_note_off(live* l, uint8_t note);
 
+static void held_drop(live* l, uint32_t at) {
+    l->held_n--;
+    for (uint32_t i = at; i < l->held_n; i++) {
+        l->held[i] = l->held[i + 1u];
+    }
+}
+
+static uint32_t held_at(const live* l, uint8_t note) {
+    uint32_t i = 0;
+    while (i < l->held_n && l->held[i].note != note) {
+        i++;
+    }
+    return i;
+}
+
+static void held_add(live* l, uint8_t note, uint8_t velocity) {
+    uint32_t at = held_at(l, note);
+    if (at == LIVE_HELD) {
+        held_drop(l, 0);
+        at--;
+    }
+    if (at == l->held_n) {
+        l->held_n++;
+    }
+    l->held[at] = (live_held){note, velocity};
+}
+
 void live_note_on(live* l, uint8_t note, uint8_t velocity) {
     if (note > 127) {
         return;
@@ -636,8 +663,10 @@ void live_note_on(live* l, uint8_t note, uint8_t velocity) {
         live_note_off(l, note);
         return;
     }
+    velocity = velocity > 127 ? 127 : velocity;
+    held_add(l, note, velocity);
     if (l->arp_on) {
-        arp_note_on(l, note, velocity > 127 ? 127 : velocity);
+        arp_note_on(l, note, velocity);
         return;
     }
     int v = -1;
@@ -649,7 +678,7 @@ void live_note_on(live* l, uint8_t note, uint8_t velocity) {
     if (v < 0) {
         v = free_voice(l);
     }
-    start_voice(l, v, note, velocity > 127 ? 127 : velocity);
+    start_voice(l, v, note, velocity);
     l->note_ons++;
 }
 
@@ -666,6 +695,10 @@ void li_release(live* l, int v) {
 }
 
 void live_note_off(live* l, uint8_t note) {
+    uint32_t at = held_at(l, note);
+    if (at < l->held_n) {
+        held_drop(l, at);
+    }
     if (l->arp_on) {
         arp_note_off(l, note);
         return;
@@ -677,7 +710,7 @@ void live_note_off(live* l, uint8_t note) {
     }
 }
 
-void live_all_notes_off(live* l) {
+void li_release_all(live* l) {
     for (int v = 0; v < LIVE_VOICES; ++v) {
         if (l->voice[v].gate) {
             li_release(l, v);
@@ -685,6 +718,11 @@ void live_all_notes_off(live* l) {
     }
     l->arp_n = 0;
     l->arp_voice = LIVE_ARP_NO_VOICE;
+}
+
+void live_all_notes_off(live* l) {
+    li_release_all(l);
+    l->held_n = 0;
 }
 
 const uint8_t live_arp_steps[LIVE_ARP_RATES] = {1, 2, 3, 4, 6, 8, 3, 6, 12};
