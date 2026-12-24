@@ -28,6 +28,7 @@ _Static_assert(FL_DATA_LO == STORE_LO && FL_DATA_HI == STORE_HI,
 
 #define MIDI_ENTRY_WRITES (3u * 25u + LIVE_VOICES)
 #define MIDI_LOST_WRITES LIVE_VOICES
+#define ASID_EVENTS_MAX ((ASID_OUT_MESSAGE_MAX + 2u) / 3u)
 #define MIDI_LINK_CLOCK_GUARD (2u * AUDIO_SAMPLE_RATE / 1000u)
 #define MIDI_DRAIN_RESERVE (MIDI_ENTRY_WRITES + MIDI_LOST_WRITES + REG_RING_WORST_PASS)
 _Static_assert(MIDI_DRAIN_RESERVE < REG_RING_SIZE, "the ring leaves MIDI no room");
@@ -312,6 +313,41 @@ int32_t midi_link_steps(uint32_t enc) {
     return link_steps(&live_link, enc);
 }
 
+static void sysex_out(uint8_t* f, uint32_t n) {
+    f[n] = f[n + 1u] = 0;
+    for (uint32_t i = 0; i < n; i += 3u) {
+        uint32_t cin = i + 3u >= n ? 4u + n - i : 4u;
+        midi_out_event(cin | (uint32_t)f[i] << 8 | (uint32_t)f[i + 1u] << 16 |
+                       (uint32_t)f[i + 2u] << 24);
+    }
+    if (n) {
+        sidou_outstanding = 1;
+    }
+}
+
+static int sysex_under_way(void) {
+    return sidou_sysex.tx_active || sx_busy || so_w != so_r;
+}
+
+void midi_asid_run(void) {
+    int up = usb_midi_out_ready();
+    int playing = syncing.asid_out && audio_song_playing();
+    audio_asid_on = (uint8_t)(up && syncing.asid_out);
+    if (!up) {
+        asid_out_unplugged(&audio_asid);
+        return;
+    }
+    if (sysex_under_way()) {
+        return;
+    }
+    uint8_t msg[ASID_OUT_MESSAGE_MAX + 2u];
+    uint32_t n;
+    while (midi_out_room() >= ASID_EVENTS_MAX + MIDI_SYNC_OUT_MAX &&
+           (n = asid_out_message(&audio_asid, playing, msg)) != 0u) {
+        sysex_out(msg, n);
+    }
+}
+
 void midi_link_run(const grid* g, uint32_t now_ms) {
     if (!midi_usb_live()) {
         link_drop(&live_link);
@@ -323,15 +359,7 @@ void midi_link_run(const grid* g, uint32_t now_ms) {
                midi_sync_out_soon(&syncing, fm1_ticks(), MIDI_LINK_CLOCK_GUARD);
     uint8_t f[LINK_FRAME_MAX + 2u];
     uint32_t n = link_poll(&live_link, g, now_ms, used < MQ ? MQ - used : 0u, busy, f);
-    f[n] = f[n + 1u] = 0;
-    for (uint32_t i = 0; i < n; i += 3u) {
-        uint32_t cin = i + 3u >= n ? 4u + n - i : 4u;
-        midi_out_event(cin | (uint32_t)f[i] << 8 | (uint32_t)f[i + 1u] << 16 |
-                       (uint32_t)f[i + 2u] << 24);
-    }
-    if (n) {
-        sidou_outstanding = 1;
-    }
+    sysex_out(f, n);
     midi_link_active = (uint8_t)(live_link.on | live_link.want);
 }
 

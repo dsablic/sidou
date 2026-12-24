@@ -8,6 +8,19 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+Songs on a real SID: ASID out over USB.
+
+### Added
+- **ASID OUT, on the MIDI page.** While a song plays, SIDOU sends its SID registers over USB as ASID,
+  the SysEx messages Elektron made for the SidStation, so a box with a real SID plays the song: its
+  mutes, locks, queued entries and the SLAM, DIVE and STUTTER pads included. SIDOU sounds the same with it on or
+  off. OFF at power-on. Tested against the specification and in the emulator, not yet with a real
+  box.
+
+### Changed
+- **The FM-1's board support (felucca-bsp) is brought up to `c29b1693`:** two fixes for USB devices
+  that did not connect to the FM-1's own port, and a new key scan. fm1-emu is at 0.6.1.
+
 ## [2.3.0] - 2026-12-24
 
 DICE's kick and snare go on as the bass, on one voice.

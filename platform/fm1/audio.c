@@ -75,6 +75,8 @@ _Static_assert(sizeof player_isr.psid <= sizeof player_isr.song,
 #define song_shapes (player_isr.song.shapes)
 #define tune_ctl (player_isr.psid.ctl)
 __asm__(".set song_transport, player_isr");
+asid_out audio_asid __attribute__((section(".pool")));
+volatile uint8_t audio_asid_on;
 static volatile uint8_t player_want = AUDIO_SONG;
 static volatile uint8_t player_now = AUDIO_SONG;
 static scope tap;
@@ -133,6 +135,10 @@ sid* audio_boot_scratch(void) {
 
 void audio_player(uint32_t player) {
     player_want = (uint8_t)player;
+}
+
+int audio_song_playing(void) {
+    return player_want == AUDIO_SONG && player_now == AUDIO_SONG && song_transport.isr_playing;
 }
 
 uint32_t audio_player_now(void) {
@@ -315,24 +321,9 @@ static void render_part(sid* a, int16_t* s, uint32_t n, int tapped) {
 }
 
 __attribute__((minsize)) static void psid_rewrite(sid* to, const sid* from) {
-    uint8_t r[25];
-    for (uint32_t v = 0; v < 3u; v++) {
-        const sid_osc* o = &from->osc[v];
-        const sid_env* e = &from->env[v];
-        uint8_t* q = &r[7u * v];
-        q[0] = (uint8_t)o->freq;
-        q[1] = (uint8_t)(o->freq >> 8);
-        q[2] = (uint8_t)o->pw;
-        q[3] = (uint8_t)(o->pw >> 8);
-        q[4] = o->control;
-        q[5] = (uint8_t)(e->attack << 4 | e->decay);
-        q[6] = (uint8_t)((e->sustain & 0xf0u) | e->release);
-    }
-    r[21] = (uint8_t)(from->fc & 7u);
-    r[22] = (uint8_t)(from->fc >> 3);
-    r[23] = (uint8_t)(from->res << 4 | from->routing);
-    r[24] = from->mode_vol;
-    for (uint32_t i = 0; i < 25u; i++) {
+    uint8_t r[SID_REGISTERS];
+    SIDOU_FAR(sid_registers)(from, r);
+    for (uint32_t i = 0; i < SID_REGISTERS; i++) {
         sid_write(to, (uint8_t)i, r[i]);
     }
 }
@@ -347,13 +338,20 @@ __attribute__((minsize)) static void psid_swapped(void* ctx, uint32_t chip, sid*
     psid_rewrite(s, was);
 }
 
+__attribute__((noinline)) static void song_frame(const sid* a) {
+    song_ctl_call(&song_transport);
+    if (audio_asid_on && song_transport.isr_playing) {
+        asid_out_take(&audio_asid, a);
+    }
+}
+
 static void render_a(sid* a, int16_t* s, int tapped) {
     uint32_t at = song_ctl_due(&song_transport, AUDIO_HALF_FRAMES);
     if (at < AUDIO_HALF_FRAMES) {
         if (at > 0u) {
             render_part(a, s, at, tapped);
         }
-        SIDOU_FAR(song_ctl_call)(&song_transport);
+        SIDOU_FAR(song_frame)(a);
         render_part(a, s + at, AUDIO_HALF_FRAMES - at, tapped);
     } else {
         render_part(a, s, AUDIO_HALF_FRAMES, tapped);

@@ -3805,6 +3805,17 @@ What it decides: that three frames of drum before the bass are the right length 
   `sidou-tests/tests/app/song_gen_roles.rs::a_drum_over_the_bass_opens_as_the_drum_and_goes_on_as_the_bass_on_its_note`.
 - [ ] **The release package** installed with Felucca's installer; ABOUT says 2.3.0.
 
+## 57. ASID out
+
+Needs a box with a real SID that takes ASID over USB MIDI, or a DIN one behind a computer.
+
+- [ ] **A song on the box:** ASID OUT at ON on the MIDI page, PLAY: the box plays the song in time with
+  SIDOU, and goes silent on stop.
+- [ ] **Mute and queue:** a muted voice is silent on the box, and a queued entry lands with SIDOU's.
+- [ ] **Without a computer:** USB KEYBOARD at KEYBOARD and the USB box on the FM-1's port: the same.
+
+*Emulator:* `emu-gate/tests/usb.rs`, the three `asid_out_*` tests.
+
 ## Result
 
 | Section | Pass / fail | Notes |

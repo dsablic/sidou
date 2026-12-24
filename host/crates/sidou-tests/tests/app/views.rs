@@ -1819,7 +1819,7 @@ fn in_whole_a_the_midi_page_names_the_one_sound_of_chip_as_three_voices_and_a_tu
         usize::from(ui.v.midi.cursor),
         VIEWS_MIDI_WHOLE_ITEMS as usize - 1
     );
-    assert!(midi_line(&mut ui, 11).starts_with("CLOCK OUT"));
+    assert!(midi_line(&mut ui, 12).starts_with("ASID OUT"));
     ui.turn(PANEL_ENC_SELECT, -99);
     ui.turn(PANEL_ENC_ALGORITHM, 1);
     assert_eq!(route.setup.mode, MIDI_MODE_WHOLE_B as u8);
@@ -1906,4 +1906,15 @@ fn the_midi_pages_clock_items_set_the_clock() {
     ui.popup_gone();
     ui.frame();
     assert!(midi_line(&mut ui, 10).trim_end().ends_with("ON"));
+    ui.turn(PANEL_ENC_SELECT, 1);
+    ui.frame();
+    let row = midi_line(&mut ui, 11);
+    assert!(row.starts_with("ASID OUT") && row.trim_end().ends_with("OFF"));
+    ui.turn(PANEL_ENC_ALGORITHM, 1);
+    assert_eq!(sync.asid_out, 1);
+    ui.popup_gone();
+    ui.frame();
+    assert!(midi_line(&mut ui, 11).trim_end().ends_with("ON"));
+    ui.turn(PANEL_ENC_ALGORITHM, -1);
+    assert_eq!((sync.asid_out, sync.clock_out), (0, 1));
 }

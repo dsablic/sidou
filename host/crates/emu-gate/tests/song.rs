@@ -1383,14 +1383,15 @@ fn the_players_worst_block_fits_its_budget() {
         }
     }
     let row_delta = row_delta_apply_cost(&build);
-    let charged = worst.0 + row_delta;
+    let call = worst.0 + row_delta;
+    let charged = call + ASID_TAP_WORST;
     let per_sample = charged as f64 / HALF_FRAMES as f64;
     let headroom = AUDIO_TARGET
         - (SID_WORST_BLOCK_TWO_CHIPS + TAP_PER_SAMPLE + ISR_OVERHEAD)
         - SLOTS_SWITCH_WORST
         - per_sample;
     println!(
-        "the player's worst block: {} + {row_delta} isolated row-apply instructions = {charged} \
+        "the player's worst block: {} + {row_delta} isolated row-apply + {} ASID OUT instructions = {charged} \
          instructions ({per_sample:.1} a sample, budget \
          {PLAYER_WORST_BLOCK}) in {}; a block of 8 edits and no call {worst_edits_without_a_call}, a call at most \
          {worst_call_beyond_the_edits} besides; over {} runs of {} songs; the main loop's sending of 8 edits at \
@@ -1399,6 +1400,7 @@ fn the_players_worst_block_fits_its_budget() {
          the tap, the ISR and the slots' worst switching block ({SLOTS_SWITCH_WORST}): \
          {headroom:.1} instructions a sample left of {AUDIO_TARGET}",
         worst.0,
+        ASID_TAP_WORST,
         worst.1,
         runs,
         songs.len()
@@ -1409,8 +1411,8 @@ fn the_players_worst_block_fits_its_budget() {
         worst.1
     );
     assert!(
-        u64::from(SONG_FF_CALLS) * charged <= u64::from(SONG_SLICE_INSTRUCTIONS),
-        "{SONG_FF_CALLS} calls of {worst_call_beyond_the_edits} are over the slice of {SONG_SLICE_INSTRUCTIONS}"
+        u64::from(SONG_FF_CALLS) * call <= u64::from(SONG_SLICE_INSTRUCTIONS),
+        "{SONG_FF_CALLS} calls of {call} are over the slice of {SONG_SLICE_INSTRUCTIONS}"
     );
 }
 

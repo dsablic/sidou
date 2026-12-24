@@ -1674,7 +1674,7 @@ transport requests during a load are not queued for the new song. An out-of-rang
 program keeps the current song. Unsaved changes refuse MIDI recall with
 **SAVE YOUR SONG FIRST**; save or discard them through SONG before recalling.
 The loaded song restores its MIDI mode/options and rows per beat. A file without
-a MIDI chunk retains the current MIDI setup; CLOCK and CLOCK OUT remain global.
+a MIDI chunk retains the current MIDI setup; CLOCK, CLOCK OUT and ASID OUT remain global.
 Recall is limited to programs 0..127 and does not queue behind an active file
 operation. A new program can replace a pending directory lookup before loading
 starts.
@@ -1814,8 +1814,8 @@ releases what MIDI was playing. The page's setup stays in RAM and is not include
 settings, except WHEEL, which is kept with them; a song carries its own mode in its `MIDI` chunk.
 
 MIDI follows STATUS in the large main menu. The options page shows six rows at 2×, like the
-main menu; its title bar says which of the eleven items is selected (twelve in WHOLE A), and it
-scrolls to CLOCK and CLOCK OUT. In MULTI the four CH rows take the places of OPTION, CHORD 2,
+main menu; its title bar says which of the twelve items is selected (thirteen in WHOLE A), and it
+scrolls to CLOCK, CLOCK OUT and ASID OUT. In MULTI the four CH rows take the places of OPTION, CHORD 2,
 CHORD 3 and ARP RATE (WHOLE A's), so the page shows which channel plays which sound; in WHOLE A
 one CH row, N's sound, follows CHANNEL. It opens in a cut, the title bar and the help first and then its lines two a frame
 (four frames, 0.16 s: a frame of it stays within the page's `ui_poll` bound). Turning ALGORITHM
@@ -1835,6 +1835,7 @@ and its value in the large value popup; closing it restores the page underneath.
 | WHEEL | VIBRATO (default), PULSE, CUTOFF | what the mod wheel (CC 1) moves: the vibrato depth (adds), the pulse width (sets it) or the cutoff (opens the filter); the same setting as NRPN 6/2, kept across power cycles with the other settings; a new target starts the wheel at 0 |
 | CLOCK | AUTO (default), FOLLOW, OFF | AUTO: the song follows a MIDI clock and transport while one arrives, and carries on at the last tempo when it stops; FOLLOW: the same, but the song stops with the clock; OFF: the song on its own frames, MIDI's start and stop ignored |
 | CLOCK OUT | OFF (default), ON | the song's clock out over USB, 24 a beat, with start, stop and continue, while no clock comes in |
+| ASID OUT | OFF (at power-on), ON | the playing song's SID registers out over USB as ASID, for a box with a real SID ([midi.md](midi.md), ASID out) |
 
 In MULTI and both WHOLE modes chip A belongs to MIDI, song or not, so the keys play
 chip B as they do [while a song plays](#which-chip-the-keys-play). MULTI's three parts sound on

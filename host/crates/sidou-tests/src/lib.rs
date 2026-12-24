@@ -8,6 +8,7 @@ pub const DEVICE_SAMPLE_RATE: u32 = 44_118;
 pub const PAL_CYCLES_PER_FRAME: u32 = 19_705;
 
 pub mod alignment;
+pub mod asid;
 pub mod band_energy;
 pub mod bitmap_codec;
 pub mod ble_adverts;

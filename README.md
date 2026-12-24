@@ -140,6 +140,10 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   page turns any GoatTracker 2 `.sng`, from a file or read straight from the connected FM-1 (the
   current song, or one stored on it), into a `.mid`, a MIDI channel a SID voice, with the notes where
   GoatTracker's player puts them, wavetable arpeggios included.
+- **Your songs on a real SID (ASID).** ASID OUT on the MIDI page sends a playing song's SID registers
+  over USB, frame by frame, for a box with a real chip that takes ASID; a computer passes them on.
+  Tested against the ASID specification and in the emulator, not yet with a real box
+  ([midi.md](docs/reference/midi.md#asid-out)).
 - **Play from MIDI.** Notes on every channel, CCs for the main controls, program change for
   presets, USER sounds and songs, and an NRPN for every LAB card, so a DAW can automate each
   ([midi.md](docs/reference/midi.md)). The wheel and aftertouch add vibrato.

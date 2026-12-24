@@ -369,6 +369,27 @@ FOLLOW, OFF; AUTO at power-on) and CLOCK OUT (OFF at power-on) set it
   wait for room rather than being dropped. A clock that comes in is never sent back: while one
   is followed, nothing goes out.
 
+## ASID out
+
+With ASID OUT on (the MIDI page; OFF at power-on), a playing song's SID registers also go out over
+USB as [ASID](https://github.com/thomasj/asid-protocol), the SysEx messages Elektron made for the
+SidStation, so a box with a real SID plays the song. SIDOU sounds as before; MASTER turns it down.
+
+- **Messages:** start (`F0 2D 4C F7`) and all 25 registers when the song starts; after each player
+  call, the registers that changed (`F0 2D 4E`, four mask bytes, four bytes of high bits, the
+  values, `F7`; 37 bytes at most), and nothing when none did; all 25 again every 64 calls,
+  for a listener that came late; at the end the gates off and the volume 0, then stop
+  (`F0 2D 4D F7`).
+- **What goes out** is what chip A holds: the song with its mutes, locks, SLAM, DIVE and STUTTER, and a
+  voice the keys or MIDI took from it, once a call. The MUTE pad, the digi drums, chip B and the
+  effects are not registers of chip A and do not go out; neither do `.sid` tunes, nor LIVE and LAB
+  with the song stopped.
+- **Where:** USB only (the TRS jack is MIDI IN only). A computer passes it on to the box, a DIN one
+  too. With USB KEYBOARD at KEYBOARD it goes to the USB MIDI device on the FM-1's port.
+- **Room:** a message is queued whole or not at all, never inside a SysEx reply, and waits for one to
+  end. A frame that found no room is skipped, and the next one carries what it missed. DIN MIDI
+  carries about 75 frames a second, so a multispeed song needs a USB box.
+
 ## SysEx
 
 [SysEx protocol, version 1](sysex.md) specifies framing, packing, payload fields,

@@ -15,6 +15,7 @@ pub const ISR_OVERHEAD: f64 = 100.0;
 pub const TWO_CHIPS_PLUS_EFFECTS: f64 = 2300.0;
 
 pub const PLAYER_WORST_BLOCK: f64 = 60.0;
+pub const ASID_TAP_WORST: u64 = 200;
 pub const CPU6502_INSTR_PER_CYCLE: f64 = 9.33;
 
 pub const SHADOW_FRAME_MEAN: f64 = 49_250.0;

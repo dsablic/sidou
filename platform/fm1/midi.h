@@ -25,6 +25,7 @@ void midi_usb_isr(uint32_t now_ms);
 void midi_uart_isr(void);
 int midi_drain(void);
 void midi_send(void);
+void midi_asid_run(void);
 void midi_ble_dropped(void);
 void midi_ble_in(void);
 void midi_service(uint32_t now_ms);
