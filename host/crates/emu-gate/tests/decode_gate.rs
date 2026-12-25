@@ -45,12 +45,15 @@ fn every_instruction_of_the_image_decodes() {
     let mut ends: Vec<u64> = Vec::new();
     let mut funcs: Vec<(u64, u64, String)> = Vec::new();
     let mut labels: Vec<(u64, String)> = Vec::new();
+    let mut constants: Vec<(u64, u64)> = Vec::new();
     for s in file.symbols() {
         let name = s.name().unwrap_or("");
         if name.starts_with(".GJTIS") || name.starts_with(".GJTIL") {
             starts.push(s.address());
         } else if name.starts_with(".GJTIE") {
             ends.push(s.address());
+        } else if s.kind() == SymbolKind::Data && s.size() > 0 {
+            constants.push((s.address(), s.address() + s.size()));
         } else if matches!(s.kind(), SymbolKind::Text | SymbolKind::Unknown)
             && s.section_index().is_some()
             && !name.is_empty()
@@ -65,7 +68,7 @@ fn every_instruction_of_the_image_decodes() {
     starts.dedup();
     ends.sort_unstable();
     ends.dedup();
-    let tables: Vec<(u64, u64)> = starts
+    let mut tables: Vec<(u64, u64)> = starts
         .iter()
         .map(|&a| {
             let e = ends.iter().copied().find(|&e| e > a);
@@ -75,6 +78,8 @@ fn every_instruction_of_the_image_decodes() {
             )
         })
         .collect();
+    tables.extend(constants);
+    tables.sort_unstable();
     funcs.sort();
     labels.sort();
     let label = |pc: u64| {
@@ -203,7 +208,7 @@ fn every_instruction_of_the_image_decodes() {
         println!("  allowed: {a}");
     }
     println!(
-        "decode gate: {insns} instructions in {covered} of {code_bytes} code bytes, {table_bytes} bytes of jump tables skipped, not walked (data after the last function): {}",
+        "decode gate: {insns} instructions in {covered} of {code_bytes} code bytes, {table_bytes} bytes of jump tables and constants skipped, not walked (data after the last function): {}",
         tails.join(", ")
     );
     assert!(
