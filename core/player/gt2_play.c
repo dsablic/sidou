@@ -184,13 +184,23 @@ static int var_byte(const gt2_player* p, uint32_t back) {
     }
 }
 
-static uint32_t note_freq(const gt2_shape* sh, uint32_t note) {
-    const uint32_t top = sh->tuned[note % GT2_OCTAVE];
-    if (top == 0u)
-        return gt2_freq_lo[note] | (uint32_t)gt2_freq_hi[note] << 8;
-    const uint32_t shift = GT2_TUNED_FRACTION + GT2_NOTES / GT2_OCTAVE - 1u - note / GT2_OCTAVE;
+static const uint32_t TOP_OCTAVE_PER_MILLIHZ[GT2_OCTAVE] = {
+    0x52f1ff2au, 0x57e0a2c9u, 0x5d1a5b00u, 0x62a39eb8u, 0x688128d2u, 0x6eb7fc30u,
+    0x754d67fau, 0x7c470c2eu, 0x83aade66u, 0x8b7f2ef8u, 0x93caae52u, 0x9c9472b9u};
+
+static uint32_t tuned_freq(uint32_t tuning, uint32_t note) {
+    const uint32_t octave = note / GT2_OCTAVE;
+    const uint32_t top =
+        (uint32_t)((uint64_t)tuning * TOP_OCTAVE_PER_MILLIHZ[note - octave * GT2_OCTAVE] >> 32);
+    const uint32_t shift = GT2_TUNED_FRACTION + GT2_NOTES / GT2_OCTAVE - 1u - octave;
     const uint32_t f = (top + (1u << (shift - 1u))) >> shift;
     return f < GT2_FREQ_MAX ? f : GT2_FREQ_MAX;
+}
+
+static uint32_t table_freq(const gt2_shape* sh, uint32_t note) {
+    if (sh->tuning != 0u)
+        return tuned_freq(sh->tuning, note);
+    return gt2_freq_lo[note] | (uint32_t)gt2_freq_hi[note] << 8;
 }
 
 static uint8_t freq_mem(gt2_player* p, int32_t off) {
@@ -200,9 +210,9 @@ static uint8_t freq_mem(gt2_player* p, int32_t off) {
     if (off < 0)
         v = var_byte(p, (uint32_t)-off);
     else if (off < count)
-        v = (uint8_t)note_freq(sh, (uint32_t)(sh->first_note + off));
+        v = (uint8_t)table_freq(sh, (uint32_t)(sh->first_note + off));
     else if (off < 2 * count)
-        v = (uint8_t)(note_freq(sh, (uint32_t)(sh->first_note + off - count)) >> 8);
+        v = (uint8_t)(table_freq(sh, (uint32_t)(sh->first_note + off - count)) >> 8);
     if (v < 0) {
         p->unknown = 1u;
         return 0u;
@@ -210,10 +220,13 @@ static uint8_t freq_mem(gt2_player* p, int32_t off) {
     return (uint8_t)v;
 }
 
-static uint8_t freq_byte(gt2_player* p, uint32_t note, int high) {
+static uint32_t note_freq(gt2_player* p, uint32_t note) {
     const gt2_shape* sh = p->shape;
-    int32_t count = (int32_t)sh->last_note - sh->first_note + 1;
-    return freq_mem(p, (int32_t)note - sh->first_note + (high ? count : 0));
+    if (note >= sh->first_note && note <= sh->last_note)
+        return table_freq(sh, note);
+    const int32_t off = (int32_t)note - sh->first_note;
+    const int32_t count = (int32_t)sh->last_note - sh->first_note + 1;
+    return freq_mem(p, off) | (uint32_t)freq_mem(p, off + count) << 8;
 }
 
 static void wr(out* o, uint32_t reg, uint8_t v) {
@@ -358,8 +371,9 @@ static void set_note_freq(gt2_player* p, gt2_channel* c, uint8_t note) {
     c->lastnote = note;
     c->vibtime = 0u;
     p->unknown = 0u;
-    c->freqlo = freq_byte(p, note, 0);
-    c->freqhi = freq_byte(p, note, 1);
+    const uint32_t f = note_freq(p, note);
+    c->freqlo = (uint8_t)f;
+    c->freqhi = (uint8_t)(f >> 8);
     p->freq_unknown = (uint8_t)(p->unknown ? p->freq_unknown | bit : p->freq_unknown & ~bit);
 }
 
@@ -383,9 +397,7 @@ static void effect(gt2_player* p, gt2_channel* c, uint8_t eff, uint8_t y) {
     int zero;
     if (left & 0x80u) {
         uint32_t n = c->lastnote;
-        uint32_t lo = (uint32_t)freq_byte(p, n + 1u, 0) - freq_byte(p, n, 0);
-        uint32_t hi = (uint32_t)freq_byte(p, n + 1u, 1) - freq_byte(p, n, 1) - ((lo >> 8) & 1u);
-        uint32_t v = ((hi & 0xffu) << 8) | (lo & 0xffu);
+        uint32_t v = (note_freq(p, n + 1u) - note_freq(p, n)) & GT2_FREQ_MAX;
         v = right < 16u ? v >> right : 0u;
         t1 = (uint8_t)v;
         t2 = (uint8_t)(v >> 8);
@@ -425,7 +437,8 @@ static void effect(gt2_player* p, gt2_channel* c, uint8_t eff, uint8_t y) {
             found = 1;
             break;
         }
-        uint8_t tlo = freq_byte(p, c->note, 0), thi = freq_byte(p, c->note, 1);
+        const uint32_t target = note_freq(p, c->note);
+        const uint8_t tlo = (uint8_t)target, thi = (uint8_t)(target >> 8);
         uint32_t dlo = (uint32_t)c->freqlo - tlo;
         uint32_t dhi = (uint32_t)c->freqhi - thi - ((dlo >> 8) & 1u);
         if (!(dhi & 0x100u)) {

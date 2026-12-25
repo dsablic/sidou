@@ -28,7 +28,7 @@ SECTIONS
         *(.text.render_6581 .text.render_8580)
         *(.text.render_6581_bleed .text.render_8580_bleed)
         *(.text.sid_set_gate_reset .text.sid_hear_volume .text.sid_rest_output)
-        *(.rodata.VOLUME_DC)
+        *(.rodata.VOLUME_DC .rodata.TOP_OCTAVE_PER_MILLIHZ)
         *(.text.sid_advance)
         *(.text.sid_read .text.read_osc3 .text.clock_voices .text.fold_owed)
         *(.text.sid_osc_advance_slow .text.sid_osc_cycle .text.sid_osc_run_combined)

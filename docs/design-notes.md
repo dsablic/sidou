@@ -3191,10 +3191,14 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
   effect code out, and the instrument vibrato then follows the current instrument, also between a
   row's fetch and its tick 0.
 - An A-4 pitch (gt2reloc's -G, SIDOU's OPTS `a4_millihz`) makes another frequency table. SIDOU keeps
-  its top octave only, 12 values with 14 fraction bits (`tuned`), made when the song is prepared with
-  integers (`TOP_OCTAVE_PER_MILLIHZ`: 2^24 / 985248 x 2^(1/4) / 32 x 2^(7 + n/12) / 1000, 34 fraction
-  bits), and shifts a note down from there, rounded and capped at `$FFFF` as gt2reloc does. Frame by
-  frame the same as gt2reloc's player from 415.3 to 880 Hz. 0 is the built-in table, untouched.
+  one number for it in the shape (`tuning`) and works out each note as it is played: the top octave's
+  frequency with 14 fraction bits, from `TOP_OCTAVE_PER_MILLIHZ` (2^24 / 985248 x 2^(1/4) / 32 x
+  2^(7 + n/12) / 1000, 34 fraction bits), shifted down to the note's octave, rounded and capped at
+  `$FFFF` as gt2reloc does. Frame by frame the same as gt2reloc's player from 415.3 to 880 Hz; an A-4
+  over 1,048 Hz plays as 1,048 Hz. 0 is the built-in table, untouched. The 12 constants are in RAMTEXT
+  (`app.ld`), because the RAM region is at its floor: 12 values in each of the two shapes did not fit.
+  `note_freq` looks both bytes up at once, where the player read them one by one. The budget test's
+  songs full of locks are tuned too, so the worst block includes this.
   NTSC and a custom SID clock change nothing in the packed player. gt2reloc
   reads -F but never uses it, so it raises no warning.
 - The device plays multispeed up to 4 (`SONG_MULTISPEED_MAX`); the host any multispeed gt2reloc
