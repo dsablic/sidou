@@ -207,10 +207,10 @@ How it works:
 
 What it simplifies, listed on the page for each tune: hard restarts become GoatTracker's own (the
 gate off two frames before a note, ADSR `$0F00`), digi samples (fast writes to the volume
-register) are dropped, vibrato is dropped (the note plays at its centre pitch), notes off the grid
-move to the nearest row, and ring and sync detail, filter sweeps and pulse sweeps past their first
-turn are simplified. RSID tunes are not converted
-yet: they need a whole C64.
+register) are dropped, vibrato becomes GoatTracker's instrument vibrato (one speed, depth and delay
+an instrument), notes off the grid move to the nearest row, and ring and sync detail, filter sweeps
+and pulse sweeps past their first turn are simplified. An RSID tune that needs BASIC or another of
+the C64's ROM routines is refused, and the page says which.
 
 How close it comes: the page plays the song in the FM-1's own player and counts, for each voice,
 the original's notes it plays at the same pitch and within two frames of the same time. On the

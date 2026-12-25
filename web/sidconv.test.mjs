@@ -214,6 +214,48 @@ await test("fast volume writes are named as dropped digi samples, an ordinary tu
   assert.ok(!conversionOf("dojo").notes.some((t) => /digi/.test(t)));
 });
 
+const wobbling = ({ notes, frames, held, swing, half, delay }) => {
+  const wave = (i) => { const k = (i + half / 2) % (2 * half); return (k < half ? k : 2 * half - k) / half - 0.5; };
+  const calls = [];
+  notes.forEach((note, k) => {
+    for (let i = 0; i < frames; i++) {
+      const freq = Math.round(freqTable[note] + (i < delay ? 0 : swing(note) * wave(i - delay)));
+      const writes = [[0, 0, 0, freq & 0xff], [4, 0, 1, freq >> 8]];
+      if (i === 0) writes.push([8, 0, 5, 0x09], [12, 0, 6, 0xaa], [16, 0, 4, 0x20], [20, 0, 4, 0x21], [24, 0, 24, 0x0f]);
+      if (i === held) writes.push([28, 0, 4, 0x20]);
+      calls.push({ start: (k * frames + i) * PAL_FRAME, writes });
+    }
+  });
+  return { song: 1, seconds: (notes.length * frames) / 50, clock: 985248, chips: 1, ntsc: false, rsid: false, calls, dropped: 0, stopped: "" };
+};
+
+for (const [name, tune] of [
+  ["in the release of short notes", { notes: SCALE, frames: 24, held: 3, swing: () => 96, half: 4, delay: 1 }],
+  ["as deep as the note is high, after a delay", { notes: [36, 48, 60, 72], frames: 96, held: 80, swing: (n) => freqTable[n] * 0.03, half: 6, delay: 20 }],
+  ["in a fast song", { notes: SCALE, frames: 48, held: 40, swing: () => 120, half: 5, delay: 9 }],
+]) {
+  await test(`vibrato is kept ${name}`, () => {
+    const run = wobbling(tune);
+    const c = convert(run, { freqTable });
+    const pitch = makePitch(freqTable, run.clock);
+    core.read(c.bytes);
+    const [original] = noteLists(framesOfCapture(run), pitch, 3), [played] = noteLists(framesOfPlayer(core.frames(run.seconds * 50)), pitch, 3);
+    assert.deepEqual(played.slice(0, 4).map((n) => n.note), tune.notes.slice(0, 4));
+    for (let k = 0; k < tune.notes.length - 1; k++) {
+      const want = original[k].vibrato, got = played[k].vibrato;
+      assert.ok(want, `note ${k}: found in the original`);
+      assert.ok(got, `note ${k}: found in the song`);
+      assert.ok(Math.abs(got.half / want.half - 1) < 0.25, `note ${k}: ${got.half} frames a swing, ${want.half} in the original`);
+      assert.ok(Math.abs(Math.log2(got.swing / want.swing)) < 0.6, `note ${k}: ${got.swing} deep, ${want.swing} in the original`);
+    }
+  });
+}
+
+await test("a steady tune gets no vibrato", () => {
+  const { song } = convert(wobbling({ notes: SCALE, frames: 24, held: 3, swing: () => 0, half: 4, delay: 1 }), { freqTable });
+  assert.ok(song.instruments.every((i) => i.vibrato === 0));
+});
+
 await test("a silent tune is refused in words", () => {
   const silent = synthetic({ notesA: SCALE, notesB: SCALE });
   const patched = silent.slice();

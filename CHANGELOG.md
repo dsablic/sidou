@@ -14,6 +14,8 @@ All notable changes are documented here. The format follows
   interrupt and the KERNAL's interrupt entry and exits, with no Commodore ROM. A tune that needs
   BASIC or another ROM routine is refused with the reason, and digi samples are left out. The
   firmware does not change, and the FM-1 still plays PSID only.
+- **Vibrato in converted tunes.** The `.sid` converter, PSID and RSID, gives a song the tune's vibrato;
+  it used to play the note at its centre pitch.
 
 ## [2.4.0] - 2026-12-25
 

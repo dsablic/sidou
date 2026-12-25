@@ -16,8 +16,9 @@ const WAVE = { SAME: 0x00, KEEP: 0x80, JUMP: 0xff, STOP: 0x00, ABS: 0x80, DOWN: 
 const PULSE_SET = 0x80, FILTER_SET = 0x80, FILTER_CUT = 0x00;
 const FIRST_WAVE_DEFAULT = 0x09, GATE_TIMER = 2, HR_ADSR = "$0F00";
 const MIN_TEMPO = 3, MAX_TEMPO = 0x7f, MAX_ROW_FRAMES = 16;
+const SPEED_CALCULATED = 0x80, SPEED_SLOWEST = 0x40, SPEED_STEP_MAX = 0xff, SPEED_SHIFT_MAX = 15, VIBRATO_FIRST_FRAME = 2, VIBRATO_DELAY_MAX = 0xff;
 const GRID_FIT = 0.9, GRID_WINDOW = 12, GRID_SLACK = 0.01, MISS_COST = 200, CHANGE_COST = 16, SEGMENT_HITS = 8, CUT_GAIN = 0.8;
-const BASE_FRAMES = 16, GLIDE_STEP = 2, VIBRATO_TURNS = 5, VIBRATO_RANGE = 0.06, VIBRATO_EVEN = 1.5, PULSE_RUNS = 2, TRANSIENT_FRAMES = 8, ARP_PERIOD_MAX = 8, ARP_FIT = 0.9, LEGATO_MIN_FRAMES = 3;
+const BASE_FRAMES = 16, GLIDE_STEP = 2, VIBRATO_TURNS = 5, VIBRATO_RANGE = 0.06, VIBRATO_EVEN = 1.5, NEXT_NOTE_FRAMES = 3, PULSE_RUNS = 2, TRANSIENT_FRAMES = 8, ARP_PERIOD_MAX = 8, ARP_FIT = 0.9, LEGATO_MIN_FRAMES = 3;
 const PATTERN_LENGTHS = [16, 32, 64], ORDER_ENTRY_COST = 4;
 const TRANSPOSE_DOWN = 15, TRANSPOSE_UP = 14, TRANSPOSE_ZERO = 0xf0, REPEAT = 0xd0, REPEAT_MAX = 16;
 const DIGI_VOLUME_WRITES = 4;
@@ -131,7 +132,7 @@ const runsOf = (values) => {
       last.sum += d;
       last.changes++;
     } else {
-      runs.push({ sum: d, changes: 1 });
+      runs.push({ sum: d, changes: 1, at: i });
     }
   }
   return runs;
@@ -146,7 +147,18 @@ const vibratoOf = (freqs) => {
   if (Math.max(...swings) > Math.min(...swings) * VIBRATO_EVEN) return null;
   const center = median(freqs);
   if (freqs.some((f) => Math.abs(f - center) > center * VIBRATO_RANGE)) return null;
-  return { center };
+  return { center, swing: median(swings), half: (runs[runs.length - 1].at - runs[1].at) / (runs.length - 2), delay: runs[0].at };
+};
+
+const vibratoIn = (body, held) => {
+  for (const to of [held, body.length - NEXT_NOTE_FRAMES]) {
+    for (const from of [1, TRANSIENT_FRAMES + 1]) {
+      const heard = body.slice(from, to);
+      const v = heard.every(tonal) ? vibratoOf(heard.map((f) => f.freq)) : null;
+      if (v) return { ...v, delay: v.delay + from };
+    }
+  }
+  return vibratoOf(body.slice(TRANSIENT_FRAMES + 1, held).filter(tonal).map((f) => f.freq));
 };
 
 function notesOf(frames, pitch) {
@@ -159,7 +171,7 @@ function notesOf(frames, pitch) {
     const body = frames.slice(start, next);
     const pitches = body.map((f) => (tonal(f) ? pitch(f.freq) : null));
     const heard = body.map((f) => (audible(f) ? pitch(f.freq) : null));
-    const vibrato = vibratoOf(body.slice(TRANSIENT_FRAMES + 1, end - start).filter(tonal).map((f) => f.freq));
+    const vibrato = vibratoIn(body, end - start);
     const note = vibrato ? pitch(vibrato.center) : baseOf(pitches.slice(1, Math.max(2, Math.min(end - start, BASE_FRAMES)))) ?? heard.find((p) => p !== null);
     return { start, end, next, body, pitches, heard, vibrato, note: note ?? null };
   }).filter((n) => n.note !== null);
@@ -281,9 +293,11 @@ const periodOf = (offsets) => {
 const encodeRelative = (o) => (o >= 0 ? Math.min(o, 0x5f) : Math.max(0x60, WAVE.DOWN + o));
 const encodeAbsolute = (n) => WAVE.ABS + Math.max(1, Math.min(n, 0x5f));
 
+const wobble = (n, p) => n.vibrato !== null && Math.abs(p - n.note) <= 1;
+
 function shapeOf(n) {
   const len = n.end - n.start;
-  const steady = n.pitches.slice(1).map((p) => (p === null ? null : p - n.note));
+  const steady = n.pitches.slice(1).map((p) => (p === null ? null : wobble(n, p) ? 0 : p - n.note));
   const transient = Math.min(TRANSIENT_FRAMES, n.body.length - 1);
   const head = [];
   for (let i = 1; i <= transient; i++) {
@@ -296,12 +310,12 @@ function shapeOf(n) {
   const sounding = n.body.slice(1, Math.max(2, len));
   const pulsed = sounding.find((f) => f.ctrl & CTRL.PULSE) ?? sounding[0] ?? n.body[0];
   const sweep = runsOf(sounding.slice(sounding.indexOf(pulsed)).map((f) => f.pw)).slice(0, PULSE_RUNS).map((r) => ({ time: Math.min(0x7f, r.changes), speed: Math.max(-128, Math.min(127, Math.round(r.sum / r.changes))) }));
-  return { first: n.body[0].ctrl, ad: n.body[0].ad, sr: n.body[0].sr, head, loop, pw: pulsed.pw, sweep, len };
+  return { first: n.body[0].ctrl, ad: n.body[0].ad, sr: n.body[0].sr, head, loop, pw: pulsed.pw, sweep, len, vibrato: n.vibrato !== null };
 }
 
 const keyOf = (s) => {
   const head = s.head.map((h) => `${h.ctrl.toString(16)}${h.pitch !== null ? `@${h.pitch}` : `+${h.rel ?? "x"}`}`).join(" ");
-  return `${s.first}|${s.ad}|${s.sr}|${head}|${s.loop ? s.loop.join(",") : "-"}|${s.pw >> 8}`;
+  return `${s.first}|${s.ad}|${s.sr}|${head}|${s.loop ? s.loop.join(",") : "-"}|${s.pw >> 8}${s.vibrato ? "~" : ""}`;
 };
 
 const distance = (a, b) => {
@@ -312,7 +326,7 @@ const distance = (a, b) => {
     const p = a.head[i], q = b.head[i];
     if (!p || !q) d += 2; else if ((p.ctrl & CTRL.WAVES) !== (q.ctrl & CTRL.WAVES)) d += 4; else if (p.rel !== q.rel) d += 1;
   }
-  return d + (String(a.loop) === String(b.loop) ? 0 : 6) + Math.abs((a.pw >> 8) - (b.pw >> 8)) / 4;
+  return d + (String(a.loop) === String(b.loop) ? 0 : 6) + Math.abs((a.pw >> 8) - (b.pw >> 8)) / 4 + (a.vibrato === b.vibrato ? 0 : 2);
 };
 
 function clusterShapes(shapes, cap = MAX_INSTRUMENTS_A_VOICE) {
@@ -357,13 +371,44 @@ class Tables {
   }
 }
 
+const swingFrames = (() => {
+  const halves = [];
+  for (let speed = 0; speed <= SPEED_SLOWEST; speed++) {
+    const turns = [];
+    let time = 0, down = 0;
+    for (let i = 0; turns.length < 3; i++) {
+      if (time < 0x80 && time > speed) time = ~time & 0xff;
+      time = (time + 2) & 0xff;
+      if ((time & 1) !== down) { turns.push(i); down = time & 1; }
+    }
+    halves.push((turns[2] - turns[0]) / 2);
+  }
+  return halves;
+})();
+
+const closestTo = (values, want) => values.reduce((best, v, i) => (Math.abs(v - want) < Math.abs(values[best] - want) ? i : best), 0);
+const octavesOff = (xs) => xs.reduce((sum, x) => sum + Math.abs(Math.log2(x)), 0);
+
+function vibratoRow(notes, tempo, freqTable) {
+  const moving = Math.max(1, tempo - 1) / Math.max(2, tempo);
+  const speed = closestTo(swingFrames, median(notes.map((n) => n.vibrato.half)) * moving);
+  const steps = notes.map((n) => ({ step: n.vibrato.swing / swingFrames[speed], semitone: freqTable[Math.min(n.note + 1, freqTable.length - 1)] - freqTable[n.note] }));
+  const even = Math.max(1, Math.min(SPEED_STEP_MAX, Math.round(median(steps.map((x) => x.step)))));
+  const shift = Math.max(0, Math.min(SPEED_SHIFT_MAX, Math.round(median(steps.map((x) => Math.log2(Math.max(1, x.semitone) / x.step))))));
+  const calculated = octavesOff(steps.map((x) => Math.max(1, x.semitone >> shift) / x.step)) < octavesOff(steps.map((x) => even / x.step));
+  const wait = Math.round((median(notes.map((n) => n.vibrato.delay)) - VIBRATO_FIRST_FRAME) * moving);
+  return { row: calculated ? [SPEED_CALCULATED | speed, shift] : [speed, even], delay: Math.max(1, Math.min(VIBRATO_DELAY_MAX, 1 + wait)) };
+}
+
 const waveRows = (s) => {
   const rows = [];
-  let wave = -1;
+  let wave = -1, held = null;
   for (const h of s.head) {
     const w = h.ctrl === wave ? WAVE.SAME : h.ctrl;
     wave = h.ctrl;
-    rows.push([w === WAVE.SAME && rows.length === 0 ? h.ctrl : w, h.pitch ?? (h.rel === null ? WAVE.KEEP : encodeRelative(h.rel))]);
+    const free = s.vibrato && h.pitch === null && h.rel !== null && h.rel === held;
+    held = h.pitch === null ? h.rel : null;
+    rows.push([w === WAVE.SAME && rows.length === 0 ? h.ctrl : w, h.pitch ?? (h.rel === null || free ? WAVE.KEEP : encodeRelative(h.rel))]);
   }
   if (rows.length === 0) rows.push([s.first & ~CTRL.TEST, 0]);
   if (s.loop) {
@@ -410,7 +455,7 @@ const legatoOf = (n, rowAt) => {
   let run = 0, cur = n.note;
   for (let i = TRANSIENT_FRAMES; i < n.end - n.start; i++) {
     const p = n.pitches[i];
-    if (p === null || p === cur) { run = 0; continue; }
+    if (p === null || p === cur || wobble(n, p)) { run = 0; continue; }
     if (++run >= LEGATO_MIN_FRAMES) {
       const at = n.start + i - run + 1;
       out.push({ row: rowAt(at), note: p });
@@ -421,7 +466,7 @@ const legatoOf = (n, rowAt) => {
   return out;
 };
 
-function buildSong(a, { timeline, name = "", author = "", released = "" }) {
+function buildSong(a, { timeline, freqTable, name = "", author = "", released = "" }) {
   const starts = timeline.map((r) => r.at);
   const rows = starts.length;
   const rowAt = rowIndex(starts);
@@ -443,9 +488,12 @@ function buildSong(a, { timeline, name = "", author = "", released = "" }) {
       const wave = tables.add(0, waveRows(s));
       const pulse = s.head.some((h) => h.ctrl & CTRL.PULSE) || s.first & CTRL.PULSE ? tables.add(1, pulseRows(s)) : 0;
       const filter = vi === filterAt && chipState ? tables.add(2, filterRows(chipState)) : 0;
+      const wobbling = x.notes.filter((n, j) => assign[j] === k && n.vibrato);
+      const vibrato = s.vibrato && wobbling.length ? vibratoRow(wobbling, tempo, freqTable) : null;
+      const speed = vibrato ? tables.speed(...vibrato.row) : 0;
       if (!wave) dropped.add("wave table rows past 255");
       const voice = `${String.fromCharCode(65 + x.chip)}${x.v + 1}`;
-      instruments.push({ ad: s.ad, sr: s.sr, wave, pulse, filter, vibrato: 0, vibDelay: 0, gate: GATE_TIMER,
+      instruments.push({ ad: s.ad, sr: s.sr, wave, pulse, filter, vibrato: speed, vibDelay: speed ? vibrato.delay : 0, gate: GATE_TIMER,
         first: firstWave(s.first), name: `${voice} ${instruments.length + 1}`, voice, uses: 0 });
       keyIndex.set(key, instruments.length);
       return instruments.length;
@@ -597,7 +645,7 @@ function simplifications(a, song, run) {
   out.push(`${song.swing ? `swing as funktempo ${song.swing.join("/")}` : `tempo ${song.tempo} (frames a row)`}${song.changes > 1 ? `, with ${song.changes - 1} tempo changes` : ""}; notes off the row grid move to the nearest row`);
   out.push(`instruments: at most ${MAX_INSTRUMENTS_A_VOICE} a voice, each note given the closest; ring and sync detail, filter sweeps and pulse sweeps past their first turn are simplified`);
   const vibrato = a.voices.reduce((k, x) => k + x.notes.filter((n) => n.vibrato).length, 0);
-  if (vibrato) out.push(`vibrato is dropped: ${vibrato} notes play at their centre pitch`);
+  if (vibrato) out.push(`vibrato: ${vibrato} notes play GoatTracker's own, one speed, depth and delay an instrument`);
   if (a.tracks.length > 1 && song.channels === VOICES_A_CHIP) out.push("the second chip is silent in this sub-tune and is left out");
   if (song.channels > VOICES_A_CHIP) out.push("six voices: a GoatTracker Stereo song; the FM-1 plays voices 1-3 (chip A) and keeps 4-6");
   if (run.dropped) out.push(`${run.dropped} SID writes in a single frame past the capture's room were dropped`);
@@ -614,7 +662,7 @@ export function convert(run, { freqTable, name, author, released }) {
   if (onsets.length === 0) throw new ConvertError("no notes found: the tune is silent, or all digi samples");
   const frames = a.tracks[0].voices[0].length;
   const timeline = rowStarts(segmentsOf(onsets), frames);
-  const song = buildSong(a, { timeline, name, author, released });
+  const song = buildSong(a, { timeline, freqTable, name, author, released });
   return { song, analysis: a, bytes: writeSng(song), notes: simplifications(a, song, run) };
 }
 
@@ -629,7 +677,7 @@ export function measure(run, played, freqTable) {
 }
 
 export function noteLists(chipFrames, pitch, voices) {
-  return analyse(chipFrames, { pitch, voices }).voices.map((x) => x.notes.map((n) => ({ frame: n.start, note: n.note })));
+  return analyse(chipFrames, { pitch, voices }).voices.map((x) => x.notes.map((n) => ({ frame: n.start, note: n.note, vibrato: n.vibrato })));
 }
 
 export function closeness(a, b, tolerance = 2) {

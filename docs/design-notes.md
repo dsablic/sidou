@@ -8496,7 +8496,7 @@ gain.
   which has no line 311: a tune that only enables the interrupt is still called once a frame.
 - **Real tunes** (HVSC 86, every tenth RSID, 2026-12-25; run locally, none in the repository): of 338
   that are not BASIC, 242 convert, 94 are samples with next to no notes, one jams and one (ten SIDs)
-  is refused by the reader. Nine notes in ten or more match in 191 of the 242 (79 %), against 130 of
+  is refused by the reader. Nine notes in ten or more match in 191 of the 242 (79 %; 194 with vibrato carried over), against 130 of
   174 (75 %) for a PSID sample.
 - **Against libsidplayfp 3.2.0** on the same tunes, ten seconds each, the start of every note by voice:
   179 of the 207 tunes with more than four notes in both agree on nine notes in ten (of the shorter
@@ -8512,6 +8512,14 @@ gain.
   moved, and this change must not touch the firmware.
 
 ### .sid to song (1.21)
+
+- **Vibrato is carried over** (2.5; until then a note played at its centre pitch). It is looked for in
+  the whole audible note, the release included: a short gate with a long release is common, and the
+  wobble is mostly in the release. The instrument takes the median speed, depth and delay of its notes.
+  The player holds the vibrato on each row's first frame, so speed and depth are fitted for
+  (tempo - 1) / tempo of the frames. The depth is a fixed step, or a share of the note's semitone when
+  that fits the notes better. The wave table writes "keep" once the pitch is steady, since a row that
+  sets a note restarts the vibrato.
 
 - Musical, not literal (the owner, 2026-11-17, `docs/plans/2026-11-17-groove-design.md`): the
   output is rows, notes and instruments a person edits, not a frame-by-frame register copy. PSID
