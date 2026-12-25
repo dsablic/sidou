@@ -8480,14 +8480,22 @@ gain.
   instruction. A minute of a C64 is 0.13 s of native code on a Mac, so the shared 6502 needed no
   interrupt hook.
 - **No Commodore ROM.** With the KERNAL switched in, an interrupt goes through `$0314`/`$0318` with the
-  registers pushed as the KERNAL pushes them, and `$EA31`, `$EA7E`, `$EA81`, `$FE47` and `$FEBC` are
-  done in C. Any other jump into a ROM stops the tune with its address.
+  registers pushed as the KERNAL pushes them, and `$EA31`, `$EA34`, `$EA7B`, `$EA7E`, `$EA81`, `$EA87`,
+  `$FE47` and `$FEBC` are done in C. Any other jump into a ROM stops the tune with its address.
 - **CLI, SEI and PLP** take effect for interrupts after the next instruction, as on the chip. An NMI
   comes on CIA 2's edge, so one that is never acknowledged comes once.
-- **Not emulated:** the cycles the VIC takes, the CIA's start-up delay of a timer, time of day, serial.
+- **Not emulated:** the cycles the VIC takes, time of day, serial.
+- **Code in the chips' registers:** sample players point the NMI at `$DD0C` (an `RTI` in the serial
+  register, whose next fetch reads `$DD0D` and so acknowledges) or at a timer (`$DC04`), whose value
+  is the jump. An instruction at `$D000`-`$DFFF` is therefore fetched through the chips, and a timer
+  starts two cycles after the write that starts it.
 - **A frame starts in the tune's longest quiet stretch** (`frameStart` in `web/sidconv.js`): with the
   frame's start at raster 0, a player on line 300 has its writes split over two frames. `$D418` is not
   counted, since samples write it all the time; with no quiet quarter of a frame the start stays at 0.
+- **Real tunes** (HVSC 86, every tenth RSID, 2026-12-25; run locally, none in the repository): of 338
+  that are not BASIC, 241 convert, 95 are samples with no notes, one jams and one (ten SIDs) is refused
+  by the reader. Nine notes in ten or more match in 191 of the 241 (79 %), against 130 of 174 (75 %)
+  for a PSID sample, so what is left is the converter's, not the C64's.
 - **Proof:** `web/rsid-fixtures.json` (`host/crates/psid-ref/tests/web_rsid.rs`) holds SIDOU LOOP as
   five RSIDs, each driven another way. Each converts to its PSID's song exactly once both start on the
   same frame. A frame's difference in the start alone changes how the converter groups the

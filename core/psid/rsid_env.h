@@ -15,12 +15,14 @@ typedef struct {
     uint16_t latch;
     uint16_t count;
     uint8_t ctrl;
+    uint8_t delay;
 } rsid_timer;
 
 typedef struct {
     rsid_timer a, b;
     uint8_t flags;
     uint8_t mask;
+    uint8_t serial;
     uint8_t port[4];
 } rsid_cia;
 

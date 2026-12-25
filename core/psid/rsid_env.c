@@ -10,6 +10,7 @@
 #define PORT_POWER_ON 0x37u
 #define PORT_LORAM 0x01u
 #define PORT_HIRAM 0x02u
+#define PORT_CHAREN 0x04u
 #define VIDEO_STANDARD 0x02A6u
 #define JIFFY_LOW 0xA2u
 #define JIFFY_BYTES 3u
@@ -18,6 +19,7 @@
 #define FLAG_B 0x10u
 #define FLAG_UNUSED 0x20u
 #define OP_BRK 0x00u
+#define OP_JSR 0x20u
 #define OP_CLI 0x58u
 #define OP_SEI 0x78u
 #define OP_PLP 0x28u
@@ -28,8 +30,11 @@
 #define HW_NMI 0xFFFAu
 #define HW_IRQ 0xFFFEu
 #define ROM_IRQ 0xEA31u
+#define ROM_IRQ_CURSOR 0xEA34u
+#define ROM_IRQ_KEYS 0xEA7Bu
 #define ROM_IRQ_ACK 0xEA7Eu
 #define ROM_IRQ_EXIT 0xEA81u
+#define ROM_KEYS 0xEA87u
 #define ROM_BRK 0xFE66u
 #define ROM_NMI 0xFE47u
 #define ROM_NMI_EXIT 0xFEBCu
@@ -44,6 +49,7 @@
 #define ROM_NMI_ENTRY_CYCLES 7u
 #define ROM_EXIT_CYCLES 22u
 #define ROM_ACK_CYCLES 4u
+#define RTS_CYCLES 6u
 
 #define VIC_MASK 0x3Fu
 #define VIC_CTRL1 0x11u
@@ -68,6 +74,7 @@
 #define CIA_TA_HI 0x05u
 #define CIA_TB_LO 0x06u
 #define CIA_TB_HI 0x07u
+#define CIA_SERIAL 0x0Cu
 #define CIA_ICR 0x0Du
 #define CIA_CRA 0x0Eu
 #define CIA_CRB 0x0Fu
@@ -81,14 +88,23 @@
 #define CRB_INPUT 0x60u
 #define CRB_COUNTS_CYCLES 0x00u
 #define CRB_COUNTS_CNT 0x20u
+#define START_DELAY 2u
 #define TIMER_POWER_ON 0xFFFFu
 #define CIA1_DDR_A_POWER_ON 0xFFu
 #define CIA2_DDR_A_POWER_ON 0x3Fu
 #define CIA2_PORT_A_POWER_ON 0x07u
 
+#define IO_FIRST 0xD000u
+#define IO_END 0xE000u
+#define LONGEST_CODE 3u
+#define INTERRUPT_SEEN_BEFORE_END 2u
+
 #define SET 0x80u
 
 static uint32_t timer_advance(rsid_timer* t, uint32_t ticks) {
+    uint32_t waited = ticks < t->delay ? ticks : t->delay;
+    t->delay = (uint8_t)(t->delay - waited);
+    ticks -= waited;
     if (ticks <= t->count) {
         t->count = (uint16_t)(t->count - ticks);
         return 0;
@@ -141,7 +157,7 @@ static void see_nmi(rsid_env* e) {
 
 static void sync(rsid_env* e, uint32_t cycle) {
     uint32_t cycles = cycle - e->synced;
-    if (cycles == 0 || cycles > MEM_SIZE) {
+    if ((int32_t)cycles <= 0) {
         return;
     }
     uint32_t target = e->compare * e->line;
@@ -204,6 +220,7 @@ static uint8_t cia_read(rsid_cia* c, uint32_t reg) {
     case CIA_TA_HI: return (uint8_t)(c->a.count >> 8);
     case CIA_TB_LO: return (uint8_t)c->b.count;
     case CIA_TB_HI: return (uint8_t)(c->b.count >> 8);
+    case CIA_SERIAL: return c->serial;
     case CIA_ICR:
         v = (uint8_t)(c->flags | (cia_asserts(c) ? SET : 0u));
         c->flags = 0;
@@ -229,6 +246,9 @@ static void control(rsid_timer* t, uint32_t value) {
     if (value & CR_FORCE_LOAD) {
         t->count = t->latch;
     }
+    if ((value & CR_START) && !(t->ctrl & CR_START)) {
+        t->delay = START_DELAY;
+    }
     t->ctrl = (uint8_t)(value & ~CR_FORCE_LOAD);
 }
 
@@ -249,6 +269,7 @@ static void cia_write(rsid_cia* c, uint32_t reg, uint32_t value) {
             c->mask &= (uint8_t)~value;
         }
         break;
+    case CIA_SERIAL: c->serial = (uint8_t)value; break;
     case CIA_CRA: control(&c->a, value); break;
     case CIA_CRB: control(&c->b, value); break;
     default: break;
@@ -367,6 +388,13 @@ static void return_from_interrupt(cpu6502* c) {
     c->pc |= (uint16_t)(pull(c) << 8);
 }
 
+static void return_from_subroutine(cpu6502* c) {
+    c->pc = pull(c);
+    c->pc |= (uint16_t)(pull(c) << 8);
+    c->pc++;
+    c->cycles += RTS_CYCLES;
+}
+
 static void kernal_exit(cpu6502* c) {
     c->y = pull(c);
     c->x = pull(c);
@@ -399,6 +427,8 @@ static int rom_call(rsid_env* e) {
     case ROM_IRQ:
         tick_the_jiffy_clock(c->mem);
         __attribute__((fallthrough));
+    case ROM_IRQ_CURSOR:
+    case ROM_IRQ_KEYS:
     case ROM_IRQ_ACK:
         c->cycles += ROM_ACK_CYCLES;
         sync(e, c->cycles);
@@ -408,6 +438,9 @@ static int rom_call(rsid_env* e) {
     case ROM_IRQ_EXIT:
     case ROM_NMI_EXIT:
         kernal_exit(c);
+        return RSID_RUN_OK;
+    case ROM_KEYS:
+        return_from_subroutine(c);
         return RSID_RUN_OK;
     case ROM_NMI:
         sync(e, c->cycles);
@@ -421,6 +454,32 @@ static int rom_call(rsid_env* e) {
     }
 }
 
+static int in_io(const cpu6502* c) {
+    return c->pc >= IO_FIRST && c->pc < IO_END && (c->mem[1] & PORT_CHAREN) &&
+           (c->mem[1] & (PORT_LORAM | PORT_HIRAM));
+}
+
+static int three_bytes_long(uint32_t opcode) {
+    uint32_t low = opcode & 0x1Fu;
+    return opcode == OP_JSR || low == 0x19u || low == 0x1Bu || (low & 0x0Cu) == 0x0Cu;
+}
+
+static int run_from_io(rsid_env* e) {
+    cpu6502* c = &e->cpu;
+    uint8_t* code = &c->mem[c->pc];
+    uint8_t ram[LONGEST_CODE];
+    memcpy(ram, code, sizeof ram);
+    uint32_t pc = c->pc;
+    code[0] = io_read(e, pc, c->cycles);
+    code[1] = io_read(e, pc + 1u, c->cycles + 1u);
+    if (three_bytes_long(code[0])) {
+        code[2] = io_read(e, pc + 2u, c->cycles + 2u);
+    }
+    int r = cpu6502_run(c, c->cycles + 1u, 0);
+    memcpy(code, ram, sizeof ram);
+    return r == CPU6502_JAM ? stop(e, RSID_RUN_JAM) : RSID_RUN_OK;
+}
+
 static int step(rsid_env* e) {
     cpu6502* c = &e->cpu;
     if (c->pc == IDLE_PC) {
@@ -429,6 +488,9 @@ static int step(rsid_env* e) {
     }
     if (in_rom(c)) {
         return rom_call(e);
+    }
+    if (in_io(c)) {
+        return run_from_io(e);
     }
     if (c->mem[c->pc] == OP_BRK) {
         if (kernal_on(c) && word(c->mem, RAM_BRK) == ROM_BRK) {
@@ -453,7 +515,7 @@ int rsid_env_run(rsid_env* e, uint32_t until) {
         if (step(e) != RSID_RUN_OK) {
             break;
         }
-        sync(e, c->cycles);
+        sync(e, c->cycles - INTERRUPT_SEEN_BEFORE_END);
         if (!late) {
             masked = c->p & FLAG_I;
         }

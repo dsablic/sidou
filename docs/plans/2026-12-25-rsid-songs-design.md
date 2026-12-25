@@ -29,7 +29,7 @@ chips that interrupt it.
 | 6502 | SIDOU's own (`core/cpu6502`), unchanged, run one instruction at a time |
 | CIA 1 and 2 | timers A and B, one-shot and continuous, B counting A, the interrupt flags and masks; CIA 1 to IRQ, CIA 2 to NMI |
 | VIC | the raster line, the raster compare and its interrupt |
-| KERNAL | its interrupt entry and exits (`$0314`, `$0318`, `$EA31`, `$EA7E`, `$EA81`, `$FEBC`), done by our code; no Commodore ROM is used or shipped |
+| KERNAL | its interrupt entry and exits (`$0314`, `$0318`, `$EA31` and the exits after it, `$FEBC`), done by our code; no Commodore ROM is used or shipped |
 | Start state | as the format's specification says: bank `$37`, CIA 1 timer A running at 60 Hz with its IRQ on, raster `$137` with its IRQ off, `$02A6` for PAL or NTSC |
 | SID | as for PSID: the writes captured, `$D41B` and `$D41C` answered, a second SID kept |
 

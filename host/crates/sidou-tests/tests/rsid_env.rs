@@ -189,6 +189,24 @@ fn a_one_shot_timer_fires_once_and_timer_b_counts_timer_as_periods() {
 }
 
 #[test]
+fn an_nmi_may_run_its_rti_from_the_cias_own_registers_which_acknowledges_it() {
+    let init = format!(
+        "sei\n{CIA1_QUIET}{KERNAL_OFF}{}lda #$40\nsta $dd0c\nlda #$ff\nsta $dd04\nlda #$01\nsta $dd05\nlda #$81\nsta $dd0d\nlda #$11\nsta $dd0e\nloop:\njmp loop\n",
+        vector(0xFFFA)
+    );
+    let m = ran(&init, &format!("{COUNT_AND_LEAVE}jmp $dd0c\n"), 10);
+    assert_every(&m.times(0), 0x200, 380);
+    assert_eq!(m.env.cpu.s, 0xFD, "the stack is level");
+}
+
+#[test]
+fn a_timer_starts_counting_two_cycles_after_the_write_that_starts_it() {
+    let init = "sei\nlda #$ff\nsta $dd04\nlda #$00\nsta $dd05\nlda #$11\nsta $dd0e\nlda $dd04\nsta $d400\nrts\n";
+    let m = ran(init, "rts\n", 1);
+    assert_eq!(m.writes[0].2, 0xFF - (4 - 2));
+}
+
+#[test]
 fn an_interrupt_waits_for_cli_and_then_comes_after_the_next_instruction() {
     let init = format!(
         "sei\n{}wait:\nlda $d012\ncmp #$ff\nbne wait\nlda $dc0d\nagain:\nlda $dc05\nbne again\nldx #0\ndelay:\ndex\nbne delay\nsta $d401\ncli\nsta $d402\nsta $d403\nrts\n",
