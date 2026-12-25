@@ -67,6 +67,8 @@ static const float THUMP_ATTACK[16] = {0.9059f, 0.6871f, 0.4972f, 0.3773f, 0.256
 #define NL_LOAD_REF 1.7375f
 #define NL_FLOOR_HZ 240.7f
 #define MIX_GAIN_LP 0.6875f
+#define MIX_LP_RISE 0.185f
+#define MIX_LP_NO_RESONANCE_K 1.5824f
 #define MIX_GAIN_BP SID_MIX_GAIN_BP
 #define MIX_GAIN_HP 0.5f
 #define MIX_LEAK (1.0f / 3.375f)
@@ -134,8 +136,10 @@ static inline void update_mix(sid* s) {
     float lp = (s->mode_vol & 0x10u) ? 1.0f : 0.0f;
     float bp = (s->mode_vol & 0x20u) ? 1.0f : 0.0f;
     float hp = (s->mode_vol & 0x40u) ? 1.0f : 0.0f;
-    s->mix_lp = -MIX_GAIN_LP * lp + MIX_GAIN_BP * MIX_LEAK * bp -
-                MIX_GAIN_HP * MIX_LEAK * MIX_LEAK * hp;
+    const float undamped = MIX_LP_NO_RESONANCE_K - s->filter_rows[0].res[s->res];
+    s->mix_lp = (-MIX_GAIN_LP * lp + MIX_GAIN_BP * MIX_LEAK * bp -
+                 MIX_GAIN_HP * MIX_LEAK * MIX_LEAK * hp) *
+                (1.0f + MIX_LP_RISE * lp * undamped);
     update_mix_bpn(s);
     s->mix_bp = -MIX_GAIN_HP * 2.0f * MIX_LEAK * hp;
     s->mix_hp = -MIX_GAIN_HP * hp;
