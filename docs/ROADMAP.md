@@ -25,8 +25,6 @@ Sizes: S is under a day of work, M a few days, L more.
 
 **Songs**
 
-- **RSID tunes into songs on the site:** 1.21's converter takes PSID tunes; an RSID tune needs
-  the C64's interrupts emulated around SIDOU's 6502. Site only. M.
 - **More than 48 keys in the store.** Only if players hit STORE FULL (the starter pack uses 11;
   LAB adds one). M-L; changes the store format.
 

@@ -8473,6 +8473,28 @@ gain.
   FM-1. A USER sound slot is not written by the page: the FM-1 writes those itself (SAVE in LAB
   after loading the song).
 
+### RSID to song (2.5)
+
+- **A small C64 for the site** (`core/psid/rsid_env.c`, not in the firmware): `cpu6502_run` one
+  instruction at a time, the CIAs and the raster moved on to each access's own cycle and after each
+  instruction. A minute of a C64 is 0.13 s of native code on a Mac, so the shared 6502 needed no
+  interrupt hook.
+- **No Commodore ROM.** With the KERNAL switched in, an interrupt goes through `$0314`/`$0318` with the
+  registers pushed as the KERNAL pushes them, and `$EA31`, `$EA7E`, `$EA81`, `$FE47` and `$FEBC` are
+  done in C. Any other jump into a ROM stops the tune with its address.
+- **CLI, SEI and PLP** take effect for interrupts after the next instruction, as on the chip. An NMI
+  comes on CIA 2's edge, so one that is never acknowledged comes once.
+- **Not emulated:** the cycles the VIC takes, the CIA's start-up delay of a timer, time of day, serial.
+- **A frame starts in the tune's longest quiet stretch** (`frameStart` in `web/sidconv.js`): with the
+  frame's start at raster 0, a player on line 300 has its writes split over two frames. `$D418` is not
+  counted, since samples write it all the time; with no quiet quarter of a frame the start stays at 0.
+- **Proof:** `web/rsid-fixtures.json` (`host/crates/psid-ref/tests/web_rsid.rs`) holds SIDOU LOOP as
+  five RSIDs, each driven another way. Each converts to its PSID's song exactly once both start on the
+  same frame. A frame's difference in the start alone changes how the converter groups the
+  instruments (11 against 8), which it did before RSID.
+- `psid_env.c`'s `sid_window` stays a function of its own (`noinline`): inlined, the firmware's bytes
+  moved, and this change must not touch the firmware.
+
 ### .sid to song (1.21)
 
 - Musical, not literal (the owner, 2026-11-17, `docs/plans/2026-11-17-groove-design.md`): the

@@ -32,6 +32,11 @@ static int is_stop(uint32_t addr)
            addr == CPU6502_KERNAL_IRQ_EXIT_SHORT || addr == CPU6502_KERNAL_NMI_EXIT;
 }
 
+__attribute__((noinline)) static int sid_window(const psid_env* e, uint32_t addr)
+{
+    return psid_sid_window(e->h, addr);
+}
+
 static uint32_t cia1_counter(const psid_env* e, uint32_t cycle)
 {
     uint32_t len = (uint32_t)e->latch + 1u;
@@ -60,7 +65,7 @@ static uint8_t io_read(void* user, uint32_t addr, uint32_t cycle)
 {
     psid_env* e = (psid_env*)user;
     uint32_t reg = addr & CIA_MIRROR_MASK;
-    int w = psid_sid_window(e->h, addr);
+    int w = sid_window(e, addr);
     uint8_t v;
     if (w >= 0) {
         e->sid_accesses++;
@@ -91,7 +96,7 @@ static void io_write(void* user, uint32_t addr, uint32_t value, uint32_t cycle)
 {
     psid_env* e = (psid_env*)user;
     uint32_t reg = addr & CIA_MIRROR_MASK;
-    int w = psid_sid_window(e->h, addr);
+    int w = sid_window(e, addr);
     if (w >= 0) {
         e->sid_accesses++;
         if (w == 2) {

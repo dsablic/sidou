@@ -176,7 +176,7 @@ stops.
 
 ## 6. Convert a tune into a song
 
-The site's [Library page](library.md#7-convert-a-sid-tune-into-a-song) turns a PSID tune into a
+The site's [Library page](library.md#7-convert-a-sid-tune-into-a-song) turns a PSID or RSID tune into a
 GoatTracker song the FM-1 plays, the editor opens and the song views edit: not a copy of the
 tune's register writes, but rows, notes and instruments, as a tracker musician would have written
 them. Everything runs in the browser; nothing is uploaded.

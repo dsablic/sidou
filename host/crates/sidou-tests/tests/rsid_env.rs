@@ -19,6 +19,7 @@ struct Machine {
     env: Box<rsid_env>,
     mem: Box<[u8; 0x10000]>,
     _header: Box<psid_header>,
+    #[allow(clippy::box_collection)]
     writes: Box<Vec<Write>>,
 }
 

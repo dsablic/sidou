@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 # RSID tunes into songs on the site
 
-Proposed 2026-12-25; not yet agreed by the owner.
+Agreed by the owner on 2026-12-25, with both recommendations at the end.
 
 ## What it does
 
@@ -45,8 +45,8 @@ tune that calls another KERNAL routine, naming the address; and a tune that jams
 1. **`core/psid/rsid_env.c`**, built for the site and the host tests, not for the FM-1. After each
    instruction it moves the timers and the raster on, and takes a pending IRQ or NMI. Measured on a
    Mac, native code: a minute of a C64 in 0.13 s, against 0.06 s in one run.
-2. **The parser** (`psid_file.c`) gains the RSID header's rules under a second entry point.
-   `psid_parse`, which the FM-1 uses, still answers "RSID".
+2. **The parser** (`core/psid/rsid_file.c`) adds the RSID header's rules around `psid_parse`.
+   `psid_parse` itself, which the FM-1 uses, still answers "RSID".
 3. **The capture** hands the converter one entry for each video frame, in the form PSID calls have
    now, so `sidconv.js` keeps its analysis.
 4. **Where a frame starts.** A tune's interrupt can fall late in the frame, and its writes would then
@@ -69,12 +69,12 @@ tune that calls another KERNAL routine, naming the address; and a tune that jams
 ## What it costs
 
 - **The FM-1:** nothing. The firmware must come out byte for byte the same.
-- **The site:** a few KB on the tune module, which is 79 KB of its 96 KB budget. It loads only when
+- **The site:** 4 KB on the tune module: 83 KB of its 96 KB budget. It loads only when
   a tune is dropped.
 
-## For the owner to decide
+## What the owner decided
 
-1. **Real tunes for the test:** download about 20 RSID files from HVSC to this computer? Recommended:
-   our own tunes cannot show what thirty years of other people's players do.
+1. **Real tunes for the test:** about 20 RSID files from HVSC, on this computer only.
+   Our own tunes cannot show what thirty years of other people's players do.
 2. **What is good enough to publish:** most of those 20 converting to a song recognisably theirs, by
    ear, with the rest refused or noted honestly. The owner listens to a few before it goes live.

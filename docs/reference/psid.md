@@ -304,7 +304,7 @@ while the tune has the song's memory, and the ring sits in `.bss`.
   stops with `PLAY HUNG` or `INIT TOO LONG`).
 - **No NMI,** no CIA timer B or time-of-day, no VIC interrupts: only the speed bit's frame or
   CIA timer A drives the tune.
-- **No RSID.** Those tunes need a cycle-scheduled CIA 1 and 2, VIC raster interrupts, the C64's
+- **No RSID on the FM-1** (the site converts them to songs, `core/psid/rsid_env.c`). Those tunes need a cycle-scheduled CIA 1 and 2, VIC raster interrupts, the C64's
   power-on state and a KERNAL. They are refused as `RSID: NOT YET`; a later plan may add them.
   C64 BASIC tunes are RSID, so they are refused too.
 - **No MUS.** Compute!'s Sidplayer data needs its player merged in.
