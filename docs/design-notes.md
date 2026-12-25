@@ -3185,9 +3185,12 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The packer packs long runs of rests 64 rows at a time; with no pattern commands it leaves the
   effect code out, and the instrument vibrato then follows the current instrument, also between a
   row's fetch and its tick 0.
-- An A-4 pitch (gt2reloc's -G, SIDOU's OPTS `a4_millihz`) makes another frequency table, which the
-  player does not compute (no libm on the device): it keeps its built-in table and init reports
-  `GT2_PLAY_WARN_PITCH`. NTSC and a custom SID clock change nothing in the packed player. gt2reloc
+- An A-4 pitch (gt2reloc's -G, SIDOU's OPTS `a4_millihz`) makes another frequency table. SIDOU keeps
+  its top octave only, 12 values with 14 fraction bits (`tuned`), made when the song is prepared with
+  integers (`TOP_OCTAVE_PER_MILLIHZ`: 2^24 / 985248 x 2^(1/4) / 32 x 2^(7 + n/12) / 1000, 34 fraction
+  bits), and shifts a note down from there, rounded and capped at `$FFFF` as gt2reloc does. Frame by
+  frame the same as gt2reloc's player from 415.3 to 880 Hz. 0 is the built-in table, untouched.
+  NTSC and a custom SID clock change nothing in the packed player. gt2reloc
   reads -F but never uses it, so it raises no warning.
 - The device plays multispeed up to 4 (`SONG_MULTISPEED_MAX`); the host any multispeed gt2reloc
   packs (8 in the full option matrix). A note's row event holds the note transposed by -16..14.

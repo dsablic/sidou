@@ -238,7 +238,7 @@ cutoff, resonance, pulse width or volume that no panel control made opens it as 
 
 **Toasts** use the large text too: 2 times the font on the two rows above the border, up to 13
 characters; longer ones break at a space into two lines (up to 26 characters), and one whose
-words fit neither (`SNG: A-4 PITCH NOT PLAYED`) shows in the font's own size on one row.
+words fit neither (`SNG: MULTISPEED 8 (MAX 4)`) shows in the font's own size on one row.
 
 ## Song views
 

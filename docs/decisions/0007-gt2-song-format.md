@@ -77,7 +77,7 @@ them on `gt2reloc`'s command line (readme 4.4 and 5.1, `gt2reloc.c`'s `main`):
 | Sound-effect support | `-D` | off | no (implies buffered) |
 | Volume-change support | `-E` | off | no |
 | Custom SID clock | `-Fn` | 0 (PAL/NTSC's) | no: gt2reloc 2.77 parses it (`customclockrate`) and never uses it |
-| Pitch of A-4 | `-Gf` | 0 (the built-in table) | the frequency table (SIDOU's player keeps the built-in one and reports it: `GT2_PLAY_WARN_PITCH`) |
+| Pitch of A-4 | `-Gf` | 0 (the built-in table) | the frequency table (played since 2.5) |
 | Author info, timing mark | `-H` | off | no |
 | Optimisations | `-I` | on | no (code size) |
 | Full buffering | `-J` | off | write timing |

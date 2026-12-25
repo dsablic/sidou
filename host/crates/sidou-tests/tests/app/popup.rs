@@ -736,8 +736,8 @@ fn the_toast_is_large_text_on_two_rows_or_four_when_it_breaks_at_a_space() {
         !from_the_toasts_column(&ui, row - 2).contains("NOT SAVED"),
         "one line again: the rows above are the view's"
     );
-    toast(&mut ui, "SNG: A-4 PITCH NOT PLAYED");
-    assert!(from_the_toasts_column(&ui, row).starts_with("SNG: A-4 PITCH NOT PLAYED"));
+    toast(&mut ui, "SNG: MULTISPEED 8 (MAX 4)");
+    assert!(from_the_toasts_column(&ui, row).starts_with("SNG: MULTISPEED 8 (MAX 4)"));
     assert_eq!(
         ui.v.s.toast_h, 1,
         "too long for two lines of 13: ordinary text"
