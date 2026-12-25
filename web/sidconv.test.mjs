@@ -354,14 +354,13 @@ await test("a song starts at the first note, not with the tune's silence before 
 
 const heldPitches = (chipFrames, clock) => tracksOf(chipFrames[0]).voices[0].filter((f, i, v) => i && f.freq && f.ctrl & GATE && f.freq === v[i - 1].freq).map((f) => 1200 * Math.log2(f.freq * clock));
 
-const ringing = ({ freqAt = (f) => f, pulseAt = () => 0x800, cutAt = () => 0x40, voices = [0], rows = 24, frames = 96, held = 2 }) => {
+const ringing = ({ freqAt = (f) => f, pulseAt = () => 0x800, cutAt = () => 0x40, voices = [0], rows = 24, frames = 96, held = 2, waveAt = () => 0x40 }) => {
   const all = Array.from({ length: rows * frames }, () => []);
   for (let r = 0; r < rows; r++) for (let i = 0; i < frames; i++) for (const v of voices) {
     const f = Math.round(freqAt(freqTable[SCALE[(r * 5) % SCALE.length] - 12], i, v)), pw = pulseAt(i), at = v * 7, out = all[r * frames + i];
-    if (i === 0) out.push([at + 5, 0x00], [at + 6, 0xcf], [at + 4, 0x40]);
+    if (i === 0) out.push([at + 5, 0x00], [at + 6, 0xcf], [at + 4, waveAt(0)]);
     out.push([at, f & 0xff], [at + 1, f >> 8], [at + 2, pw & 0xff], [at + 3, pw >> 8], [22, cutAt(i)], [23, 0xf1], [24, 0x1f]);
-    if (i === 0) out.push([at + 4, 0x41]);
-    if (i === held) out.push([at + 4, 0x40]);
+    out.push([at + 4, waveAt(i) | (i < held ? GATE : 0)]);
   }
   return { song: 1, seconds: all.length / 50, clock: 985248, chips: 1, ntsc: false, rsid: false, dropped: 0, stopped: "",
     calls: all.map((f, i) => ({ start: i * PAL_FRAME, writes: f.map(([reg, value], k) => [k * 4, 0, reg, value]) })) };
@@ -387,6 +386,60 @@ await test("a held note's slow arpeggio plays the tune's three notes and no othe
   const [bass] = alongside(ringing({ freqAt: (f, i) => f * 2 ** (semitones(i) / 12), held: 93 }));
   const same = shareOf(bass, (x, y) => Math.abs(1200 * Math.log2(x.freq / y.freq)) < 30);
   assert.ok(same > 0.85, `${same}`);
+});
+
+const sameWave = (x, y) => (x.ctrl & 0xf0) === (y.ctrl & 0xf0);
+const centsApart = (x, y) => Math.abs(1200 * Math.log2(x.freq / y.freq));
+
+await test("a drum's noise goes on falling, and its waveforms go on alternating, to the drum's end", () => {
+  const falling = ringing({ frames: 28, rows: 60, waveAt: (i) => (i < 2 ? 0x40 : 0x80), freqAt: (f, i) => (i < 2 ? 0x500 : 0x2000 * 2 ** (-i / 8)) });
+  const buzzing = ringing({ frames: 28, rows: 60, waveAt: (i) => (i % 2 ? 0x80 : 0x10), freqAt: (f, i) => (i % 2 ? 0x22d0 : 0x0dd1) });
+  for (const [name, run] of Object.entries({ falling, buzzing })) {
+    const [drum] = alongside(run);
+    const same = shareOf(drum, (x, y) => sameWave(x, y) && centsApart(x, y) < 60);
+    assert.ok(same > 0.8, `${name}: ${same}`);
+  }
+});
+
+await test("a bend of less than a semitone in a short note is played as deep as it is", () => {
+  const bend = [0, 0, 20, 42, 18, -8, -36];
+  const [bass] = alongside(ringing({ frames: 7, held: 7, rows: 200, freqAt: (f, i) => f / 4 + bend[i] }));
+  assert.ok(shareOf(bass, (x, y) => centsApart(x, y) < 12) > 0.7, `${shareOf(bass, (x, y) => centsApart(x, y) < 12)}`);
+});
+
+await test("a vibrato that grows through a note grows in the song, and keeps swinging past the program's end", () => {
+  const swell = [0];
+  for (let i = 1, step = 8; i < 96; i++, step += 2) swell.push(swell[i - 1] + ((i + 2) % 10 < 5 ? 1 : -1) * Math.min(step, 60));
+  for (const frames of [42, 96]) {
+    const [lead] = alongside(ringing({ frames, held: 7, freqAt: (f, i) => f + swell[i] }));
+    const close = shareOf(lead, (x, y) => centsApart(x, y) < 25);
+    assert.ok(close > 0.8, `${frames} frames: ${close}`);
+  }
+});
+
+await test("a control byte GoatTracker reads as a jump does not derail the song", () => {
+  const run = ringing({ frames: 12, held: 4, rows: 100, waveAt: () => 0x40 });
+  for (let i = 1; i < 12; i++) run.calls[48 * 12 + i].writes = [[0, 0, 4, 0xff]];
+  const { instruments, tables } = convert(run, { freqTable }).song;
+  assert.ok(instruments.every((x) => tables.left[0][x.wave - 1] !== 0xff), "no wave program opens with a jump");
+});
+
+await test("notes that bend each in their own way are not given one bend", () => {
+  const ways = [[0, 0, 4, 8, 12, 16, 40], [0, 0, 110, 114, 118, 120, 122], [0, 0, 112, 116, 120, 122, 124]];
+  let k = -1;
+  const [voice] = alongside(ringing({ frames: 7, held: 7, rows: 210, freqAt: (f, i) => { if (i === 0) k++; return f + ways[k % 3][i]; } }));
+  assert.ok(shareOf(voice, (x, y) => centsApart(x, y) < 55) > 0.8, `${shareOf(voice, (x, y) => centsApart(x, y) < 55)}`);
+});
+
+await test("a note that swings around a pitch between two notes stays between them", () => {
+  const swing = [0, 14, 28, 14, 0, -14, -28, -14];
+  const [voice] = alongside(ringing({ frames: 48, held: 7, rows: 40, voices: [0, 1, 2], freqAt: (f, i, v) => (v ? f : f * 2 ** (40 / 1200) + swing[i % 8] * (0.4 + i / 24)) }));
+  assert.ok(shareOf(voice, (x, y) => centsApart(x, y) < 15) > 0.7, `${shareOf(voice, (x, y) => centsApart(x, y) < 15)}`);
+});
+
+await test("notes that follow each other without a break are not silent between", () => {
+  const [bass] = alongside(ringing({ frames: 7, held: 7, rows: 200 }));
+  assert.equal(shareOf(bass, (x, y) => (y.ctrl & 0xf0) !== 0 && !(y.ctrl & 8)), 1);
 });
 
 await test("the pulse goes on turning between its two ends while a note rings", () => {

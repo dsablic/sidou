@@ -8582,16 +8582,30 @@ gain.
   - *Detune.* A voice a few frequency steps off the note (3 to 255, even over the instrument's notes; 16
     of 416 tunes) gets one wave table row, portamento up or down by that amount, once.
   - *A voice switched off* (no waveform) is wave `$E8` in the wave table, or command 7 later in the note.
-    Not `$E0`: the packer stores it as `$00`, which the player reads as no change.
+    A control byte of `$E0` or more is written the same way: GoatTracker reads it as a command, `$FF` as
+    a jump. Not `$E0`: the packer stores it as `$00`, which the player reads as no change.
   - *The wave table's 255 rows*: rows that change nothing at the end are left out and like programs
     shared; if it still overflows, the song is built again with fewer instruments a voice, since an
     instrument with no wave program is silent.
   - *A slow arpeggio* needs one and a half turns in the note, not two after the attack.
     Its steps last as long as a tied note's shortest (3 frames), so a step in the instrument's loop
     is never also written as a tie: the loop's offsets would be added to it a second time.
-  Over 40 RSIDs, the spectra of the tune and its song (without samples, 40 s) correlate 0.79 on average,
-  0.70 before; RSID songs with under 70 % of the notes went from 31 to 14 of 242, PSID ones from 25 to
-  12 of 174.
+  - *A drum past its first 8 frames* (`tailOf`): when a noise pitch still falls or the waveforms still
+    alternate, the wave program goes on, up to 48 frames, and loops the last turn if it repeats (up to 8
+    frames). It used to freeze there, a hiss for the rest of the drum. The tail is not in the cluster key,
+    so a drum cut short by the next note shares the full one's program. If the 255 rows run out, the
+    tails and the bends go before the instruments do.
+  - *A bend under a semitone* (`bendsOf`) is written as portamento rows, one a frame, along the tune's own
+    distance from the note: the median over the notes of an octave that start alike, if four frames in
+    five are within 40 cents of it. Notes that bend each in their own way go back to semitones. Rounded to notes it was a jump of a whole
+    semitone or nothing (Boxer's bass). A row that changes the waveform cannot also slide, so its step is
+    added to the next row's.
+  - *A vibrato that grows* (Boxer's lead: 2 more a frame) fits none of GoatTracker's, whose depth is
+    fixed. It is the same portamento rows, up to 64, and then the last swing over and over, evened out so
+    that it does not drift. All notes with one swell share the program, whatever their length.
+  Over 40 RSIDs, the spectra of the tune and its song (without samples, 40 s) correlate 0.83 on average,
+  0.70 before; RSID songs with under 70 % of the notes went from 31 to 13 of 242, PSID ones from 25 to
+  11 of 174.
 - **Vibrato is carried over** (2.5; until then a note played at its centre pitch). It is looked for in
   the whole audible note, the release included: a short gate with a long release is common, and the
   wobble is mostly in the release. The instrument takes the median speed, depth and delay of its notes.
@@ -8648,8 +8662,11 @@ gain.
   page says how many did. GoatTracker's vibrato depth is note-dependent (`03 40` is the old `$34`),
   and a depth and speed read off the frequency matched fewer frames than none (sanction's lead:
   67 % against 86 %).
-- The first-frame waveform is the original's only when it has the test bit; otherwise `$09`, so
-  the onset frame is silent rather than a frame at the old pitch.
+- The first-frame waveform is the original's when it has the test bit, or when four in five of the
+  instrument's notes follow a sounding tone without a break: then the onset frame is one at the old
+  pitch, where `$09` cut a hole of a frame before every note. A limit on the leap from the old pitch was
+  measured over 51 tunes (0, 2, 4, 7, 12 semitones, none): the spectra match best with none. Otherwise it is `$09`, so the frame
+  after a drum or a rest is silent.
 - A key-off goes on the row its gate-off falls on plus the gate timer, since the player acts on a
   row's note that many ticks early; a gate-off inside the first 8 frames is the wave table's.
 - Patterns: 16, 32 or 64 rows, the one with the fewest rows kept plus 4 a orderlist entry. Equal

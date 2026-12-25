@@ -24,7 +24,8 @@ All notable changes are documented here. The format follows
   arpeggios last the whole note, and notes let go when the tune's do. A tune tuned away from 440 Hz (one
   in four) keeps its tuning, where the song was up to half a semitone off. A bass that rings on
   after its key keeps its octave jumps, vibrato and moving pulse, and two voices detuned against each
-  other stay so.
+  other stay so. Drums keep moving to their end, bends smaller than a semitone and vibratos that grow
+  are played as they are, and notes that follow each other have no gap between them.
 - **A song tuned away from 440 Hz plays in tune.** GoatTracker's packer can tune a song to another A-4,
   and a `.sng` saved with that setting kept it, but SIDOU played it at 440 Hz and said
   `A-4 PITCH NOT PLAYED`. It now plays the tuning, equal to GoatTracker's.

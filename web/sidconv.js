@@ -13,7 +13,7 @@ const CTRL = { GATE: 1, TEST: 8, PULSE: 0x40, NOISE: 0x80, WAVES: 0xf0 };
 const NOTE = { FIRST: 0x60, REST: 0xbd, OFF: 0xbe, END: 0xff, HIGHEST: 92 };
 const CMD = { TIE: 3, WAVE: 7, CUTOFF: 0xc, FUNK: 0xe, TEMPO: 0xf };
 const TIE_SPEED = 0;
-const WAVE = { SAME: 0x00, SILENT: 0xe8, KEEP: 0x80, JUMP: 0xff, STOP: 0x00, ABS: 0x80, DOWN: 0x80 };
+const WAVE = { SAME: 0x00, SILENT: 0xe8, KEEP: 0x80, FIRST_COMMAND: 0xe0, JUMP: 0xff, STOP: 0x00, ABS: 0x80, DOWN: 0x80 };
 const PULSE_SET = 0x80, FILTER_SET = 0x80, FILTER_CUT = 0x00;
 const FIRST_WAVE_DEFAULT = 0x09, GATE_TIMER = 2, NO_RESTART = 0x80, NO_RESTART_TIMER = 1, RELEASE_TIMER_MAX = 4, RESTART_FRAMES = 3, HR_ADSR = "$0F00";
 const MIN_TEMPO = 3, MAX_TEMPO = 0x7f, MAX_ROW_FRAMES = 16;
@@ -24,6 +24,7 @@ const LONG_SILENCE = 50, SAMPLES_HEARD = 0.01, SAMPLES_THROUGHOUT = 0.75;
 const MIN_INSTRUMENTS_A_VOICE = 4;
 const CANDIDATES_A_VOICE = 200;
 const SLOW_ARP_REPEATS = 1.5, LATE_PERIOD_MAX = 32, LATE_START_MAX = 40, LATE_REPEATS = 1.5;
+const BEND_LEAST_CENTS = 20, BEND_MOST_CENTS = 120, SWELL_LEAST_CENTS = 10, SWELL_MOST_CENTS = 400, SWELL_TURNS = 3, SWELL_MAX = 64, TAIL_MAX = 48, TAIL_PERIOD_MAX = 8, TAIL_REPEATS = 2, UNBROKEN = 0.8, BEND_ALIKE_CENTS = 40, BEND_ALIKE = 0.8;
 const DETUNE_LEAST = 3, DETUNE_SPREAD = 2, DETUNE_EVEN = 0.8, WAVE_PORTA_UP = 0xf1, WAVE_PORTA_DOWN = 0xf2;
 const UNEVEN_DRIFT = 0.3, UNEVEN_SLACK = 0.75, UNEVEN_SHORTEST = 4.5;
 const SPEED_CALCULATED = 0x80, SPEED_SLOWEST = 0x40, SPEED_STEP_MAX = 0xff, SPEED_SHIFT_MAX = 15, VIBRATO_FIRST_FRAME = 2, VIBRATO_DELAY_MAX = 0xff;
@@ -379,13 +380,13 @@ const slowLoop = (steady, from) => {
   return period > 1 && from >= period && steady.length > from && new Set(turn).size > 1 ? turn : null;
 };
 
-const lateLoop = (steady) => {
+const lateLoop = (steady, { longest = LATE_PERIOD_MAX, latest = LATE_START_MAX, repeats = LATE_REPEATS } = {}) => {
   let best = null;
-  for (let period = 2; period <= LATE_PERIOD_MAX; period++) {
+  for (let period = 2; period <= longest; period++) {
     let at = steady.length - period;
     while (at > 0 && steady[at - 1] === steady[at - 1 + period]) at--;
     const turn = steady.slice(at, at + period);
-    if (at > LATE_START_MAX || steady.length - at < period * LATE_REPEATS || new Set(turn).size < 2 || turn.includes(null)) continue;
+    if (at > latest || steady.length - at < period * repeats || new Set(turn).size < 2 || turn.includes(null)) continue;
     if (!best || at + period < best.at + best.turn.length) best = { at, turn };
   }
   return best;
@@ -403,29 +404,72 @@ function pulseSweep(widths) {
   return { runs: [sweep[0], there, { frames: there.frames, sum: -there.sum }], from: 1 };
 }
 
-function shapeOf(n) {
+const stepOf = (n, i, rel) => {
+  const f = n.body[i];
+  return { ctrl: f.ctrl, pitch: f.ctrl & CTRL.NOISE && n.heard[i] !== null ? encodeAbsolute(n.heard[i]) : null, rel };
+};
+
+function tailOf(n, steady, from) {
+  const steps = [];
+  for (let i = from; i < n.body.length - NEXT_NOTE_FRAMES; i++) steps.push(stepOf(n, i, steady[i - 1] ?? null));
+  const seen = steps.map((x) => `${x.ctrl & ~CTRL.GATE}@${x.pitch ?? x.rel}`);
+  const changes = steps.some((x, i) => i && (x.pitch !== steps[0].pitch || (x.ctrl ^ steps[0].ctrl) & CTRL.WAVES)) && steps.some((x) => x.pitch !== null);
+  if (!changes) return null;
+  const turn = lateLoop(seen, { longest: TAIL_PERIOD_MAX, latest: TAIL_MAX, repeats: TAIL_REPEATS });
+  if (turn) return { steps: steps.slice(0, turn.at), turn: steps.slice(turn.at, turn.at + turn.turn.length) };
+  return { steps: steps.slice(0, Math.min(TAIL_MAX, seen.findLastIndex((x, i) => i && x !== seen[i - 1]) + 1)), turn: null };
+}
+
+const deepestBend = (part) => Math.max(...part.map((f) => Math.abs(CENTS_AN_OCTAVE * Math.log2(f.freq / part[0].freq))));
+const swingOf = (freqs) => {
+  const runs = runsOf(freqs);
+  const [from, , to] = runs.slice(-3).map((x) => x.at);
+  if (to === undefined) return null;
+  const drift = (freqs[to - 1] - freqs[from - 1]) / (to - from);
+  return { from, offsets: freqs.slice(from, to).map((f, i) => f - drift * (i + 1)) };
+};
+
+function bendsOf(n, frames, { clock, freqTable }) {
+  if (n.vibrato || !n.body[1]?.freq) return null;
+  const long = n.body.slice(1, n.body.length - NEXT_NOTE_FRAMES);
+  const offsets = (part) => part.map((f) => (f.freq * clock) / PAL_CLOCK - freqTable[n.pitches[1]]);
+  if (long.length > frames && long.every(tonal) && runsOf(long.map((f) => f.freq)).length >= SWELL_TURNS) {
+    const part = long.slice(0, SWELL_MAX), deepest = deepestBend(part);
+    if (deepest >= SWELL_LEAST_CENTS && deepest <= SWELL_MOST_CENTS && part.every((f, i) => !i || Math.abs(f.freq - part[i - 1].freq) <= SPEED_STEP_MAX)) return { offsets: offsets(long), swells: true };
+  }
+  const part = n.body.slice(1, frames + 1);
+  if (!part.every(tonal)) return null;
+  const deepest = deepestBend(part);
+  return deepest < BEND_LEAST_CENTS || deepest > BEND_MOST_CENTS ? null : { offsets: offsets(part), swells: false };
+}
+
+function shapeOf(n, { bent, tailed, ...tables }) {
   const len = n.end - n.start;
   const steady = n.pitches.slice(1).map((p) => (p === null ? null : wobble(n, p) ? 0 : p - n.note));
-  const late = n.vibrato ? null : lateLoop(steady.slice(0, -NEXT_NOTE_FRAMES));
+  const moving = bent ? bendsOf(n, Math.min(TRANSIENT_FRAMES, n.body.length - 1), tables) : null;
+  const late = n.vibrato || moving?.swells ? null : lateLoop(steady.slice(0, -NEXT_NOTE_FRAMES));
   const transient = Math.min(late ? Math.max(late.at, TRANSIENT_FRAMES) : TRANSIENT_FRAMES, n.body.length - 1);
   const head = [];
   for (let i = 1; i <= transient; i++) {
-    const f = n.body[i];
-    head.push({ ctrl: f.ctrl, pitch: f.ctrl & CTRL.NOISE && n.heard[i] !== null ? encodeAbsolute(n.heard[i]) : null, rel: steady[i - 1] ?? null });
+    head.push(stepOf(n, i, steady[i - 1] ?? null));
   }
   const after = steady.slice(transient).filter((o) => o !== null);
   const period = periodOf(after);
   const own = period > 1 && new Set(after.slice(0, period)).size > 1 ? after.slice(0, period) : null;
   const turned = late && late.turn.map((_, i) => late.turn[(transient - late.at + i) % late.turn.length]);
-  const loop = own ?? turned ?? (n.vibrato || steady.includes(null) ? null : slowLoop(steady, transient));
+  const loop = moving?.swells ? null : own ?? turned ?? (n.vibrato || steady.includes(null) ? null : slowLoop(steady, transient));
+  const bends = loop ? null : moving;
+  const tail = !tailed || loop || n.vibrato || bends ? null : tailOf(n, steady, transient + 1);
   const sounding = n.body.slice(1, Math.max(2, len, n.body.length - NEXT_NOTE_FRAMES));
   const pulsed = sounding.find((f) => f.ctrl & CTRL.PULSE) ?? sounding[0] ?? n.body[0];
   const sweep = pulseSweep(sounding.slice(sounding.indexOf(pulsed)).map((f) => f.pw));
-  return { first: n.body[0].ctrl, ad: n.body[0].ad, sr: n.body[0].sr, head, loop, pw: pulsed.pw, sweep, len, lasts: n.next - n.start, vibrato: n.vibrato !== null };
+  return { first: n.body[0].ctrl, ad: n.body[0].ad, sr: n.body[0].sr, head, loop, tail, bends, note: n.note, octave: Math.floor(n.note / SEMITONES), pw: pulsed.pw, sweep, len, lasts: n.next - n.start, vibrato: n.vibrato !== null };
 }
 
+const bendKey = (s) => `~${s.octave}~${s.bends.swells ? "swell" : ""}~${s.head.map((h, i) => `${h.ctrl}${Math.sign(i ? (s.bends.offsets[i] ?? 0) - (s.bends.offsets[i - 1] ?? 0) : 0)}`).join(" ")}`;
+
 const keyOf = (s) => {
-  const head = s.head.map((h) => `${h.ctrl.toString(16)}${h.pitch !== null ? `@${h.pitch}` : `+${h.rel ?? "x"}`}`).join(" ");
+  const head = s.bends ? bendKey(s) : s.head.map((h) => `${h.ctrl.toString(16)}${h.pitch !== null ? `@${h.pitch}` : `+${h.rel ?? "x"}`}`).join(" ");
   return `${s.first}|${s.ad}|${s.sr}|${head}|${s.loop ? s.loop.join(",") : "-"}|${s.pw >> 8}${s.vibrato ? "~" : ""}${s.filtered ? "f" : ""}`;
 };
 
@@ -456,13 +500,15 @@ function leastWrong(kinds, cap) {
   return [...new Set(kept)];
 }
 
+const tailLength = (s) => (s.tail ? s.tail.steps.length + (s.tail.turn ? TAIL_MAX : 0) : 0);
+
 function clusterShapes(shapes, cap = MAX_INSTRUMENTS_A_VOICE) {
   const counts = new Map();
   shapes.forEach((s) => {
     const k = keyOf(s);
     const c = counts.get(k) ?? { key: k, shape: s, frames: 0 };
     c.frames += s.lasts;
-    if (s.len > c.shape.len) c.shape = s;
+    if (tailLength(s) > tailLength(c.shape) || (tailLength(s) === tailLength(c.shape) && s.len > c.shape.len)) c.shape = s;
     counts.set(k, c);
   });
   const kept = leastWrong([...counts.values()].sort((a, b) => b.frames - a.frames), cap);
@@ -549,21 +595,61 @@ function detuneOf(notes, clock, freqTable) {
   return even && Math.abs(by) >= DETUNE_LEAST && Math.abs(by) <= SPEED_STEP_MAX ? by : 0;
 }
 
-const waveRows = (s, detune) => {
+const middleBend = (shapes) => {
+  const all = shapes.map((s) => s.bends.offsets);
+  return Array.from({ length: Math.max(...all.map((x) => x.length)) }, (_, i) => median(all.filter((x) => x.length > i).map((x) => x[i])));
+};
+
+function bendAlike(shapes, freqTable) {
+  const middle = middleBend(shapes);
+  const off = shapes.flatMap((s) => s.bends.offsets.map((o, i) => Math.abs(CENTS_AN_OCTAVE * Math.log2((freqTable[s.note] + o) / (freqTable[s.note] + middle[i])))));
+  return off.filter((c) => c <= BEND_ALIKE_CENTS).length >= off.length * BEND_ALIKE;
+}
+
+const stepsTo = (offsets, from) => offsets.map((o, i) => Math.round(o) - Math.round(i ? offsets[i - 1] : from));
+
+function bendProgram(shapes) {
+  const offsets = middleBend(shapes), part = offsets.slice(0, SWELL_MAX);
+  const swing = offsets.length > SWELL_MAX ? swingOf(part) : null;
+  return swing ? { steps: stepsTo(part.slice(0, swing.from), 0), turn: stepsTo(swing.offsets, part[swing.from - 1]) } : { steps: stepsTo(part, 0), turn: null };
+}
+
+const waveOf = (ctrl) => ((ctrl & CTRL.WAVES) !== 0 && ctrl < WAVE.FIRST_COMMAND ? ctrl : WAVE.SILENT | (ctrl & 0x0f));
+
+const explicitRow = (h, gate) => [waveOf((h.ctrl & ~CTRL.GATE) | gate), h.pitch ?? (h.rel === null ? WAVE.KEEP : encodeRelative(h.rel))];
+
+const waveRows = (s, { detune, bends, porta }) => {
   const rows = [];
+  let owed = bends?.steps[0] ?? 0;
   let wave = -1, held = null;
-  for (const h of s.head) {
-    const w = h.ctrl === wave ? WAVE.SAME : h.ctrl & CTRL.WAVES ? h.ctrl : WAVE.SILENT | (h.ctrl & 0x0f);
+  for (const [i, h] of s.head.entries()) {
+    const w = h.ctrl === wave ? WAVE.SAME : waveOf(h.ctrl);
     wave = h.ctrl;
     const free = s.vibrato && h.pitch === null && h.rel !== null && h.rel === held;
     held = h.pitch === null ? h.rel : null;
-    rows.push([w === WAVE.SAME && rows.length === 0 ? h.ctrl || WAVE.SILENT : w, h.pitch ?? (h.rel === null || free ? WAVE.KEEP : encodeRelative(h.rel))]);
+    if (bends && i) {
+      owed += bends.steps[i] ?? 0;
+      if (w === WAVE.SAME) { rows.push(porta(owed)); owed = 0; } else rows.push([w, WAVE.KEEP]);
+      continue;
+    }
+    rows.push([w, h.pitch ?? (h.rel === null || free ? WAVE.KEEP : encodeRelative(h.rel))]);
   }
   if (rows.length === 0) rows.push([s.first & ~CTRL.TEST, 0]);
   if (s.loop) {
     const at = rows.length;
     s.loop.forEach((o) => rows.push([WAVE.SAME, encodeRelative(o)]));
     rows.push([WAVE.JUMP, (start) => start + at]);
+  } else if (s.tail) {
+    const gate = s.head[s.head.length - 1].ctrl & CTRL.GATE;
+    rows.push(...s.tail.steps.map((h) => explicitRow(h, gate)));
+    const at = rows.length;
+    if (s.tail.turn) rows.push(...s.tail.turn.map((h) => explicitRow(h, gate)));
+    rows.push([WAVE.JUMP, s.tail.turn ? (start) => start + at : WAVE.STOP]);
+  } else if (bends) {
+    bends.steps.slice(s.head.length).forEach((d) => { rows.push(porta(d + owed)); owed = 0; });
+    const at = rows.length;
+    if (bends.turn) rows.push(...bends.turn.map(porta));
+    rows.push([WAVE.JUMP, bends.turn ? (start) => start + at : WAVE.STOP]);
   } else {
     while (rows.length > 1 && settledRow(rows)) rows.pop();
     if (detune) rows.push(detune);
@@ -612,6 +698,12 @@ function filterOf(notes, chip) {
 }
 
 const firstWave = (ctrl) => (ctrl & CTRL.TEST && ctrl & CTRL.GATE ? ctrl : FIRST_WAVE_DEFAULT);
+
+const unbroken = (notes, frames) => {
+  const following = notes.filter((n) => n.start);
+  const tones = following.filter((n) => tonal(n.body[0]) && n.body[0].ctrl & CTRL.GATE && tonal(frames[n.start - 1]));
+  return tones.length > 0 && tones.length >= following.length * UNBROKEN;
+};
 
 function analyse(chipFrames, { pitch, voices: wanted }) {
   const tracks = chipFrames.map(tracksOf);
@@ -677,13 +769,23 @@ const releaseBefore = (notes, shortestRow) => {
 function buildSong(a, options) {
   let song;
   for (let cap = MAX_INSTRUMENTS_A_VOICE; cap >= MIN_INSTRUMENTS_A_VOICE; cap -= 2) {
-    song = songWith(a, { ...options, cap });
-    if (!song.dropped.length) break;
+    for (const detailed of [true, false]) {
+      song = songWith(a, { ...options, cap, detailed });
+      if (!song.dropped.length) return song;
+    }
   }
   return song;
 }
 
-function songWith(a, { cap, timeline, clock, freqTable, name = "", author = "", released = "" }) {
+function shapesOf(notes, options) {
+  const shapes = notes.map((n) => shapeOf(n, options));
+  const groups = new Map();
+  shapes.filter((s) => s.bends).forEach((s) => groups.set(bendKey(s), [...(groups.get(bendKey(s)) ?? []), s]));
+  const alone = new Set([...groups.values()].filter((g) => !bendAlike(g, options.freqTable)).flat());
+  return shapes.map((s, k) => (alone.has(s) ? shapeOf(notes[k], { ...options, bent: false }) : s));
+}
+
+function songWith(a, { cap, detailed, timeline, clock, freqTable, name = "", author = "", released = "" }) {
   const starts = timeline.map((r) => r.at);
   const rows = starts.length;
   const rowAt = rowIndex(starts);
@@ -696,17 +798,22 @@ function songWith(a, { cap, timeline, clock, freqTable, name = "", author = "", 
   const dropped = new Set();
   const channels = a.voices.map((x, vi) => {
     const chip = a.tracks[x.chip].chip, leads = vi === filterAt;
-    const shapes = x.notes.map((n) => ({ ...shapeOf(n), filtered: leads && filtered(n, chip, x.v) }));
+    const shapes = shapesOf(x.notes, { tailed: detailed, bent: detailed, clock, freqTable }).map((s, k) => ({ ...s, filtered: leads && filtered(x.notes[k], chip, x.v) }));
     const { kept, keys, assign } = clusterShapes(shapes, Math.min(cap, Math.floor(GT2_MAX_INSTRUMENTS / a.voices.length)));
     const freeCuts = new Set();
     const numbers = kept.map((s, k) => {
       const own = x.notes.filter((_, j) => assign[j] === k);
-      const by = s.loop ? 0 : detuneOf(own, clock, freqTable);
+      const by = s.loop || s.tail || s.bends ? 0 : detuneOf(own, clock, freqTable);
       const key = `${keys[k]}|${vi === filterAt ? "f" : ""}|${by}`;
       if (keyIndex.has(key)) return keyIndex.get(key);
       if (instruments.length >= GT2_MAX_INSTRUMENTS) { dropped.add("instruments past GoatTracker's 63"); return instruments.length; }
       const program = leads ? filterOf(own, chip) : null;
-      const wave = tables.add(0, waveRows(s, by ? [by > 0 ? WAVE_PORTA_UP : WAVE_PORTA_DOWN, tables.speed(0, Math.abs(by))] : null));
+      const porta = (d) => {
+        const speed = d ? tables.speed(0, Math.min(SPEED_STEP_MAX, Math.abs(d))) : 0;
+        return speed ? [d > 0 ? WAVE_PORTA_UP : WAVE_PORTA_DOWN, speed] : [WAVE.SAME, WAVE.KEEP];
+      };
+      const bends = s.bends && bendProgram(shapes.filter((t) => t.bends && bendKey(t) === bendKey(s)));
+      const wave = tables.add(0, waveRows(s, { detune: by ? porta(by) : null, bends, porta }));
       const pulse = s.head.some((h) => h.ctrl & CTRL.PULSE) || s.first & CTRL.PULSE ? tables.add(1, pulseRows(s, movingShare(tempo))) : 0;
       const filter = program ? tables.add(2, filterRows(program)) : 0;
       if (program && !program.cuts) freeCuts.add(k);
@@ -718,7 +825,7 @@ function songWith(a, { cap, timeline, clock, freqTable, name = "", author = "", 
       if (!wave) dropped.add("wave table rows past 255");
       const voice = `${String.fromCharCode(65 + x.chip)}${x.v + 1}`;
       instruments.push({ ad: s.ad, sr: s.sr, wave, pulse, filter, vibrato: speed, vibDelay: speed ? vibrato.delay : 0, gate,
-        first: firstWave(s.first), name: `${voice} ${instruments.length + 1}`, voice, uses: 0 });
+        first: unbroken(own, x.frames) ? s.first : firstWave(s.first), name: `${voice} ${instruments.length + 1}`, voice, uses: 0 });
       keyIndex.set(key, instruments.length);
       return instruments.length;
     });
@@ -732,7 +839,7 @@ function songWith(a, { cap, timeline, clock, freqTable, name = "", author = "", 
       cells[r] = [NOTE.FIRST + Math.min(NOTE.HIGHEST, n.note), ins === last ? 0 : ins, 0, 0];
       last = ins;
       const arpeggio = new Set(kept[assign[k]].loop && [...kept[assign[k]].loop, ...(shapes[k].loop ?? [])]);
-      for (const l of legatoOf(n, rowAt, arpeggio)) if (l.row > r && l.row < rows && cells[l.row][0] === NOTE.REST) cells[l.row] = [NOTE.FIRST + Math.min(NOTE.HIGHEST, l.note), 0, CMD.TIE, TIE_SPEED];
+      if (!shapes[k].bends?.swells) for (const l of legatoOf(n, rowAt, arpeggio)) if (l.row > r && l.row < rows && cells[l.row][0] === NOTE.REST) cells[l.row] = [NOTE.FIRST + Math.min(NOTE.HIGHEST, l.note), 0, CMD.TIE, TIE_SPEED];
       if (n.end < n.next && n.end - n.start > TRANSIENT_FRAMES) {
         const off = rowAt(n.end + GATE_TIMER);
         if (off > r && off < rows && cells[off][0] === NOTE.REST) cells[off] = [NOTE.OFF, 0, 0, 0];
