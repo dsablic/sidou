@@ -3816,6 +3816,20 @@ Needs a box with a real SID that takes ASID over USB MIDI, or a DIN one behind a
 
 *Emulator:* `emu-gate/tests/usb.rs`, the three `asid_out_*` tests.
 
+## 58. 2.4.0: the board support and the release
+
+What it decides: whether felucca-bsp `c29b1693`'s key scan and USB host fixes behave on a real FM-1.
+
+- [x] **The install:** main at 33b53626 (FM-1_900, app 576,308 B, SHA-256 d302168e…9912e940), installed over
+  main at 8ad3d643 with Felucca 1.6.1's `fm1_install.py`. 2026-12-25: it finished and the FM-1 answered as FM-1_900.
+  The owner had this build and the list below, and then asked for the release; no result was given item by item.
+- [ ] **Keys, buttons and LEDs:** every key, fast runs and chords, every button; the LEDs steady at the right
+  brightness. *Emulator:* `emu-gate/tests/keys.rs`.
+- [ ] **SEQ while NEW loads:** SONG, NEW, SEQ at once: `LOADING`, then STEP by itself. *Emulator:*
+  `emu-gate/tests/first_use.rs::seq_pressed_right_after_new_opens_step_when_the_song_is_ready`.
+- [ ] **A USB keyboard** on the FM-1's port, unplugged and plugged in again.
+- [ ] **The release package** installed with Felucca's installer; ABOUT says 2.4.0.
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3877,3 +3891,5 @@ Needs a box with a real SID that takes ASID over USB MIDI, or a DIN one behind a
 | 54 2.1.2: the release package | | not run: released on the emulator's tests |
 | 55 2.2.0: the release package | | not run: released on the emulator's tests |
 | 56 2.3.0: DICE's drums over the bass | Pass (the roll) | 2026-12-24, by ear on main's build (FM-1_900); the release package not installed |
+| 57 ASID out | | not run: no box with a real SID to test with |
+| 58 2.4.0: the board support and the release | Pass (the install) | 2026-12-25, main's build (FM-1_900); the release package not installed |

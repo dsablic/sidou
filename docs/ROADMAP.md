@@ -13,20 +13,13 @@ Sizes: S is under a day of work, M a few days, L more.
   Felucca's, byte for byte, on 0x1209:0x0002.
 - **§46's last open step:** back to V16 and SIDOU again (V15 and back passed 2026-12-05).
 - **The first-run tour on a real FM-1**: the one part of the device session not yet checked there.
+- **2.4 with real gear:** ASID OUT into a box with a real SID (§57), and a USB keyboard on the FM-1's own
+  port after the 2.4 board support (§58). S.
 - **A watchdog reset and core 1**: whether the watchdog resets the second core with the chip,
   §42's optional item, not yet run on a unit (SIDOU holds core 1 first thing at every boot). S.
 - **The quality pass, the rest**: the USB drain's headroom and the knob-curve follow-ups from
   the device sessions (the MIDI floods, the `-Oz` items and LIVE's flood margin were settled
   2026-12-04/05, design notes). M.
-
-## Next: 2.4
-
-Built: felucca-bsp `c29b1693` and fm1-emu 0.6.1,
-[ASID out](plans/2026-12-24-asid-out-design.md), and a SEQ press kept while a song loads. Dropped:
-streamed SysEx answers, which would save under a second on the largest file (64 KB, about 3 s from
-the FM-1), since most of a packet's time is not USB's.
-
-- **On a real FM-1 before the release:** a USB keyboard, the keys and their LEDs.
 
 ## 1.x
 
@@ -75,7 +68,7 @@ the FM-1), since most of a packet's time is not USB's.
 ## Later and ideas
 
 - **A second engine on the FM-1's second core** (research): users want SID beside polyphonic
-  synthesis without re-flashing. Flash is the limit (6,760 bytes left in the slot in 2.3.0), so it needs
+  synthesis without re-flashing. Flash is the limit (5,256 bytes left in the slot in 2.4.0), so it needs
   room found first.
 - **Faster firmware switching from the site** (research): the Library page installs another
   firmware package and brings SIDOU back, keeping the songs and sounds on the FM-1.
