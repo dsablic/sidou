@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 const FRAME_CYCLES = { pal: 19656, ntsc: 17095 };
 const PAL_CLOCK = 985248;
+const LINE_CYCLES = 63, SETTLING_FRAMES = 50, STRAY_WRITES = 0.02, QUIET_SHARE = 0.25, LEAD_LINES = 2;
 export const VOICES_A_CHIP = 3;
 export const MAX_INSTRUMENTS_A_VOICE = 6;
 export const GT2_MAX_INSTRUMENTS = 63;
@@ -31,13 +32,34 @@ export class ConvertError extends Error {
   }
 }
 
+function frameStart(run, cycles) {
+  const lines = Math.ceil(cycles / LINE_CYCLES);
+  const heard = new Array(lines).fill(0);
+  for (const c of run.calls.slice(SETTLING_FRAMES)) {
+    const seen = new Set();
+    for (const [cycle, , reg] of c.writes) {
+      if (reg !== REG.MODE) seen.add(Math.floor(((c.start + cycle) % cycles) / LINE_CYCLES));
+    }
+    seen.forEach((line) => heard[line]++);
+  }
+  const stray = run.calls.length * STRAY_WRITES;
+  let quiet = 0, longest = 0, start = 0;
+  for (let k = 0; k < lines * 2; k++) {
+    if (heard[k % lines] <= stray) { quiet++; continue; }
+    if (quiet > longest && quiet < lines) { longest = quiet; start = k % lines; }
+    quiet = 0;
+  }
+  return longest * LINE_CYCLES < cycles * QUIET_SHARE ? 0 : (start - LEAD_LINES) * LINE_CYCLES;
+}
+
 export function framesOfCapture(run) {
   const cycles = run.ntsc ? FRAME_CYCLES.ntsc : FRAME_CYCLES.pal;
   const count = Math.round((run.seconds * run.clock) / cycles);
+  const start = run.rsid ? frameStart(run, cycles) : 0;
   const chips = Array.from({ length: run.chips }, () => Array.from({ length: count }, () => []));
   for (const c of run.calls) {
     for (const [cycle, chip, reg, value] of c.writes) {
-      const f = Math.floor((c.start + cycle) / cycles);
+      const f = Math.max(0, Math.floor((c.start + cycle - start) / cycles));
       if (f < count && chip < run.chips) chips[chip][f].push([reg, value]);
     }
   }

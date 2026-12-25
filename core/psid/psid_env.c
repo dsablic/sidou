@@ -13,10 +13,6 @@
 #define HW_IRQ_VECTOR 0xFFFEu
 #define PORT_HIRAM 0x02u
 #define IRQ_PUSHED_P 0x20u
-#define SID_FIRST 0xD400u
-#define SID_END 0xD800u
-#define SID_WINDOW 0x20u
-#define SID_REG_MASK 0x1Fu
 #define VIC_MASK 0x3Fu
 #define VIC_CTRL1 0x11u
 #define VIC_RASTER 0x12u
@@ -34,16 +30,6 @@ static int is_stop(uint32_t addr)
 {
     return addr <= 1u || addr == CPU6502_KERNAL_IRQ_EXIT ||
            addr == CPU6502_KERNAL_IRQ_EXIT_SHORT || addr == CPU6502_KERNAL_NMI_EXIT;
-}
-
-static int sid_window(const psid_env* e, uint32_t addr)
-{
-    const psid_header* h = e->h;
-    if (h->sid2 && addr - h->sid2 < SID_WINDOW)
-        return 1;
-    if (h->sid3 && addr - h->sid3 < SID_WINDOW)
-        return 2;
-    return addr >= SID_FIRST && addr < SID_END ? 0 : -1;
 }
 
 static uint32_t cia1_counter(const psid_env* e, uint32_t cycle)
@@ -74,15 +60,15 @@ static uint8_t io_read(void* user, uint32_t addr, uint32_t cycle)
 {
     psid_env* e = (psid_env*)user;
     uint32_t reg = addr & CIA_MIRROR_MASK;
-    int w = sid_window(e, addr);
+    int w = psid_sid_window(e->h, addr);
     uint8_t v;
     if (w >= 0) {
         e->sid_accesses++;
         return w < 2 && e->shadow[w] ? (uint8_t)sid_shadow_read(e->shadow[w], cycle,
-                                                                 addr & SID_REG_MASK)
+                                                                 addr & PSID_SID_REG_MASK)
                                      : 0;
     }
-    if (addr < SID_FIRST)
+    if (addr < PSID_SID_FIRST)
         return vic_read(e, addr & VIC_MASK, cycle);
     if (addr >= CIA1_FIRST && addr < CIA1_FIRST + CIA_SIZE) {
         if (reg == CIA_TA_LO)
@@ -105,7 +91,7 @@ static void io_write(void* user, uint32_t addr, uint32_t value, uint32_t cycle)
 {
     psid_env* e = (psid_env*)user;
     uint32_t reg = addr & CIA_MIRROR_MASK;
-    int w = sid_window(e, addr);
+    int w = psid_sid_window(e->h, addr);
     if (w >= 0) {
         e->sid_accesses++;
         if (w == 2) {
@@ -113,10 +99,10 @@ static void io_write(void* user, uint32_t addr, uint32_t value, uint32_t cycle)
             return;
         }
         if (e->shadow[w])
-            sid_shadow_write(e->shadow[w], cycle, addr & SID_REG_MASK, value);
+            sid_shadow_write(e->shadow[w], cycle, addr & PSID_SID_REG_MASK, value);
         if (e->sink)
-            e->sink(e->sink_ctx, cycle, (uint32_t)w, addr & SID_REG_MASK, value);
-    } else if (addr < SID_FIRST) {
+            e->sink(e->sink_ctx, cycle, (uint32_t)w, addr & PSID_SID_REG_MASK, value);
+    } else if (addr < PSID_SID_FIRST) {
         reg = addr & VIC_MASK;
         e->vic[reg] = (uint8_t)value;
         if (reg == VIC_IRQ_FLAGS)

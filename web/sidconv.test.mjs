@@ -59,6 +59,23 @@ const sourceOf = (sng) => {
 
 const rowsOfSong = (song) => (song.swing ? song.swing : [song.tempo, song.tempo]);
 
+const twins = JSON.parse(readFileSync(`${here}rsid-fixtures.json`, "utf8"));
+const PAL_FRAME = 19656, GATE = 1, CONTROLS = [4, 11, 18];
+const firstGate = (run) => framesOfCapture(run)[0].findIndex((f) => f.some(([reg, v]) => CONTROLS.includes(reg) && v & GATE));
+const movedBy = (run, frames) => ({ ...run, calls: run.calls.map((c) => ({ ...c, start: c.start + frames * PAL_FRAME })) });
+
+for (const t of twins.twins) {
+  await test(`an RSID driven by ${t.name} converts to the song its PSID gives`, () => {
+    const run = captureOf(Buffer.from(t.rsid, "hex"));
+    assert.equal(run.stopped, "");
+    const psid = captureOf(readFileSync(`${root}${twins.psid}`));
+    const want = convert(movedBy(psid, firstGate(run) - firstGate(psid)), { freqTable });
+    const got = convert(run, { freqTable });
+    for (const part of ["tempo", "patterns", "orders", "instruments", "tables"]) assert.deepEqual(got.song[part], want.song[part], part);
+    assert.equal(got.notes.some((x) => /digi samples/.test(x)), /samples/.test(t.name));
+  });
+}
+
 for (const s of STARTER) {
   await test(`${s.tune}: the row length is the source song's`, () => {
     const { song } = conversionOf(s.tune);

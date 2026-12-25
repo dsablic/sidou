@@ -99,6 +99,19 @@ int psid_env_start(psid_env* e, uint32_t song);
 
 int psid_env_run(psid_env* e, uint32_t cycles);
 
+#define PSID_SID_FIRST 0xD400u
+#define PSID_SID_END 0xD800u
+#define PSID_SID_WINDOW 0x20u
+#define PSID_SID_REG_MASK 0x1Fu
+
+static inline int psid_sid_window(const psid_header* h, uint32_t addr) {
+    if (h->sid2 && addr - h->sid2 < PSID_SID_WINDOW)
+        return 1;
+    if (h->sid3 && addr - h->sid3 < PSID_SID_WINDOW)
+        return 2;
+    return addr >= PSID_SID_FIRST && addr < PSID_SID_END ? 0 : -1;
+}
+
 static inline uint32_t psid_env_now(const psid_env* e) {
     return e->cpu.cycles;
 }
