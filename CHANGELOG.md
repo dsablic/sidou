@@ -21,7 +21,10 @@ All notable changes are documented here. The format follows
 - **Converted tunes sound closer to the original**, PSID and RSID: a long sound played once keeps its own
   instrument, a rhythm that is not a whole number of frames a row stays even, an NTSC tune keeps its
   speed, a hard restart is added only where the tune has one, the filter follows the tune, slow
-  arpeggios last the whole note, and notes let go when the tune's do.
+  arpeggios last the whole note, and notes let go when the tune's do. A tune tuned away from 440 Hz (one
+  in four) keeps its tuning, where the song was up to half a semitone off. A bass that rings on
+  after its key keeps its octave jumps, vibrato and moving pulse, and two voices detuned against each
+  other stay so.
 - **A song tuned away from 440 Hz plays in tune.** GoatTracker's packer can tune a song to another A-4,
   and a `.sng` saved with that setting kept it, but SIDOU played it at 440 Hz and said
   `A-4 PITCH NOT PLAYED`. It now plays the tuning, equal to GoatTracker's.
