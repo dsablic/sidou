@@ -633,12 +633,12 @@ const filterVoice = (a) => {
   return best.index;
 };
 
-const legatoOf = (n, rowAt) => {
+const legatoOf = (n, rowAt, arpeggio) => {
   const out = [];
   let run = 0, cur = n.note;
   for (let i = TRANSIENT_FRAMES; i < n.end - n.start; i++) {
     const p = n.pitches[i];
-    if (p === null || p === cur || wobble(n, p)) { run = 0; continue; }
+    if (p === null || p === cur || wobble(n, p) || arpeggio.has(p - cur)) { run = 0; continue; }
     if (++run >= LEGATO_MIN_FRAMES) {
       const at = n.start + i - run + 1;
       out.push({ row: rowAt(at), note: p });
@@ -731,7 +731,8 @@ function songWith(a, { cap, timeline, clock, freqTable, name = "", author = "", 
       if (ins > 0) instruments[ins - 1].uses++;
       cells[r] = [NOTE.FIRST + Math.min(NOTE.HIGHEST, n.note), ins === last ? 0 : ins, 0, 0];
       last = ins;
-      for (const l of legatoOf(n, rowAt)) if (l.row > r && l.row < rows && cells[l.row][0] === NOTE.REST) cells[l.row] = [NOTE.FIRST + Math.min(NOTE.HIGHEST, l.note), 0, CMD.TIE, TIE_SPEED];
+      const arpeggio = new Set(kept[assign[k]].loop && [...kept[assign[k]].loop, ...(shapes[k].loop ?? [])]);
+      for (const l of legatoOf(n, rowAt, arpeggio)) if (l.row > r && l.row < rows && cells[l.row][0] === NOTE.REST) cells[l.row] = [NOTE.FIRST + Math.min(NOTE.HIGHEST, l.note), 0, CMD.TIE, TIE_SPEED];
       if (n.end < n.next && n.end - n.start > TRANSIENT_FRAMES) {
         const off = rowAt(n.end + GATE_TIMER);
         if (off > r && off < rows && cells[off][0] === NOTE.REST) cells[off] = [NOTE.OFF, 0, 0, 0];

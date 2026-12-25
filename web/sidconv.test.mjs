@@ -354,14 +354,14 @@ await test("a song starts at the first note, not with the tune's silence before 
 
 const heldPitches = (chipFrames, clock) => tracksOf(chipFrames[0]).voices[0].filter((f, i, v) => i && f.freq && f.ctrl & GATE && f.freq === v[i - 1].freq).map((f) => 1200 * Math.log2(f.freq * clock));
 
-const ringing = ({ freqAt = (f) => f, pulseAt = () => 0x800, cutAt = () => 0x40, voices = [0], rows = 24, frames = 96 }) => {
+const ringing = ({ freqAt = (f) => f, pulseAt = () => 0x800, cutAt = () => 0x40, voices = [0], rows = 24, frames = 96, held = 2 }) => {
   const all = Array.from({ length: rows * frames }, () => []);
   for (let r = 0; r < rows; r++) for (let i = 0; i < frames; i++) for (const v of voices) {
     const f = Math.round(freqAt(freqTable[SCALE[(r * 5) % SCALE.length] - 12], i, v)), pw = pulseAt(i), at = v * 7, out = all[r * frames + i];
     if (i === 0) out.push([at + 5, 0x00], [at + 6, 0xcf], [at + 4, 0x40]);
     out.push([at, f & 0xff], [at + 1, f >> 8], [at + 2, pw & 0xff], [at + 3, pw >> 8], [22, cutAt(i)], [23, 0xf1], [24, 0x1f]);
     if (i === 0) out.push([at + 4, 0x41]);
-    if (i === 2) out.push([at + 4, 0x40]);
+    if (i === held) out.push([at + 4, 0x40]);
   }
   return { song: 1, seconds: all.length / 50, clock: 985248, chips: 1, ntsc: false, rsid: false, dropped: 0, stopped: "",
     calls: all.map((f, i) => ({ start: i * PAL_FRAME, writes: f.map(([reg, value], k) => [k * 4, 0, reg, value]) })) };
@@ -380,6 +380,13 @@ await test("a note that rings on after its gate keeps its octave jumps and vibra
   const [bass] = alongside(ringing({ freqAt: (f, i) => f * 2 ** ((i % 12 < 4 ? 1 : 0) + (i > 23 ? swing[i % 8] / 12 : 0)) }));
   const cents = (x, y) => Math.abs(1200 * Math.log2(x.freq / y.freq));
   assert.ok(shareOf(bass, (x, y) => cents(x, y) < 60) > 0.85, `${shareOf(bass, (x, y) => cents(x, y) < 60)}`);
+});
+
+await test("a held note's slow arpeggio plays the tune's three notes and no others", () => {
+  const semitones = (i) => (i ? [0, 3, 7][Math.floor((i - 1) / 3) % 3] : 0);
+  const [bass] = alongside(ringing({ freqAt: (f, i) => f * 2 ** (semitones(i) / 12), held: 93 }));
+  const same = shareOf(bass, (x, y) => Math.abs(1200 * Math.log2(x.freq / y.freq)) < 30);
+  assert.ok(same > 0.85, `${same}`);
 });
 
 await test("the pulse goes on turning between its two ends while a note rings", () => {

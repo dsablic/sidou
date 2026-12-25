@@ -8587,6 +8587,8 @@ gain.
     shared; if it still overflows, the song is built again with fewer instruments a voice, since an
     instrument with no wave program is silent.
   - *A slow arpeggio* needs one and a half turns in the note, not two after the attack.
+    Its steps last as long as a tied note's shortest (3 frames), so a step in the instrument's loop
+    is never also written as a tie: the loop's offsets would be added to it a second time.
   Over 40 RSIDs, the spectra of the tune and its song (without samples, 40 s) correlate 0.79 on average,
   0.70 before; RSID songs with under 70 % of the notes went from 31 to 14 of 242, PSID ones from 25 to
   12 of 174.
