@@ -1750,6 +1750,7 @@ compiler's).
 Skipped, and named in the run's output: the jump tables the compiler leaves
 in `.text` (between its `.GJTIS`/`.GJTIL` and `.GJTIE` marker symbols; the
 names repeat per object file, so a start pairs with the next end above it);
+the constants `app.ld` puts in `.ram_text` (sized data symbols);
 the read-only data after the last function (`.rodata` follows the code in
 `.text`, and 14 bytes of padding after `.ram_text`). Allowed: `trigger` in
 `fm1_fatal_common` (Felucca's `fm1_vec.S`, the fatal-exception stub: the chip

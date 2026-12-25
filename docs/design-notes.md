@@ -7798,7 +7798,8 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The jump tables the compiler leaves in `.text`, between its `.GJTIS`/`.GJTIL` and `.GJTIE`
   marker symbols (the names recur per object file, so a start pairs with the next end above
   it), are skipped; so is what follows the last function (`.rodata`, which the linker script
-  puts after the code). The boundaries are fm1-core's own, not the vendor objdump's, which
+  puts after the code), and so are the named constants `app.ld` puts among `.ram_text`'s functions,
+  by their symbols' type and size. The boundaries are fm1-core's own, not the vendor objdump's, which
   shows the 6-byte compare-and-branch as unknown and disassembles the jump tables as code. A
   walk that does not land exactly on its function's end or a jump table's start means a length
   disagrees with the compiler's.
