@@ -60,7 +60,8 @@
 #define VIC_FLAG_RASTER 0x01u
 #define VIC_FLAGS_UNUSED 0x70u
 #define VIC_ENABLE_UNUSED 0xF0u
-#define RASTER_POWER_ON 0x137u
+#define RASTER_POWER_ON_PAL 0x137u
+#define RASTER_POWER_ON_NTSC 0x000u
 
 #define CIA1_FIRST 0xDC00u
 #define CIA2_FIRST 0xDD00u
@@ -555,9 +556,9 @@ void rsid_env_load(rsid_env* e, uint8_t* mem, const psid_header* h, const uint8_
     set_word(mem, RAM_IRQ, ROM_IRQ);
     set_word(mem, RAM_BRK, ROM_BRK);
     set_word(mem, RAM_NMI, ROM_NMI);
-    e->vic[VIC_CTRL1] = (uint8_t)(VIC_CTRL1_POWER_ON | (RASTER_POWER_ON >> 1 & SET));
-    e->vic[VIC_RASTER] = (uint8_t)RASTER_POWER_ON;
-    e->compare = RASTER_POWER_ON;
+    e->compare = ntsc ? RASTER_POWER_ON_NTSC : RASTER_POWER_ON_PAL;
+    e->vic[VIC_CTRL1] = (uint8_t)(VIC_CTRL1_POWER_ON | (e->compare >> 1 & SET));
+    e->vic[VIC_RASTER] = (uint8_t)e->compare;
     cia_power_on(&e->cia[0]);
     cia_power_on(&e->cia[1]);
     e->cia[0].port[CIA_DDR_A] = CIA1_DDR_A_POWER_ON;

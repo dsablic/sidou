@@ -246,6 +246,21 @@ fn the_video_standard_and_the_sub_tune_reach_init() {
 }
 
 #[test]
+fn a_tune_that_sets_no_raster_line_is_called_every_frame_on_pal_and_ntsc() {
+    let init = format!(
+        "sei\n{CIA1_QUIET}{}lda #1\nsta $d01a\ncli\nrts\n",
+        vector(0x0314)
+    );
+    let handler = format!("{COUNT_AND_LEAVE}asl $d019\njmp $ea81\n");
+    let p = Psid::new(&[(INIT, &init), (HANDLER, &handler)]);
+    for (flags, frame) in [(CLOCK_PAL, FRAME), (CLOCK_NTSC, PSID_FRAME_NTSC)] {
+        let mut m = Machine::new(&rsid_of(&p.clone().flags(flags), INIT));
+        assert_eq!(m.run(50 * frame), RSID_RUN_OK);
+        assert_every(&m.times(0), frame, 49);
+    }
+}
+
+#[test]
 fn what_cannot_run_stops_and_says_where() {
     for (code, why, at) in [
         ("jsr $ffd2\nrts\n", RSID_RUN_ROM, 0xFFD2),

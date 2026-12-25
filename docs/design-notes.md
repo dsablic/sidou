@@ -8492,10 +8492,18 @@ gain.
 - **A frame starts in the tune's longest quiet stretch** (`frameStart` in `web/sidconv.js`): with the
   frame's start at raster 0, a player on line 300 has its writes split over two frames. `$D418` is not
   counted, since samples write it all the time; with no quiet quarter of a frame the start stays at 0.
+- **The raster's line before a tune sets one** is 311 on PAL, as the KERNAL leaves it, and 0 on NTSC,
+  which has no line 311: a tune that only enables the interrupt is still called once a frame.
 - **Real tunes** (HVSC 86, every tenth RSID, 2026-12-25; run locally, none in the repository): of 338
-  that are not BASIC, 241 convert, 95 are samples with no notes, one jams and one (ten SIDs) is refused
-  by the reader. Nine notes in ten or more match in 191 of the 241 (79 %), against 130 of 174 (75 %)
-  for a PSID sample, so what is left is the converter's, not the C64's.
+  that are not BASIC, 242 convert, 94 are samples with next to no notes, one jams and one (ten SIDs)
+  is refused by the reader. Nine notes in ten or more match in 191 of the 242 (79 %), against 130 of
+  174 (75 %) for a PSID sample.
+- **Against libsidplayfp 3.2.0** on the same tunes, ten seconds each, the start of every note by voice:
+  179 of the 207 tunes with more than four notes in both agree on nine notes in ten (of the shorter
+  list) within 45 ms. Its stand-in KERNAL has no jiffy clock, so tunes that wait on `$A2` stop there
+  and play here. Known differences here: an interrupt routine longer than a frame runs fast without
+  the VIC's stolen cycles (Duelling Banjos), and a tune that copies the KERNAL to the RAM under it
+  finds zeros (Sun 01) and is silent.
 - **Proof:** `web/rsid-fixtures.json` (`host/crates/psid-ref/tests/web_rsid.rs`) holds SIDOU LOOP as
   five RSIDs, each driven another way. Each converts to its PSID's song exactly once both start on the
   same frame. A frame's difference in the start alone changes how the converter groups the
