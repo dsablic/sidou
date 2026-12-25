@@ -27,6 +27,15 @@ impl Dma for DmaReadRecorder<'_> {
     }
 }
 
+const AUDIO_RETURN_STEPS: u32 = 32;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum AudioCall {
+    None,
+    Running,
+    Interrupted,
+}
+
 #[derive(Default)]
 pub struct UsbHost {
     pub present: bool,
@@ -35,6 +44,8 @@ pub struct UsbHost {
     pub ep1_in: Vec<Vec<u8>>,
     pub ep4_in: Vec<Vec<u8>>,
     pub sie_in_audio: u64,
+    sie_nested: u64,
+    audio_steps_since: u32,
     sie_seen: u64,
 }
 
@@ -73,10 +84,21 @@ impl UsbHost {
         out
     }
 
-    pub fn after_step(&mut self, soc: &mut Soc, in_audio: bool) {
+    pub fn after_step(&mut self, soc: &mut Soc, audio: AudioCall) {
         let n = soc.usb.sie_accesses;
-        if in_audio {
-            self.sie_in_audio += n - self.sie_seen;
+        if audio == AudioCall::None {
+            self.sie_nested = 0;
+        } else {
+            self.sie_nested += n - self.sie_seen;
+        }
+        if self.sie_nested == 0 {
+            self.audio_steps_since = 0;
+        } else if audio == AudioCall::Running {
+            self.audio_steps_since += 1;
+        }
+        if self.audio_steps_since > AUDIO_RETURN_STEPS {
+            self.sie_in_audio += self.sie_nested;
+            self.sie_nested = 0;
         }
         self.sie_seen = n;
     }

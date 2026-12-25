@@ -84,6 +84,8 @@ enum {
 
 #define GT2_OCTAVE 12u
 #define GT2_TUNED_FRACTION 14u
+#define GT2_A4_SHIFT 12u
+#define GT2_A4_MAX 0xfffffu
 #define GT2_FREQ_MAX 0xffffu
 
 #define GT2_VAR_ZERO 0xfeu
@@ -111,7 +113,7 @@ typedef struct {
     uint8_t var_count;
     uint8_t reserved;
     uint32_t tick0;
-    uint32_t tuned[GT2_OCTAVE];
+    uint32_t tuning;
     uint8_t var[GT2_VAR_MAX];
     uint8_t pat_num[GT2_MAX_PATTERNS];
     uint8_t ins_num[GT2_MAX_INSTR + 1u];
