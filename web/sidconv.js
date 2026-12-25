@@ -4,18 +4,24 @@ const FRAME_CYCLES = { pal: 19656, ntsc: 17095 };
 const PAL_CLOCK = 985248;
 const LINE_CYCLES = 63, SETTLING_FRAMES = 50, STRAY_WRITES = 0.02, QUIET_SHARE = 0.25, LEAD_LINES = 2;
 export const VOICES_A_CHIP = 3;
-export const MAX_INSTRUMENTS_A_VOICE = 6;
+export const MAX_INSTRUMENTS_A_VOICE = 12;
 export const GT2_MAX_INSTRUMENTS = 63;
 
 const REG = { FREQ: 0, PW: 2, CTRL: 4, AD: 5, SR: 6, VOICE: 7, CUT_HI: 22, RES: 23, MODE: 24 };
+const MODE_BITS = 0x70;
 const CTRL = { GATE: 1, TEST: 8, PULSE: 0x40, NOISE: 0x80, WAVES: 0xf0 };
 const NOTE = { FIRST: 0x60, REST: 0xbd, OFF: 0xbe, END: 0xff, HIGHEST: 92 };
-const CMD = { TIE: 3, FUNK: 0xe, TEMPO: 0xf };
+const CMD = { TIE: 3, WAVE: 7, CUTOFF: 0xc, FUNK: 0xe, TEMPO: 0xf };
 const TIE_SPEED = 0;
-const WAVE = { SAME: 0x00, KEEP: 0x80, JUMP: 0xff, STOP: 0x00, ABS: 0x80, DOWN: 0x80 };
+const WAVE = { SAME: 0x00, SILENT: 0xe8, KEEP: 0x80, JUMP: 0xff, STOP: 0x00, ABS: 0x80, DOWN: 0x80 };
 const PULSE_SET = 0x80, FILTER_SET = 0x80, FILTER_CUT = 0x00;
-const FIRST_WAVE_DEFAULT = 0x09, GATE_TIMER = 2, HR_ADSR = "$0F00";
+const FIRST_WAVE_DEFAULT = 0x09, GATE_TIMER = 2, NO_RESTART = 0x80, NO_RESTART_TIMER = 1, RELEASE_TIMER_MAX = 4, RESTART_FRAMES = 3, HR_ADSR = "$0F00";
 const MIN_TEMPO = 3, MAX_TEMPO = 0x7f, MAX_ROW_FRAMES = 16;
+const SWEEP_FRAMES = 32, SWEEP_SPREAD = 3, SWEEP_ODD = 0.2, CUT_STEP = 2;
+const MIN_INSTRUMENTS_A_VOICE = 4;
+const CANDIDATES_A_VOICE = 200;
+const SLOW_ARP_REPEATS = 1.5;
+const UNEVEN_DRIFT = 0.3, UNEVEN_SLACK = 0.75, UNEVEN_SHORTEST = 4.5;
 const SPEED_CALCULATED = 0x80, SPEED_SLOWEST = 0x40, SPEED_STEP_MAX = 0xff, SPEED_SHIFT_MAX = 15, VIBRATO_FIRST_FRAME = 2, VIBRATO_DELAY_MAX = 0xff;
 const GRID_FIT = 0.9, GRID_WINDOW = 12, GRID_SLACK = 0.01, MISS_COST = 200, CHANGE_COST = 16, SEGMENT_HITS = 8, CUT_GAIN = 0.8;
 const BASE_FRAMES = 16, GLIDE_STEP = 2, VIBRATO_TURNS = 5, VIBRATO_RANGE = 0.06, VIBRATO_EVEN = 1.5, NEXT_NOTE_FRAMES = 3, PULSE_RUNS = 2, TRANSIENT_FRAMES = 8, ARP_PERIOD_MAX = 8, ARP_FIT = 0.9, LEGATO_MIN_FRAMES = 3;
@@ -77,14 +83,14 @@ export function tracksOf(chipFrames) {
   const chip = [];
   for (const writes of chipFrames) {
     const rose = [false, false, false], fell = [false, false, false];
-    let volumeWrites = 0;
+    let volumeWrites = 0, pass = 0;
     for (const [reg, value] of writes) {
       if (reg < VOICES_A_CHIP * REG.VOICE && reg % REG.VOICE === REG.CTRL) {
         const v = Math.floor(reg / REG.VOICE), was = regs[reg] & CTRL.GATE, now = value & CTRL.GATE;
         if (!was && now) rose[v] = true;
         if (was && !now) fell[v] = true;
       }
-      if (reg === REG.MODE) volumeWrites++;
+      if (reg === REG.MODE) { volumeWrites++; pass = value & MODE_BITS || pass; }
       regs[reg] = value;
     }
     voices.forEach((frames, v) => {
@@ -96,7 +102,7 @@ export function tracksOf(chipFrames) {
         rose: rose[v], fell: fell[v] && !(regs[o + REG.CTRL] & CTRL.GATE),
       });
     });
-    chip.push({ cut: regs[REG.CUT_HI], res: regs[REG.RES], mode: regs[REG.MODE], volumeWrites });
+    chip.push({ cut: regs[REG.CUT_HI], res: regs[REG.RES], mode: regs[REG.MODE], pass: pass || regs[REG.MODE] & MODE_BITS, volumeWrites });
   }
   return { voices, chip };
 }
@@ -161,6 +167,14 @@ const vibratoIn = (body, held) => {
   return vibratoOf(body.slice(TRANSIENT_FRAMES + 1, held).filter(tonal).map((f) => f.freq));
 };
 
+const sameEnvelope = (a, b) => a.ad === b.ad && a.sr === b.sr;
+
+const restartsAt = (frames, start) => {
+  const at = frames[start], before = frames[start - 1], earlier = frames[start - 1 - RESTART_FRAMES];
+  if (!before || !earlier) return null;
+  return (at.ctrl & CTRL.TEST) !== 0 || (before.ctrl & CTRL.TEST) !== 0 || (!sameEnvelope(before, earlier) && !sameEnvelope(before, at));
+};
+
 function notesOf(frames, pitch) {
   const onsets = [];
   frames.forEach((f, i) => { if (f.rose) onsets.push(i); });
@@ -173,7 +187,7 @@ function notesOf(frames, pitch) {
     const heard = body.map((f) => (audible(f) ? pitch(f.freq) : null));
     const vibrato = vibratoIn(body, end - start);
     const note = vibrato ? pitch(vibrato.center) : baseOf(pitches.slice(1, Math.max(2, Math.min(end - start, BASE_FRAMES)))) ?? heard.find((p) => p !== null);
-    return { start, end, next, body, pitches, heard, vibrato, note: note ?? null };
+    return { start, end, next, body, pitches, heard, vibrato, restart: restartsAt(frames, start), note: note ?? null };
   }).filter((n) => n.note !== null);
 }
 
@@ -218,6 +232,27 @@ const coarser = (x, y) => {
   return d > 0 || (d === 0 && y.lengths.length < x.lengths.length) ? y : x;
 };
 
+const nearestLengths = (every) => {
+  const halves = Math.round(every * 2);
+  return halves % 2 ? [(halves + 1) / 2, (halves - 1) / 2] : [halves / 2];
+};
+
+const unevenPlan = (all) => {
+  const span = all[all.length - 1] - all[0];
+  const step = UNEVEN_DRIFT / Math.max(1, span / MIN_TEMPO);
+  let best = null;
+  for (let every = MAX_ROW_FRAMES; every >= UNEVEN_SHORTEST; every -= step * every / MIN_TEMPO) {
+    let x = 0, y = 0;
+    for (const f of all) { const turn = (2 * Math.PI * f) / every; x += Math.cos(turn); y += Math.sin(turn); }
+    const phase = (Math.atan2(y, x) / (2 * Math.PI)) * every;
+    const misses = all.filter((f) => Math.abs(f - phase - Math.round((f - phase) / every) * every) > UNEVEN_SLACK).length;
+    const cost = costOf(span / every, misses);
+    if (!best || cost < best.cost) best = { cost, every, phase };
+  }
+  const first = Math.round((all[0] - best.phase) / best.every);
+  return { segments: [{ start: best.phase + first * best.every, lengths: nearestLengths(best.every), every: best.every }], cost: best.cost };
+};
+
 const costOf = (rows, misses) => rows + MISS_COST * misses;
 
 const wholePlan = (all) => {
@@ -250,11 +285,29 @@ function segmentsOf(onsets) {
   const all = [...new Set(onsets)].sort((a, b) => a - b);
   if (all.length === 0) return [{ start: 0, lengths: [6] }];
   const whole = wholePlan(all), cut = segmentedPlan(all);
-  return (cut.cost < whole.cost * CUT_GAIN ? cut : whole).segments;
+  const even = cut.cost < whole.cost * CUT_GAIN ? cut : whole;
+  const uneven = unevenPlan(all);
+  return (uneven.cost < even.cost * CUT_GAIN ? uneven : even).segments;
+}
+
+function atSpeed(segment, speed) {
+  if (speed === 1 && !segment.every) return segment;
+  const every = segment.every ?? meanLength(segment.lengths);
+  const lengths = nearestLengths(Math.max(MIN_TEMPO, every * speed));
+  return { ...segment, every, lengths, stretch: meanLength(lengths) / every };
 }
 
 function rowStarts(segments, frames) {
   const first = segments[0];
+  if (first.every) {
+    const rows = [];
+    segments.forEach((seg, k) => {
+      const until = k + 1 < segments.length ? segments[k + 1].start : frames;
+      let first = true;
+      for (let at = k === 0 ? seg.start % seg.every : seg.start; at < until; at += seg.every, first = false) rows.push({ at: Math.max(0, Math.round(at)), lengths: seg.lengths, first, steady: true });
+    });
+    return rows;
+  }
   const pair = first.lengths.reduce((x, y) => x + y, 0);
   const rows = [];
   segments.forEach((seg, k) => {
@@ -280,9 +333,9 @@ function rowIndex(starts) {
   };
 }
 
-const periodOf = (offsets) => {
+const periodOf = (offsets, repeats = 2) => {
   for (let p = 1; p <= ARP_PERIOD_MAX; p++) {
-    if (offsets.length < p * 2) break;
+    if (offsets.length < p * repeats) break;
     let same = 0;
     for (let i = 0; i + p < offsets.length; i++) if (offsets[i] === offsets[i + p]) same++;
     if (same / (offsets.length - p) >= ARP_FIT) return p;
@@ -292,6 +345,12 @@ const periodOf = (offsets) => {
 
 const encodeRelative = (o) => (o >= 0 ? Math.min(o, 0x5f) : Math.max(0x60, WAVE.DOWN + o));
 const encodeAbsolute = (n) => WAVE.ABS + Math.max(1, Math.min(n, 0x5f));
+
+const slowLoop = (steady, from) => {
+  const period = periodOf(steady, SLOW_ARP_REPEATS);
+  const turn = Array.from({ length: period }, (_, i) => steady[from + i - period]);
+  return period > 1 && from >= period && steady.length > from && new Set(turn).size > 1 ? turn : null;
+};
 
 const wobble = (n, p) => n.vibrato !== null && Math.abs(p - n.note) <= 1;
 
@@ -306,16 +365,17 @@ function shapeOf(n) {
   }
   const after = steady.slice(transient).filter((o) => o !== null);
   const period = periodOf(after);
-  const loop = period > 1 && new Set(after.slice(0, period)).size > 1 ? after.slice(0, period) : null;
+  const own = period > 1 && new Set(after.slice(0, period)).size > 1 ? after.slice(0, period) : null;
+  const loop = own ?? (n.vibrato || steady.includes(null) ? null : slowLoop(steady, transient));
   const sounding = n.body.slice(1, Math.max(2, len));
   const pulsed = sounding.find((f) => f.ctrl & CTRL.PULSE) ?? sounding[0] ?? n.body[0];
   const sweep = runsOf(sounding.slice(sounding.indexOf(pulsed)).map((f) => f.pw)).slice(0, PULSE_RUNS).map((r) => ({ time: Math.min(0x7f, r.changes), speed: Math.max(-128, Math.min(127, Math.round(r.sum / r.changes))) }));
-  return { first: n.body[0].ctrl, ad: n.body[0].ad, sr: n.body[0].sr, head, loop, pw: pulsed.pw, sweep, len, vibrato: n.vibrato !== null };
+  return { first: n.body[0].ctrl, ad: n.body[0].ad, sr: n.body[0].sr, head, loop, pw: pulsed.pw, sweep, len, lasts: n.next - n.start, vibrato: n.vibrato !== null };
 }
 
 const keyOf = (s) => {
   const head = s.head.map((h) => `${h.ctrl.toString(16)}${h.pitch !== null ? `@${h.pitch}` : `+${h.rel ?? "x"}`}`).join(" ");
-  return `${s.first}|${s.ad}|${s.sr}|${head}|${s.loop ? s.loop.join(",") : "-"}|${s.pw >> 8}${s.vibrato ? "~" : ""}`;
+  return `${s.first}|${s.ad}|${s.sr}|${head}|${s.loop ? s.loop.join(",") : "-"}|${s.pw >> 8}${s.vibrato ? "~" : ""}${s.filtered ? "f" : ""}`;
 };
 
 const distance = (a, b) => {
@@ -326,19 +386,35 @@ const distance = (a, b) => {
     const p = a.head[i], q = b.head[i];
     if (!p || !q) d += 2; else if ((p.ctrl & CTRL.WAVES) !== (q.ctrl & CTRL.WAVES)) d += 4; else if (p.rel !== q.rel) d += 1;
   }
-  return d + (String(a.loop) === String(b.loop) ? 0 : 6) + Math.abs((a.pw >> 8) - (b.pw >> 8)) / 4 + (a.vibrato === b.vibrato ? 0 : 2);
+  return d + (String(a.loop) === String(b.loop) ? 0 : 6) + Math.abs((a.pw >> 8) - (b.pw >> 8)) / 4 + (a.vibrato === b.vibrato ? 0 : 2) + (a.filtered === b.filtered ? 0 : 6);
 };
+
+function leastWrong(kinds, cap) {
+  if (kinds.length <= cap) return kinds;
+  const candidates = kinds.slice(0, CANDIDATES_A_VOICE);
+  const wrong = kinds.map(() => Infinity);
+  const apart = candidates.map((c) => kinds.map((k) => (c === k ? 0 : (distance(c.shape, k.shape) + 1) * k.frames)));
+  const kept = [];
+  while (kept.length < cap) {
+    const left = apart.map((row) => row.reduce((sum, d, i) => sum + Math.min(d, wrong[i]), 0));
+    const best = left.indexOf(Math.min(...left));
+    kept.push(kinds[best]);
+    apart[best].forEach((d, i) => { wrong[i] = Math.min(wrong[i], d); });
+    if (kept.length === candidates.length) break;
+  }
+  return [...new Set(kept)];
+}
 
 function clusterShapes(shapes, cap = MAX_INSTRUMENTS_A_VOICE) {
   const counts = new Map();
   shapes.forEach((s) => {
     const k = keyOf(s);
-    const c = counts.get(k) ?? { key: k, shape: s, count: 0 };
-    c.count++;
+    const c = counts.get(k) ?? { key: k, shape: s, frames: 0 };
+    c.frames += s.lasts;
     if (s.len > c.shape.len) c.shape = s;
     counts.set(k, c);
   });
-  const kept = [...counts.values()].sort((a, b) => b.count - a.count).slice(0, cap);
+  const kept = leastWrong([...counts.values()].sort((a, b) => b.frames - a.frames), cap);
   const pick = (s) => {
     const own = kept.findIndex((c) => c.key === keyOf(s));
     if (own >= 0) return own;
@@ -353,11 +429,15 @@ class Tables {
   constructor() {
     this.left = [[], [], [], []];
     this.right = [[], [], [], []];
+    this.placed = new Map();
   }
 
   add(t, rows) {
+    const key = `${t}|${rows.map(([l, r]) => `${l}.${typeof r === "function" ? `+${r(0)}` : r}`).join(" ")}`;
+    if (this.placed.has(key)) return this.placed.get(key);
     const start = this.left[t].length + 1;
     if (start - 1 + rows.length > TABLE_MAX) return 0;
+    this.placed.set(key, start);
     rows.forEach(([l, r]) => {
       this.left[t].push(l);
       this.right[t].push(typeof r === "function" ? r(start) : r);
@@ -400,15 +480,20 @@ function vibratoRow(notes, tempo, freqTable) {
   return { row: calculated ? [SPEED_CALCULATED | speed, shift] : [speed, even], delay: Math.max(1, Math.min(VIBRATO_DELAY_MAX, 1 + wait)) };
 }
 
+const settledRow = (rows) => {
+  const [wave, note] = rows[rows.length - 1];
+  return wave === WAVE.SAME && (note === WAVE.KEEP || note === rows[rows.length - 2][1]);
+};
+
 const waveRows = (s) => {
   const rows = [];
   let wave = -1, held = null;
   for (const h of s.head) {
-    const w = h.ctrl === wave ? WAVE.SAME : h.ctrl;
+    const w = h.ctrl === wave ? WAVE.SAME : h.ctrl & CTRL.WAVES ? h.ctrl : WAVE.SILENT | (h.ctrl & 0x0f);
     wave = h.ctrl;
     const free = s.vibrato && h.pitch === null && h.rel !== null && h.rel === held;
     held = h.pitch === null ? h.rel : null;
-    rows.push([w === WAVE.SAME && rows.length === 0 ? h.ctrl : w, h.pitch ?? (h.rel === null || free ? WAVE.KEEP : encodeRelative(h.rel))]);
+    rows.push([w === WAVE.SAME && rows.length === 0 ? h.ctrl || WAVE.SILENT : w, h.pitch ?? (h.rel === null || free ? WAVE.KEEP : encodeRelative(h.rel))]);
   }
   if (rows.length === 0) rows.push([s.first & ~CTRL.TEST, 0]);
   if (s.loop) {
@@ -416,6 +501,7 @@ const waveRows = (s) => {
     s.loop.forEach((o) => rows.push([WAVE.SAME, encodeRelative(o)]));
     rows.push([WAVE.JUMP, (start) => start + at]);
   } else {
+    while (rows.length > 1 && settledRow(rows)) rows.pop();
     rows.push([WAVE.JUMP, WAVE.STOP]);
   }
   return rows;
@@ -428,7 +514,34 @@ const pulseRows = (s) => {
   return rows;
 };
 
-const filterRows = (f) => [[FILTER_SET | (f.mode & 0x70), f.res], [FILTER_CUT, f.cut], [WAVE.JUMP, 0]];
+const signedByte = (d) => ((d + 0x180) & 0xff) - 0x80;
+
+const cutRuns = (cuts) => {
+  const rows = [];
+  for (let i = 1; i < cuts.length; i++) {
+    const speed = signedByte(cuts[i] - cuts[i - 1]) & 0xff, last = rows[rows.length - 1];
+    if (last && last[1] === speed && last[0] < 0x7f) last[0]++; else rows.push([1, speed]);
+  }
+  while (rows.length && rows[rows.length - 1][1] === 0) rows.pop();
+  return rows;
+};
+
+const filterRows = (f) => [[FILTER_SET | f.mode, f.res], ...(f.cuts ? [[FILTER_CUT, f.cuts[0]], ...cutRuns(f.cuts)] : []), [WAVE.JUMP, 0]];
+
+const mostOften = (values) => {
+  const counts = new Map();
+  values.forEach((v) => counts.set(v, (counts.get(v) ?? 0) + 1));
+  return [...counts].reduce((x, y) => (y[1] > x[1] ? y : x))[0];
+};
+
+function filterOf(notes, chip) {
+  const settled = notes.map((n) => chip[Math.min(n.start + 1, n.next - 1)]);
+  const [mode, res] = mostOften(settled.map((c) => `${c.pass},${c.res}`)).split(",").map(Number);
+  const series = notes.map((n) => chip.slice(n.start, Math.min(n.next, n.start + SWEEP_FRAMES)).map((c) => c.cut));
+  const cuts = Array.from({ length: Math.max(...series.map((x) => x.length)) }, (_, i) => median(series.filter((x) => x.length > i).map((x) => x[i])));
+  const off = series.flatMap((x) => x.map((c, i) => Math.abs(c - cuts[i])));
+  return { mode, res, cuts: median(off) <= SWEEP_SPREAD && off.filter((d) => d > SWEEP_SPREAD).length <= off.length * SWEEP_ODD ? cuts : null };
+}
 
 const firstWave = (ctrl) => (ctrl & CTRL.TEST && ctrl & CTRL.GATE ? ctrl : FIRST_WAVE_DEFAULT);
 
@@ -440,11 +553,13 @@ function analyse(chipFrames, { pitch, voices: wanted }) {
   return { tracks, voices: voices.slice(0, used) };
 }
 
+const filtered = (n, chip, v) => (chip[Math.min(n.start + 1, n.next - 1)].res & (1 << v)) !== 0;
+
 const filterVoice = (a) => {
   let best = { score: 0, index: -1 };
   a.voices.forEach((x, i) => {
     const chip = a.tracks[x.chip].chip;
-    const score = x.notes.filter((n) => chip[n.start] && chip[n.start].res & (1 << x.v)).length;
+    const score = x.notes.filter((n) => filtered(n, chip, x.v)).length;
     if (score > best.score) best = { score, index: i };
   });
   return best.index;
@@ -466,34 +581,73 @@ const legatoOf = (n, rowAt) => {
   return out;
 };
 
-function buildSong(a, { timeline, freqTable, name = "", author = "", released = "" }) {
+function followCutoff(cells, starts, chip, notes) {
+  let set = null;
+  notes.forEach(({ row, free }, k) => {
+    if (!free) { set = null; return; }
+    const until = k + 1 < notes.length ? notes[k + 1].row : cells.length;
+    for (let r = row; r < until; r++) {
+      const { cut } = chip[Math.min(starts[r] + 1, chip.length - 1)];
+      if (cells[r][2] !== 0 || (set !== null && Math.abs(cut - set) < CUT_STEP)) continue;
+      cells[r][2] = CMD.CUTOFF;
+      cells[r][3] = cut;
+      set = cut;
+    }
+  });
+}
+
+const quietFrom = (n) => {
+  const last = n.body.findLastIndex((f) => f.ctrl & CTRL.WAVES);
+  return last >= TRANSIENT_FRAMES ? n.start + last + 1 : n.next;
+};
+
+const releaseBefore = (notes, shortestRow) => {
+  const early = median(notes.map((n) => n.next - n.end));
+  return early < shortestRow && early <= RELEASE_TIMER_MAX ? Math.max(NO_RESTART_TIMER, early) : NO_RESTART_TIMER;
+};
+
+function buildSong(a, options) {
+  let song;
+  for (let cap = MAX_INSTRUMENTS_A_VOICE; cap >= MIN_INSTRUMENTS_A_VOICE; cap -= 2) {
+    song = songWith(a, { ...options, cap });
+    if (!song.dropped.length) break;
+  }
+  return song;
+}
+
+function songWith(a, { cap, timeline, freqTable, name = "", author = "", released = "" }) {
   const starts = timeline.map((r) => r.at);
   const rows = starts.length;
   const rowAt = rowIndex(starts);
   const tempo = Math.round(meanLength(timeline[0].lengths));
+  const shortestRow = Math.min(...timeline.flatMap((r) => r.lengths));
   const tables = new Tables();
   const instruments = [];
   const keyIndex = new Map();
   const filterAt = filterVoice(a);
   const dropped = new Set();
   const channels = a.voices.map((x, vi) => {
-    const shapes = x.notes.map(shapeOf);
-    const { kept, keys, assign } = clusterShapes(shapes);
+    const chip = a.tracks[x.chip].chip, leads = vi === filterAt;
+    const shapes = x.notes.map((n) => ({ ...shapeOf(n), filtered: leads && filtered(n, chip, x.v) }));
+    const { kept, keys, assign } = clusterShapes(shapes, Math.min(cap, Math.floor(GT2_MAX_INSTRUMENTS / a.voices.length)));
+    const freeCuts = new Set();
     const numbers = kept.map((s, k) => {
       const key = `${keys[k]}|${vi === filterAt ? "f" : ""}`;
       if (keyIndex.has(key)) return keyIndex.get(key);
       if (instruments.length >= GT2_MAX_INSTRUMENTS) { dropped.add("instruments past GoatTracker's 63"); return instruments.length; }
-      const longest = x.notes[assign.indexOf(k)];
-      const chipState = a.tracks[x.chip].chip[longest.start];
+      const program = leads ? filterOf(x.notes.filter((_, j) => assign[j] === k), chip) : null;
       const wave = tables.add(0, waveRows(s));
       const pulse = s.head.some((h) => h.ctrl & CTRL.PULSE) || s.first & CTRL.PULSE ? tables.add(1, pulseRows(s)) : 0;
-      const filter = vi === filterAt && chipState ? tables.add(2, filterRows(chipState)) : 0;
+      const filter = program ? tables.add(2, filterRows(program)) : 0;
+      if (program && !program.cuts) freeCuts.add(k);
       const wobbling = x.notes.filter((n, j) => assign[j] === k && n.vibrato);
       const vibrato = s.vibrato && wobbling.length ? vibratoRow(wobbling, tempo, freqTable) : null;
       const speed = vibrato ? tables.speed(...vibrato.row) : 0;
+      const known = x.notes.filter((n, j) => assign[j] === k && n.restart !== null);
+      const gate = known.filter((n) => n.restart).length * 2 >= known.length && known.length ? GATE_TIMER : NO_RESTART | releaseBefore(x.notes.filter((_, j) => assign[j] === k), shortestRow);
       if (!wave) dropped.add("wave table rows past 255");
       const voice = `${String.fromCharCode(65 + x.chip)}${x.v + 1}`;
-      instruments.push({ ad: s.ad, sr: s.sr, wave, pulse, filter, vibrato: speed, vibDelay: speed ? vibrato.delay : 0, gate: GATE_TIMER,
+      instruments.push({ ad: s.ad, sr: s.sr, wave, pulse, filter, vibrato: speed, vibDelay: speed ? vibrato.delay : 0, gate,
         first: firstWave(s.first), name: `${voice} ${instruments.length + 1}`, voice, uses: 0 });
       keyIndex.set(key, instruments.length);
       return instruments.length;
@@ -512,7 +666,10 @@ function buildSong(a, { timeline, freqTable, name = "", author = "", released = 
         const off = rowAt(n.end + GATE_TIMER);
         if (off > r && off < rows && cells[off][0] === NOTE.REST) cells[off] = [NOTE.OFF, 0, 0, 0];
       }
+      const quiet = rowAt(quietFrom(n));
+      if (quiet > r && quiet < Math.min(rows, rowAt(n.next)) && cells[quiet][2] === 0) cells[quiet].splice(2, 2, CMD.WAVE, 0);
     });
+    if (freeCuts.size) followCutoff(cells, starts, chip, x.notes.map((n, k) => ({ row: rowAt(n.start), free: freeCuts.has(assign[k]) })));
     return cells;
   });
   const changes = placeTempo(channels, tempoCells(timeline, tables));
@@ -530,7 +687,7 @@ const tempoCells = (timeline, tables) => {
       return [CMD.FUNK, tables.speed(row.lengths[0], row.lengths[1])];
     }
     const next = i + 1 < timeline.length ? timeline[i + 1].at : row.at + row.lengths[0];
-    const length = Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, next - row.at));
+    const length = Math.max(MIN_TEMPO, Math.min(MAX_TEMPO, row.steady ? row.lengths[0] : next - row.at));
     if (now === length) return null;
     now = length;
     return [CMD.TEMPO, length];
@@ -641,7 +798,7 @@ function simplifications(a, song, run) {
   const out = [];
   const anyVolumeDigi = a.tracks.some((t) => t.chip.some((c) => c.volumeWrites >= DIGI_VOLUME_WRITES));
   if (anyVolumeDigi) out.push("digi samples (fast volume-register writes) are dropped");
-  out.push(`hard restarts are GoatTracker's own: gate off ${GATE_TIMER} frames before each note, ADSR ${HR_ADSR}`);
+  if (song.instruments.some((i) => !(i.gate & NO_RESTART))) out.push(`hard restarts are GoatTracker's own: gate off ${GATE_TIMER} frames before each note, ADSR ${HR_ADSR}`);
   out.push(`${song.swing ? `swing as funktempo ${song.swing.join("/")}` : `tempo ${song.tempo} (frames a row)`}${song.changes > 1 ? `, with ${song.changes - 1} tempo changes` : ""}; notes off the row grid move to the nearest row`);
   out.push(`instruments: at most ${MAX_INSTRUMENTS_A_VOICE} a voice, each note given the closest; ring and sync detail, filter sweeps and pulse sweeps past their first turn are simplified`);
   const vibrato = a.voices.reduce((k, x) => k + x.notes.filter((n) => n.vibrato).length, 0);
@@ -661,19 +818,23 @@ export function convert(run, { freqTable, name, author, released }) {
   const onsets = a.voices.flatMap((x) => x.notes.map((n) => n.start));
   if (onsets.length === 0) throw new ConvertError("no notes found: the tune is silent, or all digi samples");
   const frames = a.tracks[0].voices[0].length;
-  const timeline = rowStarts(segmentsOf(onsets), frames);
+  const speed = run.ntsc ? (FRAME_CYCLES.ntsc / clock) / (FRAME_CYCLES.pal / PAL_CLOCK) : 1;
+  const segments = segmentsOf(onsets).map((s) => atSpeed(s, speed));
+  const timeline = rowStarts(segments, frames);
+  const stretch = segments[0].stretch ?? 1;
   const song = buildSong(a, { timeline, freqTable, name, author, released });
-  return { song, analysis: a, bytes: writeSng(song), notes: simplifications(a, song, run) };
+  return { song, stretch, analysis: a, bytes: writeSng(song), notes: simplifications(a, song, run) };
 }
 
 export function writesOf(run) {
   return run.calls.flatMap((c) => c.writes.map(([cycle, chip, reg, value]) => [c.start + cycle, chip, reg, value]));
 }
 
-export function measure(run, played, freqTable) {
+export function measure(run, played, freqTable, stretch = 1) {
   const pitch = makePitch(freqTable, run.clock);
-  const original = noteLists(framesOfCapture(run), pitch).slice(0, VOICES_A_CHIP);
-  return closeness(original, noteLists(framesOfPlayer(played), pitch, original.length));
+  const original = noteLists(framesOfCapture(run), pitch).slice(0, VOICES_A_CHIP)
+    .map((notes) => notes.map((n) => ({ ...n, frame: Math.round(n.frame * stretch) })));
+  return closeness(original, noteLists(framesOfPlayer(played), makePitch(freqTable, PAL_CLOCK), original.length));
 }
 
 export function noteLists(chipFrames, pitch, voices) {

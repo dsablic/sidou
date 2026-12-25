@@ -61,7 +61,7 @@ export function setupConvert({ $, el, say, save, send, edit, stemOf, kb, patcher
       const bytes = core.write().bytes;
       const chipA = c.song.channels > VOICES_A_CHIP ? previewSong(c.song) : c.bytes;
       core.read(chipA);
-      const close = measure(captured, core.frames(seconds * FRAME_RATE), core.freqTable());
+      const close = measure(captured, core.frames(seconds * FRAME_RATE), core.freqTable(), c.stretch);
       state.result = { captured, c, bytes, chipA, close, seconds, song, stem: `${stemOf(h.name || state.file.name)}${h.songs > 1 ? `-${song}` : ""}` };
       show();
       say($("sid-state"), `Converted: ${kb(bytes.length)}.`, "ok");

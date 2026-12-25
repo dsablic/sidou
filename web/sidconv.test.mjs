@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { loadCore } from "./core.js";
 import {
   ConvertError, GT2_MAX_INSTRUMENTS, MAX_INSTRUMENTS_A_VOICE, closeness, convert, framesOfCapture, framesOfPlayer,
-  makePitch, noteLists, previewSong, tracksOf, frameMatch,
+  makePitch, measure, noteLists, previewSong, tracksOf, frameMatch,
 } from "./sidconv.js";
 import { loadTune } from "./tune.js";
 
@@ -250,6 +250,125 @@ for (const [name, tune] of [
     }
   });
 }
+
+const phrase = ({ rowFrames, rows, held = 3, chord = null, restart = false, cutAt = null, routed = () => cutAt !== null }) => {
+  const frames = Array.from({ length: Math.ceil(rows * rowFrames) + 8 }, () => []);
+  for (let r = 0; r < rows; r++) {
+    const at = Math.round(r * rowFrames), next = Math.round((r + 1) * rowFrames), freq = freqTable[SCALE[(r * 5) % SCALE.length]];
+    frames[at].push([5, 0x0a], [6, 0xd8], [0, freq & 0xff], [1, freq >> 8], [4, 0x20], [4, 0x21]);
+    if (r === 0) frames[at].push([24, 0x1f]);
+    if (cutAt) for (let i = at; i < next; i++) frames[i].push([23, routed(r) ? 0xf1 : 0xf0], [22, cutAt(i, i - at)]);
+    if (chord) for (let i = at; i < next; i++) { const f = Math.round(freq * 2 ** ((Math.floor((i - at) / 4) % 2 ? chord : 0) / 12)); frames[i].push([0, f & 0xff], [1, f >> 8]); }
+    frames[at + held].push([4, 0x20]);
+    if (restart) frames[next - 2].push([5, 0x0f], [6, 0x00]);
+  }
+  const calls = frames.map((f, i) => ({ start: i * PAL_FRAME, writes: f.map(([reg, value], k) => [k * 4, 0, reg, value]) }));
+  return { song: 1, seconds: frames.length / 50, clock: 985248, chips: 1, ntsc: false, rsid: false, calls, dropped: 0, stopped: "" };
+};
+const playedTracks = (c, run) => {
+  core.read(c.bytes);
+  return tracksOf(framesOfPlayer(core.frames(Math.round(run.seconds * 50)))[0]);
+};
+
+await test("a player whose row is not a whole number of frames keeps an even rhythm", () => {
+  for (const rowFrames of [5.545, 6.2]) {
+    const run = phrase({ rowFrames, rows: 128 });
+    const c = convert(run, { freqTable });
+    assert.equal(c.song.changes, 1, "one tempo, not a change every few rows");
+    core.read(c.bytes);
+    const pitch = makePitch(freqTable, run.clock);
+    const at = noteLists(framesOfPlayer(core.frames(run.seconds * 50)), pitch, 3)[0].slice(0, 128).map((n) => n.frame);
+    const gaps = at.slice(1).map((x, i) => x - at[i]);
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1, `${rowFrames}: gaps ${[...new Set(gaps)]}`);
+    assert.ok(Math.abs(gaps.reduce((x, y) => x + y, 0) / gaps.length / rowFrames - 1) < 0.05);
+    assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), freqTable, c.stretch)[0].score > 0.95);
+  }
+});
+
+await test("a hard restart is written only where the tune has one", () => {
+  const releasing = (restart) => {
+    const run = phrase({ rowFrames: 6, rows: 64, restart });
+    const [voice] = playedTracks(convert(run, { freqTable }), run).voices;
+    return voice.slice(60, 300).filter((f) => f.ad === 0x0a && f.sr === 0xd8).length / 240;
+  };
+  assert.ok(releasing(false) > 0.95, `${releasing(false)} of the frames keep the note's envelope`);
+  assert.ok(releasing(true) < 0.8, `${releasing(true)}`);
+});
+
+await test("a long sound heard once keeps its own instrument among many short ones", () => {
+  const run = phrase({ rowFrames: 6, rows: 200 });
+  const at = (r) => run.calls[r * 6].writes;
+  const envelope = (r, value) => { at(r).find(([, , reg]) => reg === 5)[3] = value; };
+  for (let r = 0; r < 200; r++) envelope(r, (r % 40) * 5);
+  const CRASH = 100, CRASH_ROWS = 10;
+  for (let r = CRASH; r < CRASH + CRASH_ROWS; r++) for (let i = 0; i < 6; i++) run.calls[r * 6 + i].writes = [];
+  run.calls[CRASH * 6].writes = [[0, 0, 5, 0x0c], [4, 0, 6, 0x9f], [8, 0, 1, 0x70], [12, 0, 4, 0x80], [16, 0, 4, 0x81]];
+  const [voice] = playedTracks(convert(run, { freqTable }), run).voices;
+  const noise = voice.filter((f) => f.ctrl & 0x80).length;
+  assert.ok(noise >= 50 && noise <= 70, `${noise} frames of noise`);
+});
+
+await test("an NTSC tune plays at its own speed on the FM-1's 50 Hz", () => {
+  const NTSC_FRAME = 17095, NTSC_CLOCK = 1022727;
+  const pal = phrase({ rowFrames: 6, rows: 128 });
+  const run = { ...pal, ntsc: true, clock: NTSC_CLOCK, seconds: (pal.calls.length * NTSC_FRAME) / NTSC_CLOCK, calls: pal.calls.map((c, i) => ({ ...c, start: i * NTSC_FRAME })) };
+  const c = convert(run, { freqTable });
+  core.read(c.bytes);
+  const pitch = makePitch(freqTable, run.clock);
+  const at = noteLists(framesOfPlayer(core.frames(Math.round(run.seconds * 50))), pitch, 3)[0].slice(0, 120).map((n) => n.frame);
+  const second = (at[at.length - 1] - at[0]) / (at.length - 1) / 50;
+  assert.ok(Math.abs(second / ((6 * NTSC_FRAME) / NTSC_CLOCK) - 1) < 0.05, `${second} s a row`);
+  assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), freqTable, c.stretch)[0].score > 0.95);
+});
+
+await test("every instrument keeps its waveform when the wave table is short of room", () => {
+  for (const name of ["unleash", "neon-highway", "transylvanian"]) {
+    const { song } = conversionOf(name);
+    song.instruments.forEach((i) => assert.ok(i.wave > 0, `${name}: ${i.name}`));
+    assert.ok(!song.dropped.length, `${name}: ${song.dropped}`);
+  }
+});
+
+await test("a voice the tune switches off falls silent, at once or later in the note", () => {
+  for (const off of [5, 20]) {
+    const run = phrase({ rowFrames: 32, rows: 24 });
+    for (let r = 0; r < 24; r++) run.calls[r * 32 + off].writes.push([32, 0, 4, 0x00]);
+    const [voice] = playedTracks(convert(run, { freqTable }), run).voices;
+    const heard = voice.slice(64, 704).filter((f) => f.ctrl & 0xf0 && !(f.ctrl & 8)).length / 20;
+    assert.ok(Math.abs(heard - off) <= (off < 8 ? 1 : 8), `${heard} frames a note, ${off} in the tune`);
+  }
+});
+
+await test("a slow arpeggio goes on to the note's end, and the note lets go when the tune's does", () => {
+  const run = phrase({ rowFrames: 16, rows: 48, held: 12, chord: 7 });
+  const c = convert(run, { freqTable });
+  const pitch = makePitch(freqTable, run.clock);
+  const original = tracksOf(framesOfCapture(run)[0]).voices[0], played = playedTracks(c, run).voices[0];
+  const { lag } = closeness(noteLists(framesOfCapture(run), pitch), noteLists(framesOfPlayer(core.frames(original.length)), pitch))[0];
+  const both = original.map((x, i) => [x, played[i + lag]]).slice(32, 700);
+  const share = (same) => both.filter(([x, y]) => same(x, y)).length / both.length;
+  assert.ok(share((x, y) => pitch(x.freq) === pitch(y.freq)) > 0.9, `pitch ${share((x, y) => pitch(x.freq) === pitch(y.freq))}`);
+  assert.ok(share((x, y) => (x.ctrl & 1) === (y.ctrl & 1)) > 0.9, `gate ${share((x, y) => (x.ctrl & 1) === (y.ctrl & 1))}`);
+});
+
+const cutError = (run) => {
+  const c = convert(run, { freqTable });
+  const a = tracksOf(framesOfCapture(run)[0]).chip, b = playedTracks(c, run).chip;
+  const pitch = makePitch(freqTable, run.clock);
+  const { lag } = closeness(noteLists(framesOfCapture(run), pitch), noteLists(framesOfPlayer(core.frames(a.length)), pitch))[0];
+  const both = a.map((x, i) => [x, b[i + lag]]).slice(30, a.length - 30);
+  const off = both.filter(([x]) => x.res & 1).map(([x, y]) => Math.abs(x.cut - y.cut)).sort((x, y) => x - y);
+  return { cut: off[Math.floor(off.length * 0.8)], routed: both.filter(([x, y]) => (x.res & 1) === (y.res & 1)).length / both.length };
+};
+
+await test("the filter follows the tune: a sweep in each note, a slow sweep across the notes, and notes left unfiltered", () => {
+  const sweep = cutError(phrase({ rowFrames: 8, rows: 96, cutAt: (_, k) => 90 - 8 * k }));
+  assert.ok(sweep.cut <= 8 && sweep.routed > 0.95, JSON.stringify(sweep));
+  const slow = cutError(phrase({ rowFrames: 8, rows: 96, cutAt: (i) => Math.round(60 + 40 * Math.sin(i / 70)) }));
+  assert.ok(slow.cut <= 6 && slow.routed > 0.95, JSON.stringify(slow));
+  const half = cutError(phrase({ rowFrames: 8, rows: 96, cutAt: () => 50, routed: (r) => r >= 48 }));
+  assert.ok(half.cut <= 1 && half.routed > 0.9, JSON.stringify(half));
+});
 
 await test("a steady tune gets no vibrato", () => {
   const { song } = convert(wobbling({ notes: SCALE, frames: 24, held: 3, swing: () => 0, half: 4, delay: 1 }), { freqTable });

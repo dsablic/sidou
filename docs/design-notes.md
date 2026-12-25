@@ -8496,8 +8496,8 @@ gain.
   which has no line 311: a tune that only enables the interrupt is still called once a frame.
 - **Real tunes** (HVSC 86, every tenth RSID, 2026-12-25; run locally, none in the repository): of 338
   that are not BASIC, 242 convert, 94 are samples with next to no notes, one jams and one (ten SIDs)
-  is refused by the reader. Nine notes in ten or more match in 191 of the 242 (79 %; 194 with vibrato carried over), against 130 of
-  174 (75 %) for a PSID sample.
+  is refused by the reader. Nine notes in ten or more match in 206 of the 242 (85 %), against 141 of
+  174 (81 %) for a PSID sample.
 - **Against libsidplayfp 3.2.0** on the same tunes, ten seconds each, the start of every note by voice:
   179 of the 207 tunes with more than four notes in both agree on nine notes in ten (of the shorter
   list) within 45 ms. Its stand-in KERNAL has no jiffy clock, so tunes that wait on `$A2` stop there
@@ -8513,6 +8513,30 @@ gain.
 
 ### .sid to song (1.21)
 
+- **Judged by sound, not by notes** (2.5): counting matching notes gave Comic Bakery (Taxim) 98 % while
+  it sounded like another tune. What the count missed, each now with its own test:
+  - *Instruments* are the ones that leave the least wrong sound (distance times frames), not the most
+    frequent: a one-second noise crash, played once, had been given a square wave.
+  - *A row need not be a whole number of frames*: a player on its own timer (5.54 frames) is laid on that
+    grid and played at the nearest half frame, 6/5 as funktempo; every row lasts alike, at under 1 %
+    off the speed. The search starts at 4.5 frames: below that any onset is near some row.
+  - *NTSC* rows are shortened by 0.836, the FM-1's frame being 1/50 s. The played song's pitch is read
+    with the PAL clock when measured; with the tune's own it was half a semitone off.
+  - *The hard restart* only where the tune has one (its envelope changes, or TEST is set, before the
+    note); otherwise it cut two frames of every note. The gate timer is then the tune's own gap, 4
+    frames at most: a timer longer than the player's opening tempo never fetches a row.
+  - *The filter* follows the voice that is routed most: a sweep that repeats in each note goes to the
+    filter table, any other is followed row by row by the cutoff command (`C`). The pass mode is the last
+    one written in a frame that is not zero, since samples write `$D418` without it.
+  - *A voice switched off* (no waveform) is wave `$E8` in the wave table, or command 7 later in the note.
+    Not `$E0`: the packer stores it as `$00`, which the player reads as no change.
+  - *The wave table's 255 rows*: rows that change nothing at the end are left out and like programs
+    shared; if it still overflows, the song is built again with fewer instruments a voice, since an
+    instrument with no wave program is silent.
+  - *A slow arpeggio* needs one and a half turns in the note, not two after the attack.
+  Over 40 RSIDs, the spectra of the tune and its song (without samples, 40 s) correlate 0.79 on average,
+  0.70 before; RSID songs with under 70 % of the notes went from 31 to 14 of 242, PSID ones from 25 to
+  12 of 174.
 - **Vibrato is carried over** (2.5; until then a note played at its centre pitch). It is looked for in
   the whole audible note, the release included: a short gate with a long release is common, and the
   wobble is mostly in the release. The instrument takes the median speed, depth and delay of its notes.

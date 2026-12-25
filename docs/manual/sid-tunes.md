@@ -205,12 +205,14 @@ How it works:
 - **Six voices**: a tune that uses its second chip becomes a GoatTracker Stereo song. The FM-1
   plays its first three voices (chip A) and keeps the others, as for any GoatTracker Stereo song.
 
-What it simplifies, listed on the page for each tune: hard restarts become GoatTracker's own (the
-gate off two frames before a note, ADSR `$0F00`), digi samples (fast writes to the volume
-register) are dropped, vibrato becomes GoatTracker's instrument vibrato (one speed, depth and delay
-an instrument), notes off the grid move to the nearest row, and ring and sync detail, filter sweeps
-and pulse sweeps past their first turn are simplified. An RSID tune that needs BASIC or another of
-the C64's ROM routines is refused, and the page says which.
+What it simplifies, listed on the page for each tune: a hard restart becomes GoatTracker's own (the
+gate off two frames before a note, ADSR `$0F00`), in the instruments that have one; digi samples
+(fast writes to the volume register) are dropped; vibrato becomes GoatTracker's instrument vibrato
+(one speed, depth and delay an instrument); the filter follows one voice, by a sweep in each note or
+row by row; notes off the grid move to the nearest row; and ring and sync detail and pulse sweeps
+past their first turn are simplified. A tune whose rows are not a whole number of frames, and an NTSC
+tune, take the nearest steady tempo. An RSID tune that needs BASIC or another of the C64's ROM
+routines is refused, and the page says which.
 
 How close it comes: the page plays the song in the FM-1's own player and counts, for each voice,
 the original's notes it plays at the same pitch and within two frames of the same time. On the
