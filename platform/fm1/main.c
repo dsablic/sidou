@@ -949,9 +949,7 @@ static void song_tell(song_ctl* sc) {
         return;
     }
     uint32_t w = song_ctl_warnings(sc) & ~song_warned;
-    if (w & GT2_PLAY_WARN_PITCH) {
-        ui_toast("SNG: A-4 PITCH NOT PLAYED", 2000u);
-    } else if (w & GT2_PLAY_WARN_PAST_B7) {
+    if (w & GT2_PLAY_WARN_PAST_B7) {
         ui_toast("SNG: NOTE PAST B-7", 2000u);
     }
     song_warned |= w;

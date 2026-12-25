@@ -1130,6 +1130,26 @@ started). A cut inside the write pass would have left a half-written app that bo
   44.1 kHz (`OUT_LP_HZ` 13154.0f), not the external filter's 15.9 kHz nominal pole, which leaves out
   the resampler's roll-off.
 
+### Volume steps (samples through `$D418`)
+
+- A silent chip still puts a DC through its volume, so a tune that writes `$D418` thousands of times a
+  second plays samples. SIDOU had only the voices' own DC, which follows the envelope: with the voices
+  silent a full step was 0.008 of a sawtooth's RMS, against reSIDfp's 4.27 (6581) and 0.95 (8580).
+- `VOLUME_DC` is reSIDfp's step from volume 0 to 15 on a silent chip, in 1/25 of the sawtooth's RMS, by
+  filter mode (`$D418` bits 4-6) and the count of inputs routed to the filter (`$D417` bits 0-3; EXT IN
+  counts as a voice does). `VOLUME_DC_UNIT` turns it into the mixer's units. Within 1 dB of reSIDfp in
+  all 80 cases (`volume_steps.rs`). Bit 7 (voice 3 off) is left out: 1.7 dB on the 6581.
+- No cost a sample: between writes the DC is constant and the output stages after it are linear, so a
+  write moves their state (`out_lp`, `dc_x1`) by the change instead of the loop adding the DC.
+- Only a `.sid` tune hears it (`sid_hear_volume`: the FM-1's `.sid` player and the site's original). The
+  keys, LAB and songs would gain a thump whenever a volume is set. A tune starts hearing it at the end
+  of the first block with the volume up, so its first `$D418` write does not thump, and a stop clears
+  the output stage (`sid_rest_output`).
+- Checked with HVSC tunes rendered from the same writes (spectra, 24 s, against reSIDfp): Dragon, which
+  opens with samples alone, 0.65 before and 0.96 now; Careless Whisper 0.99 both times.
+- Still too quiet: samples played through a voice's registers with writes a few cycles apart (La Mer,
+  8580, voice 3's test bit), about 10 dB under reSIDfp. SIDOU takes one point of the waveform a sample.
+
 ### exp_neg approximation
 
 - exp(-x) for x >= 0, without libm: (Taylor series of exp(-x / 16))^16. For `sid_init`'s output
@@ -3165,9 +3185,12 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The packer packs long runs of rests 64 rows at a time; with no pattern commands it leaves the
   effect code out, and the instrument vibrato then follows the current instrument, also between a
   row's fetch and its tick 0.
-- An A-4 pitch (gt2reloc's -G, SIDOU's OPTS `a4_millihz`) makes another frequency table, which the
-  player does not compute (no libm on the device): it keeps its built-in table and init reports
-  `GT2_PLAY_WARN_PITCH`. NTSC and a custom SID clock change nothing in the packed player. gt2reloc
+- An A-4 pitch (gt2reloc's -G, SIDOU's OPTS `a4_millihz`) makes another frequency table. SIDOU keeps
+  its top octave only, 12 values with 14 fraction bits (`tuned`), made when the song is prepared with
+  integers (`TOP_OCTAVE_PER_MILLIHZ`: 2^24 / 985248 x 2^(1/4) / 32 x 2^(7 + n/12) / 1000, 34 fraction
+  bits), and shifts a note down from there, rounded and capped at `$FFFF` as gt2reloc does. Frame by
+  frame the same as gt2reloc's player from 415.3 to 880 Hz. 0 is the built-in table, untouched.
+  NTSC and a custom SID clock change nothing in the packed player. gt2reloc
   reads -F but never uses it, so it raises no warning.
 - The device plays multispeed up to 4 (`SONG_MULTISPEED_MAX`); the host any multispeed gt2reloc
   packs (8 in the full option matrix). A note's row event holds the note transposed by -16..14.
@@ -8533,6 +8556,11 @@ gain.
     3's test bit). Of 242 converted RSIDs, 161 play samples for a quarter of the time or more, so the
     page says so before Convert, with the share of the tune, and refuses none of them. The song starts
     at its first note when the tune waits a second or more (Dragon opens with 9 s of samples alone).
+  - *Tuning.* The player's table is A-4 = 440 Hz on a PAL chip; one tune in four is tuned 20 cents or
+    more away (30 of 151 RSIDs, 37 of 129 PSIDs; 35 cents is common), and rounding to the nearest note
+    played the song that much off. The tuning is the circular mean of the held notes' distance to the
+    table; from 8 cents it goes into the song's OPTS as A-4, and every pitch is read against that table.
+    A FM-1 before 2.5 plays such a song at 440 Hz and says `A-4 PITCH NOT PLAYED`.
   - *A voice switched off* (no waveform) is wave `$E8` in the wave table, or command 7 later in the note.
     Not `$E0`: the packer stores it as `$00`, which the player reads as no change.
   - *The wave table's 255 rows*: rows that change nothing at the end are left out and like programs

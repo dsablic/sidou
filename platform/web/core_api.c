@@ -519,6 +519,16 @@ static void frame_sink(void* ctx, uint8_t reg, uint8_t value) {
     frame_pairs++;
 }
 
+EXPORT(sc_tune) int32_t sc_tune(uint32_t a4_millihz) {
+    if (!song) {
+        return 0;
+    }
+    gt2_options o;
+    song_ext_get_options(song, &o);
+    o.a4_millihz = a4_millihz;
+    return song_ext_set_options(song, &o) == 0;
+}
+
 EXPORT(sc_frames_start) int32_t sc_frames_start(uint32_t subtune) {
     playing = NULL;
     if (!song) {
@@ -561,6 +571,7 @@ static sid_dac dac_b;
 static void raw_chip(sid* s, sid_dac* d, int is8580, uint32_t clock) {
     sid_init(s, is8580 ? SID_MODEL_8580 : SID_MODEL_6581, clock, SC_RATE);
     sid_character_apply(s, &character, d);
+    sid_hear_volume(s);
 }
 
 EXPORT(sc_raw_start) void sc_raw_start(uint32_t flags) {

@@ -19,6 +19,7 @@ const FIRST_WAVE_DEFAULT = 0x09, GATE_TIMER = 2, NO_RESTART = 0x80, NO_RESTART_T
 const MIN_TEMPO = 3, MAX_TEMPO = 0x7f, MAX_ROW_FRAMES = 16;
 const SWEEP_FRAMES = 32, SWEEP_SPREAD = 3, SWEEP_ODD = 0.2, CUT_STEP = 2;
 const REGISTERS_DECODED = 32, DIGI_VOICE_WRITES = 16;
+const CENTS_AN_OCTAVE = 1200, CENTS_A_SEMITONE = 100, HELD_FRAMES = 2, TUNING_NOTES = 8, TUNING_EVEN = 0.8, TUNING_HEARD = 8, A4_MILLIHZ = 440_000;
 const LONG_SILENCE = 50, SAMPLES_HEARD = 0.01, SAMPLES_THROUGHOUT = 0.75;
 const MIN_INSTRUMENTS_A_VOICE = 4;
 const CANDIDATES_A_VOICE = 200;
@@ -117,6 +118,29 @@ export function makePitch(freqTable, clock) {
     const n = Math.round((l - logs[0]) * SEMITONES);
     return Math.max(0, Math.min(freqTable.length - 1, n));
   };
+}
+
+const centsOff = (freq, clock, logs) => {
+  const l = Math.log2(freq * clock);
+  const near = logs.reduce((best, x) => (Math.abs(l - x) < Math.abs(l - best) ? x : best));
+  return (l - near) * CENTS_AN_OCTAVE;
+};
+
+function heldFreqs(voice) {
+  let same = 0;
+  return voice.filter((f, i) => {
+    same = i && tonal(f) && f.freq === voice[i - 1].freq ? same + 1 : 0;
+    return same === HELD_FRAMES && f.freq > 0;
+  }).map((f) => f.freq);
+}
+
+export function tuningOf(tracks, clock, freqTable) {
+  const logs = freqTable.map((f) => Math.log2(f * PAL_CLOCK));
+  const turns = tracks.flatMap((t) => t.voices).flatMap(heldFreqs).map((f) => (centsOff(f, clock, logs) / CENTS_A_SEMITONE) * 2 * Math.PI);
+  if (turns.length < TUNING_NOTES) return 0;
+  const x = turns.reduce((a, t) => a + Math.cos(t), 0) / turns.length, y = turns.reduce((a, t) => a + Math.sin(t), 0) / turns.length;
+  const cents = (Math.atan2(y, x) / 2 / Math.PI) * CENTS_A_SEMITONE;
+  return Math.hypot(x, y) < TUNING_EVEN || Math.abs(cents) < TUNING_HEARD ? 0 : cents;
 }
 
 const audible = (f) => (f.ctrl & CTRL.WAVES) !== 0 && !(f.ctrl & CTRL.TEST);
@@ -816,7 +840,7 @@ export function samplesText(run) {
   const share = sampleShare(run);
   if (share < SAMPLES_HEARD) return "";
   const when = share >= SAMPLES_THROUGHOUT ? "all through this tune" : `in ${Math.max(1, Math.round(share * 100))} % of this tune`;
-  return `Samples play ${when}. The song will not have them, so drums, voices or a lead may be missing. Play the original here plays them more quietly than a C64.`;
+  return `Samples play ${when}. The song will not have them, so drums, voices or a lead may be missing.`;
 }
 
 function simplifications(a, song, run) {
@@ -844,10 +868,14 @@ function fromFirstNote(timeline, first) {
   return start ? [{ ...start, first: true, skipped: start.at }, ...rest] : timeline;
 }
 
-export function convert(run, { freqTable, name, author, released }) {
+export function convert(run, { freqTable: builtIn, name, author, released }) {
   const clock = run.clock;
+  const chipFrames = framesOfCapture(run);
+  const cents = tuningOf(chipFrames.map(tracksOf), clock, builtIn);
+  const tuning = 2 ** (cents / CENTS_AN_OCTAVE);
+  const freqTable = builtIn.map((f) => f * tuning);
   const pitch = makePitch(freqTable, clock);
-  const a = analyse(framesOfCapture(run), { pitch });
+  const a = analyse(chipFrames, { pitch });
   const onsets = a.voices.flatMap((x) => x.notes.map((n) => n.start));
   if (onsets.length === 0) throw new ConvertError("no notes found: the tune is silent, or all digi samples");
   const frames = a.tracks[0].voices[0].length;
@@ -856,14 +884,14 @@ export function convert(run, { freqTable, name, author, released }) {
   const timeline = fromFirstNote(rowStarts(segments, frames), Math.min(...onsets));
   const stretch = segments[0].stretch ?? 1;
   const song = buildSong(a, { timeline, freqTable, name, author, released });
-  return { song, stretch, skip: timeline[0].skipped ?? 0, analysis: a, bytes: writeSng(song), notes: simplifications(a, song, run) };
+  return { song, freqTable, a4Millihz: cents ? Math.round(A4_MILLIHZ * tuning) : 0, stretch, skip: timeline[0].skipped ?? 0, analysis: a, bytes: writeSng(song), notes: simplifications(a, song, run) };
 }
 
 export function writesOf(run) {
   return run.calls.flatMap((c) => c.writes.map(([cycle, chip, reg, value]) => [c.start + cycle, chip, reg, value]));
 }
 
-export function measure(run, played, freqTable, { stretch = 1, skip = 0 } = {}) {
+export function measure(run, played, { freqTable, stretch, skip }) {
   const pitch = makePitch(freqTable, run.clock);
   const frames = framesOfCapture(run);
   const original = noteLists(frames, pitch).slice(0, VOICES_A_CHIP)

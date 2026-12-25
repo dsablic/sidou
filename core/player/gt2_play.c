@@ -184,6 +184,15 @@ static int var_byte(const gt2_player* p, uint32_t back) {
     }
 }
 
+static uint32_t note_freq(const gt2_shape* sh, uint32_t note) {
+    const uint32_t top = sh->tuned[note % GT2_OCTAVE];
+    if (top == 0u)
+        return gt2_freq_lo[note] | (uint32_t)gt2_freq_hi[note] << 8;
+    const uint32_t shift = GT2_TUNED_FRACTION + GT2_NOTES / GT2_OCTAVE - 1u - note / GT2_OCTAVE;
+    const uint32_t f = (top + (1u << (shift - 1u))) >> shift;
+    return f < GT2_FREQ_MAX ? f : GT2_FREQ_MAX;
+}
+
 static uint8_t freq_mem(gt2_player* p, int32_t off) {
     const gt2_shape* sh = p->shape;
     int32_t count = (int32_t)sh->last_note - sh->first_note + 1;
@@ -191,9 +200,9 @@ static uint8_t freq_mem(gt2_player* p, int32_t off) {
     if (off < 0)
         v = var_byte(p, (uint32_t)-off);
     else if (off < count)
-        v = gt2_freq_lo[sh->first_note + off];
+        v = (uint8_t)note_freq(sh, (uint32_t)(sh->first_note + off));
     else if (off < 2 * count)
-        v = gt2_freq_hi[sh->first_note + off - count];
+        v = (uint8_t)(note_freq(sh, (uint32_t)(sh->first_note + off - count)) >> 8);
     if (v < 0) {
         p->unknown = 1u;
         return 0u;

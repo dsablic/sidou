@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "psid_ctl.h"
 
+#include "far_call.h"
+
 #include <stddef.h>
 
 #define COMPILER_FENCE() __asm__ volatile("" ::: "memory")
@@ -125,6 +127,8 @@ static void psid_isr_chip(psid_ctl* c, uint32_t k, sid* s, int16_t* out, int tap
         render(s, out, n, tapped);
         parts++;
     }
+    if (!s->volume_heard && s->volume > 0.0f)
+        SIDOU_FAR(sid_hear_volume)(s);
     c->cur[k] = i;
     c->clock[k] = end;
     c->late += late;
@@ -136,6 +140,7 @@ static void psid_isr_clear(sid* s)
 {
     for (uint32_t r = 0; r <= PSID_ISR_LAST_REG; r++)
         sid_write(s, (uint8_t)r, 0);
+    SIDOU_FAR(sid_rest_output)(s);
 }
 
 uint32_t psid_ctl_block(psid_ctl* c, sid* a, sid* b, int16_t* sa, int16_t* sb, uint32_t tapped,

@@ -281,7 +281,7 @@ await test("a player whose row is not a whole number of frames keeps an even rhy
     const gaps = at.slice(1).map((x, i) => x - at[i]);
     assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1, `${rowFrames}: gaps ${[...new Set(gaps)]}`);
     assert.ok(Math.abs(gaps.reduce((x, y) => x + y, 0) / gaps.length / rowFrames - 1) < 0.05);
-    assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), freqTable, c)[0].score > 0.95);
+    assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), c)[0].score > 0.95);
   }
 });
 
@@ -318,7 +318,7 @@ await test("an NTSC tune plays at its own speed on the FM-1's 50 Hz", () => {
   const at = noteLists(framesOfPlayer(core.frames(Math.round(run.seconds * 50))), pitch, 3)[0].slice(0, 120).map((n) => n.frame);
   const second = (at[at.length - 1] - at[0]) / (at.length - 1) / 50;
   assert.ok(Math.abs(second / ((6 * NTSC_FRAME) / NTSC_CLOCK) - 1) < 0.05, `${second} s a row`);
-  assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), freqTable, c)[0].score > 0.95);
+  assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), c)[0].score > 0.95);
 });
 
 await test("every instrument keeps its waveform when the wave table is short of room", () => {
@@ -348,8 +348,27 @@ await test("a song starts at the first note, not with the tune's silence before 
     const played = core.frames(Math.round(late.seconds * 50));
     const [notes] = noteLists(framesOfPlayer(played), makePitch(freqTable, late.clock), 3);
     assert.ok(notes[0].frame < 25, `the first note is at frame ${notes[0].frame}`);
-    assert.ok(measure(late, played, freqTable, c)[0].score > 0.95);
+    assert.ok(measure(late, played, c)[0].score > 0.95);
   }
+});
+
+const heldPitches = (chipFrames, clock) => tracksOf(chipFrames[0]).voices[0].filter((f, i, v) => i && f.freq && f.ctrl & GATE && f.freq === v[i - 1].freq).map((f) => 1200 * Math.log2(f.freq * clock));
+
+await test("a tune tuned away from 440 Hz converts to a song in the tune's tuning", () => {
+  for (const cents of [-36, 35, 48]) {
+    const straight = phrase({ rowFrames: 6, rows: 64 });
+    const run = { ...straight, clock: straight.clock * 2 ** (cents / 1200) };
+    const c = convert(run, { freqTable });
+    core.read(c.bytes);
+    core.tune(c.a4Millihz);
+    core.read(core.write().bytes);
+    const played = core.frames(Math.round(run.seconds * 50));
+    const want = heldPitches(framesOfCapture(run), run.clock), got = heldPitches(framesOfPlayer(played), 985248);
+    const mean = (xs) => xs.reduce((x, y) => x + y, 0) / xs.length;
+    assert.ok(Math.abs(mean(want) - mean(got)) < 6, `${cents} cents: ${mean(got) - mean(want)} off`);
+    assert.ok(measure(run, played, c)[0].score > 0.95);
+  }
+  assert.equal(convert(phrase({ rowFrames: 6, rows: 64 }), { freqTable }).a4Millihz, 0);
 });
 
 await test("how much of a tune is samples is measured and said in words", () => {

@@ -22,6 +22,12 @@ All notable changes are documented here. The format follows
   instrument, a rhythm that is not a whole number of frames a row stays even, an NTSC tune keeps its
   speed, a hard restart is added only where the tune has one, the filter follows the tune, slow
   arpeggios last the whole note, and notes let go when the tune's do.
+- **A song tuned away from 440 Hz plays in tune.** GoatTracker's packer can tune a song to another A-4,
+  and a `.sng` saved with that setting kept it, but SIDOU played it at 440 Hz and said
+  `A-4 PITCH NOT PLAYED`. It now plays the tuning, equal to GoatTracker's.
+- **Samples in `.sid` tunes are heard.** A tune that plays drums or voices by writing the SID's volume
+  thousands of times a second was all but silent when no voice was playing under them. They now play as
+  loud as on the real chip, quieter on an 8580 as there: on the FM-1, and on the site's **Play the original**.
 
 ## [2.4.0] - 2026-12-25
 

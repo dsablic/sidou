@@ -85,6 +85,11 @@ export class Core {
     if (!this.loaded) throw new CoreError("no song loaded");
   }
 
+  tune(a4Millihz) {
+    this.#need();
+    if (!this.x.sc_tune(a4Millihz)) throw new CoreError("SNG: NO ROOM FOR THE TUNING");
+  }
+
   write({ trailer = true } = {}) {
     this.#need();
     const n = this.x.sc_write(trailer ? 1 : 0);

@@ -219,6 +219,20 @@ static void scan_pattern(gt2_analysis* a, uint32_t pat) {
     SET(a->base.scanned, pat);
 }
 
+#define TOP_OCTAVE_FRACTION 34u
+#define TUNED_MAX 0xf0000000u
+static const uint32_t TOP_OCTAVE_PER_MILLIHZ[GT2_OCTAVE] = {
+    0x52f1ff2au, 0x57e0a2c9u, 0x5d1a5b00u, 0x62a39eb8u, 0x688128d2u, 0x6eb7fc30u,
+    0x754d67fau, 0x7c470c2eu, 0x83aade66u, 0x8b7f2ef8u, 0x93caae52u, 0x9c9472b9u};
+
+static void tune_to(gt2_shape* sh, uint32_t a4_millihz) {
+    for (uint32_t n = 0u; n < GT2_OCTAVE; n++) {
+        const uint64_t f = (uint64_t)a4_millihz * TOP_OCTAVE_PER_MILLIHZ[n] >>
+                           (TOP_OCTAVE_FRACTION - GT2_TUNED_FRACTION);
+        sh->tuned[n] = f < TUNED_MAX ? (uint32_t)f : TUNED_MAX;
+    }
+}
+
 int gt2_shape_begin(gt2_analysis* a, const gt2_song* s, uint32_t subtune, const gt2_options* o) {
     uint8_t* z = (uint8_t*)a;
     for (uint32_t i = 0u; i < sizeof *a; i++)
@@ -600,7 +614,8 @@ static void derive_final(gt2_analysis* a, gt2_shape* sh) {
         lastnote = (int)NOTES - 1;
     }
 
-    sh->warnings = a->a4_millihz != 0u ? GT2_PLAY_WARN_PITCH : 0u;
+    sh->warnings = 0u;
+    tune_to(sh, a->a4_millihz);
     sh->subtune = (uint8_t)(sub < 0 ? 0 : sub);
     sh->songs = (uint8_t)songs;
     sh->channels = (uint8_t)channels;

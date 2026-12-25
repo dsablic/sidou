@@ -65,6 +65,8 @@ typedef struct {
     uint32_t grit_now;
     uint32_t grit_seed;
     float filter_bias;
+    float volume_dc;
+    uint8_t volume_heard;
     sid_filter_row filter_rows[2];
     uint32_t noise_wb[2][16];
     uint8_t noise_writeback;
@@ -151,6 +153,8 @@ void sid_set_combined_profile(sid* s, int profile);
 const uint16_t* const* sid_combined_table(sid_model model, uint32_t profile);
 
 void sid_set_gate_reset(sid* s, int on);
+void sid_hear_volume(sid* s);
+void sid_rest_output(sid* s);
 
 int sid_set_filter_curve(sid* s, uint32_t curve);
 
