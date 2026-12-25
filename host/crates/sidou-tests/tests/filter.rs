@@ -13,6 +13,8 @@ use sidou_tests::filter_limits::{
 };
 use sidou_tests::filter_passband::{passband, passband_offset, responses, settled_output, TOP_HZ};
 use sidou_tests::filter_sweeps::{self, FULL, SMALL};
+use sidou_tests::render::{render_residfp, render_sidou, RegWrite};
+use sidou_tests::signal_metrics::{dft_magnitude, hann_window};
 
 fn residfp_model(model: sid_model) -> Model {
     if model == SID_MODEL_6581 {
@@ -215,6 +217,58 @@ fn loud_filter_sweeps_mos6581() {
                 if !below_and_not_nan(x, limit) {
                     failures.push(format!(
                         "{what} {mode_name} {stat}: {x:.4} dB, tolerance {limit} dB"
+                    ));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+const BASS_SAW: u16 = 0x0459;
+const BASS_FRAMES: u32 = 75;
+const BASS_SETTLED: usize = 25 * filter_sweeps::WINDOW;
+const MAX_BASS_RISE_DB: f64 = 0.1;
+
+fn bass_db(samples: &[f32]) -> f64 {
+    let hz = f64::from(BASS_SAW) * f64::from(SID_CLOCK_PAL) / 16_777_216.0;
+    let settled = &samples[BASS_SETTLED..];
+    20.0 * dft_magnitude(settled, &hann_window(settled.len()), hz, FS).log10()
+}
+
+#[test]
+fn the_6581_low_pass_gets_louder_with_resonance_as_residfp_s_does() {
+    let [freq_lo, freq_hi] = BASS_SAW.to_le_bytes();
+    let bass = |mode: u8, cutoff: u8, res: u8| {
+        let writes = [
+            (0x18, mode | 0x0f),
+            (0x17, res << 4 | 1),
+            (0x16, cutoff),
+            (0x00, freq_lo),
+            (0x01, freq_hi),
+            (0x06, FULL << 4),
+            (0x04, 0x21),
+        ]
+        .map(|(reg, value)| RegWrite {
+            frame: 0,
+            reg,
+            value,
+        });
+        let ours = bass_db(&render_sidou(SID_MODEL_6581, &writes, BASS_FRAMES));
+        let reference = bass_db(&render_residfp(SID_MODEL_6581, &writes, BASS_FRAMES, true));
+        (ours, reference)
+    };
+    let mut failures = Vec::new();
+    for mode in [0x10u8, 0x30, 0x50, 0x70] {
+        for cutoff in [0x80u8, 0xff] {
+            let flat = bass(mode, cutoff, 0);
+            for res in [6u8, 9, 12, 15] {
+                let loud = bass(mode, cutoff, res);
+                let (ours, reference) = (loud.0 - flat.0, loud.1 - flat.1);
+                if !below_and_not_nan((ours - reference).abs(), MAX_BASS_RISE_DB) {
+                    failures.push(format!(
+                        "mode {mode:#x}, cutoff {cutoff:#x}, resonance {res}: {ours:.2} dB louder \
+                         than at 0, reSIDfp {reference:.2}"
                     ));
                 }
             }

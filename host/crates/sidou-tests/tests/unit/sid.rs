@@ -444,11 +444,8 @@ fn loudest_peak_of_three_resonant_voices(model: sid_model, volume: u8) -> (i32, 
 }
 
 #[test]
-fn three_resonant_voices_leave_the_6581_headroom_and_clip_the_8580_like_residfp() {
-    for (name, model, max_db) in [
-        ("6581", SID_MODEL_6581, -0.2),
-        ("8580", SID_MODEL_8580, 1.2),
-    ] {
+fn three_resonant_voices_pass_full_scale_by_little_and_clip_the_8580_like_residfp() {
+    for (name, model, max_db) in [("6581", SID_MODEL_6581, 0.4), ("8580", SID_MODEL_8580, 1.2)] {
         let (p, at) = loudest_peak_of_three_resonant_voices(model, 7);
         let peak15 = f64::from(p) * 15.0 / 7.0;
         let db = 20.0 * (peak15 / 32767.0).log10();

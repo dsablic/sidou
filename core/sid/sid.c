@@ -67,6 +67,8 @@ static const float THUMP_ATTACK[16] = {0.9059f, 0.6871f, 0.4972f, 0.3773f, 0.256
 #define NL_LOAD_REF 1.7375f
 #define NL_FLOOR_HZ 240.7f
 #define MIX_GAIN_LP 0.6875f
+#define MIX_LP_RISE 0.185f
+#define MIX_LP_NO_RESONANCE_K 1.5824f
 #define MIX_GAIN_BP SID_MIX_GAIN_BP
 #define MIX_GAIN_HP 0.5f
 #define MIX_LEAK (1.0f / 3.375f)
@@ -81,14 +83,6 @@ static const int8_t VOLUME_DC[2][FILTER_MODES][FILTER_INPUTS + 1u] = {
      {-24, -18, -12, -6, 0}, {-24, -12, 0, 12, 24}, {-24, -18, -12, -6, 0}, {-23, -12, 0, 12, 24}},
     {{107, 88, 65, 37, 0}, {97, 58, 12, -41, -113}, {97, 83, 66, 46, 20}, {89, 56, 18, -26, -77},
      {97, 78, 57, 30, -4}, {89, 52, 10, -38, -94}, {89, 75, 58, 39, 14}, {82, 51, 15, -25, -69}}};
-
-#if defined(__GNUC__) || defined(__clang__)
-__attribute__((always_inline))
-#endif
-static inline void update_mix_bpn(sid* s) {
-    float bp = (s->mode_vol & 0x20u) ? 1.0f : 0.0f;
-    s->mix_bpn = MIX_GAIN_BP * bp / s->svf.k;
-}
 
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((always_inline))
@@ -134,9 +128,11 @@ static inline void update_mix(sid* s) {
     float lp = (s->mode_vol & 0x10u) ? 1.0f : 0.0f;
     float bp = (s->mode_vol & 0x20u) ? 1.0f : 0.0f;
     float hp = (s->mode_vol & 0x40u) ? 1.0f : 0.0f;
-    s->mix_lp = -MIX_GAIN_LP * lp + MIX_GAIN_BP * MIX_LEAK * bp -
-                MIX_GAIN_HP * MIX_LEAK * MIX_LEAK * hp;
-    update_mix_bpn(s);
+    const float at_no_resonance = -MIX_GAIN_LP * lp + MIX_GAIN_BP * MIX_LEAK * bp -
+                                  MIX_GAIN_HP * MIX_LEAK * MIX_LEAK * hp;
+    s->mix_lp_slope = at_no_resonance * lp * MIX_LP_RISE;
+    s->mix_lp_undamped = at_no_resonance + s->mix_lp_slope * MIX_LP_NO_RESONANCE_K;
+    sid_mix_follow_damping(s);
     s->mix_bp = -MIX_GAIN_HP * 2.0f * MIX_LEAK * hp;
     s->mix_hp = -MIX_GAIN_HP * hp;
     s->dc_in = s->filter_bias * (float)routed;

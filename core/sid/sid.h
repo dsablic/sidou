@@ -56,7 +56,7 @@ typedef struct {
     float filter_t;
     const sid_dac* dac;
     sid_nonlin nl;
-    float mix_lp, mix_bp, mix_bpn, mix_hp, dc_in;
+    float mix_lp, mix_lp_undamped, mix_lp_slope, mix_bp, mix_bpn, mix_hp, dc_in;
     float out_c, out_lp;
     float thump, bleed;
     float thump_pending, thump_late;
@@ -103,6 +103,15 @@ static inline sid_filter_row sid_filter_backing(sid* s, uint32_t second) {
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((always_inline))
 #endif
+static inline void sid_mix_follow_damping(sid* s) {
+    const float k = s->svf.k;
+    s->mix_lp = s->mix_lp_undamped - s->mix_lp_slope * k;
+    s->mix_bpn = (s->mode_vol & 0x20u) ? SID_MIX_GAIN_BP / k : 0.0f;
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
 static inline float sid_filter_cutoff(const sid_filter_row* rows, uint32_t fc, float t) {
     float g = rows[0].cutoff[fc];
     if (t != 0.0f) {
@@ -127,8 +136,7 @@ static inline void sid_update_filter(sid* s) {
     }
     if (s->model == SID_MODEL_6581) {
         sid_svf_set_6581(&s->svf, &s->nl, g, k, s->dc_in);
-        float bp = (s->mode_vol & 0x20u) ? 1.0f : 0.0f;
-        s->mix_bpn = SID_MIX_GAIN_BP * bp / s->svf.k;
+        sid_mix_follow_damping(s);
     } else {
         sid_svf_set(&s->svf, g, k);
     }
