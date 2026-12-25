@@ -8,6 +8,10 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-25
+
+RSID tunes become songs, samples are heard, and the 6581 has its bass.
+
 ### Added
 - **RSID tunes into songs, on the site.** The Library page's `.sid` converter takes RSID files as it
   takes PSID ones. It runs a small C64 around SIDOU's 6502 for them: the two timer chips, the raster

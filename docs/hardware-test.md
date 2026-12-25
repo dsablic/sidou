@@ -3830,6 +3830,19 @@ What it decides: whether felucca-bsp `c29b1693`'s key scan and USB host fixes be
 - [ ] **A USB keyboard** on the FM-1's port, unplugged and plugged in again.
 - [ ] **The release package** installed with Felucca's installer; ABOUT says 2.4.0.
 
+## 59. 2.5.0: the filter, samples and tunings
+
+What it decides: whether 2.5's three sound changes are heard on a real FM-1 as in the emulator. None was
+tried on a unit before the release.
+
+- [ ] **The 6581's low-pass:** LIVE, PWM BASS, K2 from 0 to 15 with a low note held: the bass gets a little
+  fuller, not thinner. *Host:* `filter.rs::the_6581_low_pass_gets_louder_with_resonance_as_residfp_s_does`.
+- [ ] **Samples:** a `.sid` tune with volume samples from HVSC: the samples are as loud as the voices, with no
+  thump at its start or stop. *Host:* `volume_steps.rs`.
+- [ ] **A song's tuning:** a song converted on the Library page from a tune tuned away from 440 Hz, sent to the
+  FM-1: in tune with the page's **Play the original**, and no `A-4 PITCH NOT PLAYED`.
+- [ ] **The release package** installed with Felucca's installer; ABOUT says 2.5.0.
+
 ## Result
 
 | Section | Pass / fail | Notes |
@@ -3893,3 +3906,4 @@ What it decides: whether felucca-bsp `c29b1693`'s key scan and USB host fixes be
 | 56 2.3.0: DICE's drums over the bass | Pass (the roll) | 2026-12-24, by ear on main's build (FM-1_900); the release package not installed |
 | 57 ASID out | | not run: no box with a real SID to test with |
 | 58 2.4.0: the board support and the release | Pass (the install) | 2026-12-25, main's build (FM-1_900); the release package not installed |
+| 59 2.5.0: the filter, samples and tunings | | not run: released on the emulator's and the host's tests, and the owner's ear on the computer |

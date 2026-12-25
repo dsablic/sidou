@@ -15,6 +15,8 @@ Sizes: S is under a day of work, M a few days, L more.
 - **The first-run tour on a real FM-1**: the one part of the device session not yet checked there.
 - **2.4 with real gear:** ASID OUT into a box with a real SID (§57), and a USB keyboard on the FM-1's own
   port after the 2.4 board support (§58). S.
+- **2.5 on a real FM-1:** the 6581's fuller low-pass, a tune with volume samples and a converted song in its
+  own tuning (§59). S.
 - **A watchdog reset and core 1**: whether the watchdog resets the second core with the chip,
   §42's optional item, not yet run on a unit (SIDOU holds core 1 first thing at every boot). S.
 - **The quality pass, the rest**: the USB drain's headroom and the knob-curve follow-ups from
@@ -66,19 +68,20 @@ Sizes: S is under a day of work, M a few days, L more.
 ## Later and ideas
 
 - **A second engine on the FM-1's second core** (research): users want SID beside polyphonic
-  synthesis without re-flashing. Flash is the limit (5,256 bytes left in the slot in 2.4.0), so it needs
+  synthesis without re-flashing. Flash is the limit (4,360 bytes left in the slot in 2.5.0), so it needs
   room found first.
 - **Faster firmware switching from the site** (research): the Library page installs another
   firmware package and brings SIDOU back, keeping the songs and sounds on the FM-1.
 - **Layer mode.** Two sounds on one key. L; audio interrupt.
 - **FM-1 Live Link extras:** a tray app, a share link, iOS.
-- **RSID playback.** Not now (see below); revisit if there is demand.
+- **RSID playback on the FM-1** (research): the site turns RSID tunes into songs since 2.5, without their
+  samples. First measure in the emulator whether the FM-1 can run them itself. M-L.
 - **Watched, not planned:** C64 speech (SAM, as EVILGENIUS has it; its licence is unclear) and a
   microSD card (felucca-bsp has one on the LCD's SPI; it would need a card fitted).
 
 ## Not doing
 
-- **RSID playback as built.** SIDOU refuses an RSID tune politely
+- **RSID playback as built.** the FM-1 refuses an RSID tune politely
   ([psid.md](reference/psid.md)): it needs a full C64 environment, not just the chips.
 - **Combined-waveform rows in POOL.** POOL has no room for them
   ([flash-space plan](https://github.com/dsablic/sidou/blob/v1.6.0/docs/plans/2026-10-24-flash-space.md)).
