@@ -1145,6 +1145,11 @@ started). A cut inside the write pass would have left a half-written app that bo
   keys, LAB and songs would gain a thump whenever a volume is set. A tune starts hearing it at the end
   of the first block with the volume up, so its first `$D418` write does not thump, and a stop clears
   the output stage (`sid_rest_output`).
+- `VOLUME_DC` and the two functions are read and run in the audio interrupt, so `app.ld` puts them in
+  RAMTEXT: the table there costs no data RAM.
+- The emulator's USB tests count an SIE access as nested in the audio interrupt only when more than 32
+  instructions of the interrupt follow it. The interrupt clears `in_audio` a few instructions before it
+  returns, the poll may land there with the render over, and this change's timing made it.
 - Checked with HVSC tunes rendered from the same writes (spectra, 24 s, against reSIDfp): Dragon, which
   opens with samples alone, 0.65 before and 0.96 now; Careless Whisper 0.99 both times.
 - Still too quiet: samples played through a voice's registers with writes a few cycles apart (La Mer,
