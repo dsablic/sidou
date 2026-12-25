@@ -8,6 +8,11 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Samples in `.sid` tunes are heard.** A tune that plays drums or voices by writing the SID's volume
+  thousands of times a second was all but silent when no voice was playing under them. They now play as
+  loud as on the real chip, quieter on an 8580 as there: on the FM-1, and on the site's **Play the original**.
+
 ## [2.4.0] - 2026-12-25
 
 Songs on a real SID: ASID out over USB.

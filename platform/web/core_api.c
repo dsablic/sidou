@@ -561,6 +561,7 @@ static sid_dac dac_b;
 static void raw_chip(sid* s, sid_dac* d, int is8580, uint32_t clock) {
     sid_init(s, is8580 ? SID_MODEL_8580 : SID_MODEL_6581, clock, SC_RATE);
     sid_character_apply(s, &character, d);
+    sid_hear_volume(s);
 }
 
 EXPORT(sc_raw_start) void sc_raw_start(uint32_t flags) {

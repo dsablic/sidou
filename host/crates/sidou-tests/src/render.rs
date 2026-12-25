@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 use sidou_sys::{
-    sid, sid_advance, sid_init, sid_model, sid_next_cycles, sid_render, sid_write, SID_CLOCK_PAL,
+    sid, sid_advance, sid_hear_volume, sid_init, sid_model, sid_next_cycles, sid_render, sid_write,
+    SID_CLOCK_PAL,
 };
 
 use crate::residfp_engine::ResidfpEngine;
@@ -32,8 +33,19 @@ fn to_float(samples: &[i16]) -> Vec<f32> {
 }
 
 pub fn render_sidou(model: sid_model, writes: &[RegWrite], frames: u32) -> Vec<f32> {
+    render_chip(model, writes, frames, false)
+}
+
+pub fn render_sidou_volume_heard(model: sid_model, writes: &[RegWrite], frames: u32) -> Vec<f32> {
+    render_chip(model, writes, frames, true)
+}
+
+fn render_chip(model: sid_model, writes: &[RegWrite], frames: u32, volume_heard: bool) -> Vec<f32> {
     let mut s = Box::<sid>::default();
     unsafe { sid_init(&mut *s, model, SID_CLOCK_PAL, REF_SAMPLE_RATE as u32) };
+    if volume_heard {
+        unsafe { sid_hear_volume(&mut *s) };
+    }
     let mut out = vec![0i16; (frames * SAMPLES_PER_FRAME) as usize];
     let mut next = 0;
     for f in 0..frames {

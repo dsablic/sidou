@@ -73,6 +73,14 @@ static const float THUMP_ATTACK[16] = {0.9059f, 0.6871f, 0.4972f, 0.3773f, 0.256
 #define DC_FILTER_INPUT 1.15625f
 #define OUT_LP_HZ 13154.0f
 #define CLOCK_STEP 16u
+#define VOLUME_DC_UNIT 0.0242f
+#define FILTER_MODES 8u
+#define FILTER_INPUTS 4u
+static const int8_t VOLUME_DC[2][FILTER_MODES][FILTER_INPUTS + 1u] = {
+    {{-24, -18, -12, -6, 0}, {-24, -12, 0, 12, 24}, {-24, -18, -12, -6, 0}, {-24, -12, 0, 12, 24},
+     {-24, -18, -12, -6, 0}, {-24, -12, 0, 12, 24}, {-24, -18, -12, -6, 0}, {-23, -12, 0, 12, 24}},
+    {{107, 88, 65, 37, 0}, {97, 58, 12, -41, -113}, {97, 83, 66, 46, 20}, {89, 56, 18, -26, -77},
+     {97, 78, 57, 30, -4}, {89, 52, 10, -38, -94}, {89, 75, 58, 39, 14}, {82, 51, 15, -25, -69}}};
 
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((always_inline))
@@ -92,14 +100,37 @@ static inline void update_filter(sid* s) {
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((always_inline))
 #endif
+static inline uint32_t routed_inputs(const sid* s) {
+    uint32_t routed = 0;
+    for (uint32_t v = 0; v < FILTER_INPUTS; ++v) {
+        routed += (s->routing >> v) & 1u;
+    }
+    return routed;
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
+static inline float volume_dc_now(const sid* s) {
+    const uint32_t mode = s->mode_vol >> 4 & (FILTER_MODES - 1u);
+    return VOLUME_DC_UNIT * s->volume *
+           (float)VOLUME_DC[s->model == SID_MODEL_6581][mode][routed_inputs(s)];
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
 static inline void update_mix(sid* s) {
+    if (s->volume_heard) {
+        const float dc = volume_dc_now(s);
+        s->out_lp -= dc - s->volume_dc;
+        s->dc_x1 -= dc - s->volume_dc;
+        s->volume_dc = dc;
+    }
     if (s->model != SID_MODEL_6581) {
         return;
     }
-    uint32_t routed = 0;
-    for (uint32_t v = 0; v < 4u; ++v) {
-        routed += (s->routing >> v) & 1u;
-    }
+    const uint32_t routed = routed_inputs(s);
     float lp = (s->mode_vol & 0x10u) ? 1.0f : 0.0f;
     float bp = (s->mode_vol & 0x20u) ? 1.0f : 0.0f;
     float hp = (s->mode_vol & 0x40u) ? 1.0f : 0.0f;
@@ -418,6 +449,16 @@ void sid_write(sid* s, uint8_t reg, uint8_t v) {
 
 void sid_set_dac(sid* s, const sid_dac* dac) {
     s->dac = dac;
+}
+
+void sid_hear_volume(sid* s) {
+    s->volume_heard = 1;
+    s->volume_dc = volume_dc_now(s);
+}
+
+void sid_rest_output(sid* s) {
+    s->volume_heard = 0;
+    s->out_lp = s->dc_x1 = s->dc_y1 = 0.0f;
 }
 
 void sid_set_gate_reset(sid* s, int on) {

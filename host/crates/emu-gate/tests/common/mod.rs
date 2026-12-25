@@ -1083,7 +1083,14 @@ impl Machine {
                 step_core1(&mut self.core1, soc, &mut self.flash_watch);
             }
             if let Some(usb) = &mut self.usb {
-                usb.after_step(soc, self.alnk_open.is_some());
+                let audio = match self.alnk_open {
+                    None => usb_host::AudioCall::None,
+                    Some((depth, _)) if cpu.irq_levels.len() == depth + 1 => {
+                        usb_host::AudioCall::Running
+                    }
+                    Some(_) => usb_host::AudioCall::Interrupted,
+                };
+                usb.after_step(soc, audio);
             }
             self.steps += 1;
             if let Some((depth, start)) = self.alnk_open {
