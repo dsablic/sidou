@@ -72,7 +72,7 @@ for (const t of twins.twins) {
     const want = convert(movedBy(psid, firstGate(run) - firstGate(psid)), { freqTable });
     const got = convert(run, { freqTable });
     for (const part of ["tempo", "patterns", "orders", "instruments", "tables"]) assert.deepEqual(got.song[part], want.song[part], part);
-    assert.equal(got.notes.some((x) => /digi samples/.test(x)), /samples/.test(t.name));
+    assert.equal(got.notes.some((x) => /^samples /.test(x)), /samples/.test(t.name));
   });
 }
 
@@ -210,7 +210,7 @@ await test("a 2SID tune becomes a six-voice GoatTracker Stereo song, both chips'
 
 await test("fast volume writes are named as dropped digi samples, an ordinary tune is not", () => {
   const digi = convert(captureOf(synthetic({ notesA: SCALE, notesB: SCALE, digi: true }), 4), { freqTable });
-  assert.ok(digi.notes.some((t) => /digi/.test(t)));
+  assert.ok(digi.notes.some((t) => /^samples /.test(t)));
   assert.ok(!conversionOf("dojo").notes.some((t) => /digi/.test(t)));
 });
 
@@ -359,6 +359,9 @@ await test("how much of a tune is samples is measured and said in words", () => 
   const share = (part) => ({ ...quiet, calls: quiet.calls.map((c, i) => (i < quiet.calls.length * part ? { ...c, writes: [...c.writes, ...[1, 2, 3, 4].map((v) => [60 + v, 0, 24, v])] } : c)) });
   assert.ok(Math.abs(sampleShare(share(0.5)) - 0.5) < 0.05);
   assert.match(samplesText(share(1)), /all through/);
+  const throughAVoice = { ...quiet, calls: quiet.calls.map((c) => ({ ...c, writes: [...c.writes, ...Array.from({ length: 40 }, (_, i) => [60 + i * 100, 0, 18, i & 1 ? 0x11 : 0x09])] })) };
+  assert.ok(sampleShare(throughAVoice) > 0.95);
+  assert.ok(convert(throughAVoice, { freqTable }).notes.some((n) => /samples/.test(n)));
   assert.match(samplesText(share(0.5)), /50 %/);
 });
 

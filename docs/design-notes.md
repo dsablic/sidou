@@ -8529,7 +8529,8 @@ gain.
     filter table, any other is followed row by row by the cutoff command (`C`). The pass mode is the last
     one written in a frame that is not zero, since samples write `$D418` without it.
   - *Samples* cannot be carried: a song sets the chip once a frame, and a sample is thousands of volume
-    writes a second. Of 242 converted RSIDs, 145 play samples for a quarter of the time or more, so the
+    writes a second, or as many to one voice's registers (16 or more a frame; La Mer plays through voice
+    3's test bit). Of 242 converted RSIDs, 161 play samples for a quarter of the time or more, so the
     page says so before Convert, with the share of the tune, and refuses none of them. The song starts
     at its first note when the tune waits a second or more (Dragon opens with 9 s of samples alone).
   - *A voice switched off* (no waveform) is wave `$E8` in the wave table, or command 7 later in the note.

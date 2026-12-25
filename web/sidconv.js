@@ -18,6 +18,7 @@ const PULSE_SET = 0x80, FILTER_SET = 0x80, FILTER_CUT = 0x00;
 const FIRST_WAVE_DEFAULT = 0x09, GATE_TIMER = 2, NO_RESTART = 0x80, NO_RESTART_TIMER = 1, RELEASE_TIMER_MAX = 4, RESTART_FRAMES = 3, HR_ADSR = "$0F00";
 const MIN_TEMPO = 3, MAX_TEMPO = 0x7f, MAX_ROW_FRAMES = 16;
 const SWEEP_FRAMES = 32, SWEEP_SPREAD = 3, SWEEP_ODD = 0.2, CUT_STEP = 2;
+const REGISTERS_DECODED = 32, DIGI_VOICE_WRITES = 16;
 const LONG_SILENCE = 50, SAMPLES_HEARD = 0.01, SAMPLES_THROUGHOUT = 0.75;
 const MIN_INSTRUMENTS_A_VOICE = 4;
 const CANDIDATES_A_VOICE = 200;
@@ -795,7 +796,16 @@ export function previewSong(song) {
   return writeSng({ ...song, channels: VOICES_A_CHIP, orders: song.orders.slice(0, VOICES_A_CHIP) });
 }
 
-const samplesOf = (run) => tracksOf(framesOfCapture(run)[0]).chip.map((c) => c.volumeWrites >= DIGI_VOLUME_WRITES);
+function playsSamples(writes) {
+  const count = new Uint16Array(REGISTERS_DECODED);
+  for (const [reg] of writes) count[reg % REGISTERS_DECODED]++;
+  return count.some((n, reg) => n >= (reg === REG.MODE ? DIGI_VOLUME_WRITES : DIGI_VOICE_WRITES));
+}
+
+function samplesOf(run) {
+  const chips = framesOfCapture(run);
+  return chips[0].map((_, f) => chips.some((chip) => playsSamples(chip[f])));
+}
 
 export const sampleShare = (run) => {
   const frames = samplesOf(run);
@@ -811,8 +821,7 @@ export function samplesText(run) {
 
 function simplifications(a, song, run) {
   const out = [];
-  const anyVolumeDigi = a.tracks.some((t) => t.chip.some((c) => c.volumeWrites >= DIGI_VOLUME_WRITES));
-  if (anyVolumeDigi) out.push("digi samples (fast volume-register writes) are dropped");
+  if (samplesOf(run).some(Boolean)) out.push("samples (a register written many times a frame) are dropped");
   if (song.instruments.some((i) => !(i.gate & NO_RESTART))) out.push(`hard restarts are GoatTracker's own: gate off ${GATE_TIMER} frames before each note, ADSR ${HR_ADSR}`);
   out.push(`${song.swing ? `swing as funktempo ${song.swing.join("/")}` : `tempo ${song.tempo} (frames a row)`}${song.changes > 1 ? `, with ${song.changes - 1} tempo changes` : ""}; notes off the row grid move to the nearest row`);
   out.push(`instruments: at most ${MAX_INSTRUMENTS_A_VOICE} a voice, each note given the closest; ring and sync detail, filter sweeps and pulse sweeps past their first turn are simplified`);
