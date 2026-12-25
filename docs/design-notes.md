@@ -1166,6 +1166,8 @@ started). A cut inside the write pass would have left a half-written app that bo
   returns, the poll may land there with the render over, and this change's timing made it.
 - Checked with HVSC tunes rendered from the same writes (spectra, 24 s, against reSIDfp): Dragon, which
   opens with samples alone, 0.65 before and 0.96 now; Careless Whisper 0.99 both times.
+- The 6581 filter at the bottom of its cutoff with full resonance (Myth, LP+BP, FC under 1024) is about 4 dB
+  under reSIDfp below 500 Hz; libsidplayfp's SIDLite is 2 dB over it.
 - Still too quiet: samples played through a voice's registers with writes a few cycles apart (La Mer,
   8580, voice 3's test bit), about 10 dB under reSIDfp. SIDOU takes one point of the waveform a sample.
 
@@ -8520,7 +8522,111 @@ gain.
   FM-1. A USER sound slot is not written by the page: the FM-1 writes those itself (SAVE in LAB
   after loading the song).
 
+### RSID to song (2.5)
+
+- **A small C64 for the site** (`core/psid/rsid_env.c`, not in the firmware): `cpu6502_run` one
+  instruction at a time, the CIAs and the raster moved on to each access's own cycle and after each
+  instruction. A minute of a C64 is 0.13 s of native code on a Mac, so the shared 6502 needed no
+  interrupt hook.
+- **No Commodore ROM.** With the KERNAL switched in, an interrupt goes through `$0314`/`$0318` with the
+  registers pushed as the KERNAL pushes them, and `$EA31`, `$EA34`, `$EA7B`, `$EA7E`, `$EA81`, `$EA87`,
+  `$FE47` and `$FEBC` are done in C. Any other jump into a ROM stops the tune with its address.
+- **CLI, SEI and PLP** take effect for interrupts after the next instruction, as on the chip. An NMI
+  comes on CIA 2's edge, so one that is never acknowledged comes once.
+- **Not emulated:** the cycles the VIC takes, time of day, serial.
+- **Code in the chips' registers:** sample players point the NMI at `$DD0C` (an `RTI` in the serial
+  register, whose next fetch reads `$DD0D` and so acknowledges) or at a timer (`$DC04`), whose value
+  is the jump. An instruction at `$D000`-`$DFFF` is therefore fetched through the chips, and a timer
+  starts two cycles after the write that starts it.
+- **A frame starts in the tune's longest quiet stretch** (`frameStart` in `web/sidconv.js`): with the
+  frame's start at raster 0, a player on line 300 has its writes split over two frames. `$D418` is not
+  counted, since samples write it all the time; with no quiet quarter of a frame the start stays at 0.
+- **The raster's line before a tune sets one** is 311 on PAL, as the KERNAL leaves it, and 0 on NTSC,
+  which has no line 311: a tune that only enables the interrupt is still called once a frame.
+- **Real tunes** (HVSC 86, every tenth RSID, 2026-12-25; run locally, none in the repository): of 338
+  that are not BASIC, 242 convert, 94 are samples with next to no notes, one jams and one (ten SIDs)
+  is refused by the reader. Nine notes in ten or more match in 211 of the 242 (87 %), against 142 of
+  174 (82 %) for a PSID sample.
+- **Against libsidplayfp 3.2.0** on the same tunes, ten seconds each, the start of every note by voice:
+  179 of the 207 tunes with more than four notes in both agree on nine notes in ten (of the shorter
+  list) within 45 ms. Its stand-in KERNAL has no jiffy clock, so tunes that wait on `$A2` stop there
+  and play here. Known differences here: an interrupt routine longer than a frame runs fast without
+  the VIC's stolen cycles (Duelling Banjos), and a tune that copies the KERNAL to the RAM under it
+  finds zeros (Sun 01) and is silent.
+- **Proof:** `web/rsid-fixtures.json` (`host/crates/psid-ref/tests/web_rsid.rs`) holds SIDOU LOOP as
+  five RSIDs, each driven another way. Each converts to its PSID's song exactly once both start on the
+  same frame. A frame's difference in the start alone changes how the converter groups the
+  instruments (11 against 8), which it did before RSID.
+- `psid_env.c`'s `sid_window` stays a function of its own (`noinline`): inlined, the firmware's bytes
+  moved, and this change must not touch the firmware.
+
 ### .sid to song (1.21)
+
+- **Judged by sound, not by notes** (2.5): counting matching notes gave Comic Bakery (Taxim) 98 % while
+  it sounded like another tune. What the count missed, each now with its own test:
+  - *Instruments* are the ones that leave the least wrong sound (distance times frames), not the most
+    frequent: a one-second noise crash, played once, had been given a square wave.
+  - *A row need not be a whole number of frames*: a player on its own timer (5.54 frames) is laid on that
+    grid and played at the nearest half frame, 6/5 as funktempo; every row lasts alike, at under 1 %
+    off the speed. The search starts at 4.5 frames: below that any onset is near some row.
+  - *NTSC* rows are shortened by 0.836, the FM-1's frame being 1/50 s. The played song's pitch is read
+    with the PAL clock when measured; with the tune's own it was half a semitone off.
+  - *The hard restart* only where the tune has one (its envelope changes, or TEST is set, before the
+    note); otherwise it cut two frames of every note. The gate timer is then the tune's own gap, 4
+    frames at most: a timer longer than the player's opening tempo never fetches a row.
+  - *The filter* follows the voice that is routed most: a sweep that repeats in each note goes to the
+    filter table, any other is followed row by row by the cutoff command (`C`). The pass mode is the last
+    one written in a frame that is not zero, since samples write `$D418` without it.
+  - *Samples* cannot be carried: a song sets the chip once a frame, and a sample is thousands of volume
+    writes a second, or as many to one voice's registers (16 or more a frame; La Mer plays through voice
+    3's test bit). Of 242 converted RSIDs, 161 play samples for a quarter of the time or more, so the
+    page says so before Convert, with the share of the tune, and refuses none of them. The song starts
+    at its first note when the tune waits a second or more (Dragon opens with 9 s of samples alone).
+  - *Tuning.* The player's table is A-4 = 440 Hz on a PAL chip; one tune in four is tuned 20 cents or
+    more away (30 of 151 RSIDs, 37 of 129 PSIDs; 35 cents is common), and rounding to the nearest note
+    played the song that much off. The tuning is the circular mean of the held notes' distance to the
+    table; from 8 cents it goes into the song's OPTS as A-4, and every pitch is read against that table.
+    A FM-1 before 2.5 plays such a song at 440 Hz and says `A-4 PITCH NOT PLAYED`.
+  - *A note that rings on after its gate* (a long release: Myth's bass, held two frames of 96) is read to
+    the next note, not to the gate's end: its pulse sweep, and pitch steps that start to repeat late
+    (`lateLoop`: up to 40 frames in, a loop of up to 32), as octave jumps with a vibrato do.
+  - *A pulse sweep* that turns three times or more loops between its two ends, there and back by the same
+    amount so it does not drift. GoatTracker's player skips the pulse on a row's first frame, so times are
+    scaled as the vibrato's are.
+  - *Detune.* A voice a few frequency steps off the note (3 to 255, even over the instrument's notes; 16
+    of 416 tunes) gets one wave table row, portamento up or down by that amount, once.
+  - *A voice switched off* (no waveform) is wave `$E8` in the wave table, or command 7 later in the note.
+    A control byte of `$E0` or more is written the same way: GoatTracker reads it as a command, `$FF` as
+    a jump. Not `$E0`: the packer stores it as `$00`, which the player reads as no change.
+  - *The wave table's 255 rows*: rows that change nothing at the end are left out and like programs
+    shared; if it still overflows, the song is built again with fewer instruments a voice, since an
+    instrument with no wave program is silent.
+  - *A slow arpeggio* needs one and a half turns in the note, not two after the attack.
+    Its steps last as long as a tied note's shortest (3 frames), so a step in the instrument's loop
+    is never also written as a tie: the loop's offsets would be added to it a second time.
+  - *A drum past its first 8 frames* (`tailOf`): when a noise pitch still falls or the waveforms still
+    alternate, the wave program goes on, up to 48 frames, and loops the last turn if it repeats (up to 8
+    frames). It used to freeze there, a hiss for the rest of the drum. The tail is not in the cluster key,
+    so a drum cut short by the next note shares the full one's program. If the 255 rows run out, the
+    tails and the bends go before the instruments do.
+  - *A bend under a semitone* (`bendsOf`) is written as portamento rows, one a frame, along the tune's own
+    distance from the note: the median over the notes of an octave that start alike, if four frames in
+    five are within 40 cents of it. Notes that bend each in their own way go back to semitones. Rounded to notes it was a jump of a whole
+    semitone or nothing (Boxer's bass). A row that changes the waveform cannot also slide, so its step is
+    added to the next row's.
+  - *A vibrato that grows* (Boxer's lead: 2 more a frame) fits none of GoatTracker's, whose depth is
+    fixed. It is the same portamento rows, up to 64, and then the last swing over and over, evened out so
+    that it does not drift. All notes with one swell share the program, whatever their length.
+  Over 40 RSIDs, the spectra of the tune and its song (without samples, 40 s) correlate 0.83 on average,
+  0.70 before; RSID songs with under 70 % of the notes went from 31 to 13 of 242, PSID ones from 25 to
+  11 of 174.
+- **Vibrato is carried over** (2.5; until then a note played at its centre pitch). It is looked for in
+  the whole audible note, the release included: a short gate with a long release is common, and the
+  wobble is mostly in the release. The instrument takes the median speed, depth and delay of its notes.
+  The player holds the vibrato on each row's first frame, so speed and depth are fitted for
+  (tempo - 1) / tempo of the frames. The depth is a fixed step, or a share of the note's semitone when
+  that fits the notes better. The wave table writes "keep" once the pitch is steady, since a row that
+  sets a note restarts the vibrato.
 
 - Musical, not literal (the owner, 2026-11-17, `docs/plans/2026-11-17-groove-design.md`): the
   output is rows, notes and instruments a person edits, not a frame-by-frame register copy. PSID
@@ -8570,8 +8676,11 @@ gain.
   page says how many did. GoatTracker's vibrato depth is note-dependent (`03 40` is the old `$34`),
   and a depth and speed read off the frequency matched fewer frames than none (sanction's lead:
   67 % against 86 %).
-- The first-frame waveform is the original's only when it has the test bit; otherwise `$09`, so
-  the onset frame is silent rather than a frame at the old pitch.
+- The first-frame waveform is the original's when it has the test bit, or when four in five of the
+  instrument's notes follow a sounding tone without a break: then the onset frame is one at the old
+  pitch, where `$09` cut a hole of a frame before every note. A limit on the leap from the old pitch was
+  measured over 51 tunes (0, 2, 4, 7, 12 semitones, none): the spectra match best with none. Otherwise it is `$09`, so the frame
+  after a drum or a rest is silent.
 - A key-off goes on the row its gate-off falls on plus the gate timer, since the player acts on a
   row's note that many ticks early; a gate-off inside the first 8 frames is the wave table's.
 - Patterns: 16, 32 or 64 rows, the one with the fewest rows kept plus 4 a orderlist entry. Equal

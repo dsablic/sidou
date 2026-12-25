@@ -24,6 +24,7 @@ fi
 sources=(
     platform/web/tune_api.c
     core/cpu6502/cpu6502.c core/psid/psid_file.c core/psid/psid_env.c
+    core/psid/rsid_env.c core/psid/rsid_file.c
     core/sid/sid.c core/sid/sid_shadow.c core/sid/sid_filter.c core/sid/sid_dac.c
     platform/fm1/libc_min.c platform/web/libm_min.c
 )

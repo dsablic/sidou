@@ -8,7 +8,28 @@ All notable changes are documented here. The format follows
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-25
+
+RSID tunes become songs, samples are heard, and the 6581 has its bass.
+
+### Added
+- **RSID tunes into songs, on the site.** The Library page's `.sid` converter takes RSID files as it
+  takes PSID ones. It runs a small C64 around SIDOU's 6502 for them: the two timer chips, the raster
+  interrupt and the KERNAL's interrupt entry and exits, with no Commodore ROM. A tune that needs
+  BASIC or another ROM routine is refused with the reason, and digi samples are left out. The
+  firmware does not change, and the FM-1 still plays PSID only.
+- **Vibrato in converted tunes.** The `.sid` converter, PSID and RSID, gives a song the tune's vibrato;
+  it used to play the note at its centre pitch.
+
 ### Fixed
+- **Converted tunes sound closer to the original**, PSID and RSID: a long sound played once keeps its own
+  instrument, a rhythm that is not a whole number of frames a row stays even, an NTSC tune keeps its
+  speed, a hard restart is added only where the tune has one, the filter follows the tune, slow
+  arpeggios last the whole note, and notes let go when the tune's do. A tune tuned away from 440 Hz (one
+  in four) keeps its tuning, where the song was up to half a semitone off. A bass that rings on
+  after its key keeps its octave jumps, vibrato and moving pulse, and two voices detuned against each
+  other stay so. Drums keep moving to their end, bends smaller than a semitone and vibratos that grow
+  are played as they are, and notes that follow each other have no gap between them.
 - **A song tuned away from 440 Hz plays in tune.** GoatTracker's packer can tune a song to another A-4,
   and a `.sng` saved with that setting kept it, but SIDOU played it at 440 Hz and said
   `A-4 PITCH NOT PLAYED`. It now plays the tuning, equal to GoatTracker's.

@@ -163,7 +163,7 @@ GET of an instrument) uses the same code.
 
 ## 7. Convert a .sid tune into a song
 
-Drop a PSID `.sid` on **A .sid tune: convert it to a song**. The page reads its header (title,
+Drop a PSID or RSID `.sid` on **A .sid tune: convert it to a song**. The page reads its header (title,
 author, chips, clock, sub-tunes), and **Convert** runs the chosen sub-tune for the length chosen
 (30 s to 2 minutes, 60 s by default) and writes a song you can edit. What it does, what it
 leaves out and how close it comes: [Convert a tune into a song](sid-tunes.md#6-convert-a-tune-into-a-song).

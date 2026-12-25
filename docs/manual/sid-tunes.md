@@ -176,7 +176,7 @@ stops.
 
 ## 6. Convert a tune into a song
 
-The site's [Library page](library.md#7-convert-a-sid-tune-into-a-song) turns a PSID tune into a
+The site's [Library page](library.md#7-convert-a-sid-tune-into-a-song) turns a PSID or RSID tune into a
 GoatTracker song the FM-1 plays, the editor opens and the song views edit: not a copy of the
 tune's register writes, but rows, notes and instruments, as a tracker musician would have written
 them. Everything runs in the browser; nothing is uploaded.
@@ -205,12 +205,14 @@ How it works:
 - **Six voices**: a tune that uses its second chip becomes a GoatTracker Stereo song. The FM-1
   plays its first three voices (chip A) and keeps the others, as for any GoatTracker Stereo song.
 
-What it simplifies, listed on the page for each tune: hard restarts become GoatTracker's own (the
-gate off two frames before a note, ADSR `$0F00`), digi samples (fast writes to the volume
-register) are dropped, vibrato is dropped (the note plays at its centre pitch), notes off the grid
-move to the nearest row, and ring and sync detail, filter sweeps and pulse sweeps past their first
-turn are simplified. RSID tunes are not converted
-yet: they need a whole C64.
+What it simplifies, listed on the page for each tune: a hard restart becomes GoatTracker's own (the
+gate off two frames before a note, ADSR `$0F00`), in the instruments that have one; digi samples
+(fast writes to the volume register) are dropped; vibrato becomes GoatTracker's instrument vibrato
+(one speed, depth and delay an instrument); the filter follows one voice, by a sweep in each note or
+row by row; notes off the grid move to the nearest row; and ring and sync detail and pulse sweeps
+past their first turn are simplified. A tune whose rows are not a whole number of frames, and an NTSC
+tune, take the nearest steady tempo. Many RSID tunes are partly samples: the page says how much of the tune before you convert it. An RSID tune that needs BASIC or another of the C64's ROM
+routines is refused, and the page says which.
 
 How close it comes: the page plays the song in the FM-1's own player and counts, for each voice,
 the original's notes it plays at the same pitch and within two frames of the same time. On the

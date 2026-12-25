@@ -11,6 +11,8 @@
 #include "psid/psid_env.h"
 #include "psid/psid_file.h"
 #include "psid/psid_lift.h"
+#include "psid/rsid_env.h"
+#include "psid/rsid_file.h"
 #include "sid/sid.h"
 #include "sid/sid_character.h"
 #include "sid/sid_env.h"

@@ -267,18 +267,18 @@ journey lift-a-sound | Lift a sound from a .sid
   step keep | *SAVE* keeps it | SAVE keeps it as a USER sound. | press SAVE; wait 2500 | text KEPT AS; focus SAVE; callout PRESS SAVE
   step back | *HOME*: back to the tune | HOME: back to the tune, still playing. | press HOME; wait 1200 | view sid_view_playing; text PLAYING; sound; focus HOME; callout PRESS HOME
 
-journey whats-new | What's new in SIDOU 2.4
-  goal See SIDOU 2.4's changes: SEQ pressed right after NEW opens STEP by itself once the song is ready, and ASID OUT sends the playing song to a box with a real SID.
-  prereq On LIVE after the boot.
-  skills a new song without waiting; DICE on a lane; ASID OUT on the MIDI page
-  related step-a-beat; step-generative; first-run
-  step new-song | A *new* song | SONG, then NEW. | press HOME; wait 500; select-item SONG; turn ALGORITHM 1; wait 300; turn SELECT 1; wait 300; turn ALGORITHM 1; wait 100 | view song_menu; screen 0 0 30 15; callout SONG > NEW
-  step seq | *SEQ* at once | Press SEQ straight away: LOADING. | press SEQ; wait 700 | view song_menu; text LOADING; focus SEQ; callout PRESS SEQ
-  step opens | It opens by *itself* | STEP opens as soon as the song is ready. | wait 5500 | view step; screen 0 0 30 30
-  step roll | Roll a *line* | EDIT + SCL rolls a pattern, PLAY plays it. | holdpress EDIT SCL; wait 1500; press PLAY; wait 6000 | sound; focus PLAY; callout EDIT + SCL, THEN PLAY
-  step asid | *ASID OUT* | On the MIDI page: the song's SID registers over USB, for a box with a real SID. | press HOME; wait 800; press HOME; wait 800; select-item MIDI; turn ALGORITHM 1; wait 900; turn SELECT 11; wait 800; turn ALGORITHM 1; wait 1500 | view midi; change; sound; focus ALGORITHM; callout MIDI > ASID OUT
-  step both | SIDOU plays *on* | SIDOU sounds the same with it on. | wait 5000 | sound; screen 0 0 30 30
-  step get-it | Get *SIDOU 2.4* | dsablic.github.io/sidou and github.com/dsablic/sidou/releases | wait 1000 | sound; focus card
+journey whats-new | What's new in SIDOU 2.5
+  goal Hear SIDOU 2.5's changes: the 6581's bass stays full as resonance goes up, samples in .sid tunes are as loud as on the chip, and the site turns RSID tunes into songs.
+  prereq On LIVE after the boot; DOJO in the store, SIDOU LOOP the song loaded.
+  skills K2 resonance on a bass; SIDS; a converted song in STEP
+  related shape-a-sound; play-a-sid; step-a-beat
+  tunes dojo
+  step bass | A *bass* | PRESETS: PWM BASS, on the 6581. | turn PRESETS 1; wait 900; press OCT-; wait 500; play 125 A3:4 A3:2 C4:2 E4:4 D4:2 C4:2 A3:4 | text PWM BASS; sound; focus PRESETS; callout TURN PRESETS
+  step resonance | *K2*: fuller | More resonance, and the bass gets fuller, as on the chip. | sweep K2 12 1200; play 125 A3:4 A3:2 C4:2 E4:4 D4:2 C4:2 A3:4; play 125 A3:4 A3:2 C4:2 E4:4 D4:2 C4:2 A3:4 | value resonance 10 15; sound; focus K2; callout TURN K2
+  step sids | *.sid* tunes | In SIDS, tunes that play samples now play them loud enough. | press HOME; wait 500; select-item SIDS; wait 400; press SAVE; wait 900 | view sid_view_browser; text DOJO; focus SAVE; callout HOME, SIDS, SAVE
+  step tune | *Play* one | ALGORITHM plays it: DOJO, by Cadaver. | turn ALGORITHM 1; wait 6000 | text PLAYING; sound; focus ALGORITHM; callout TURN ALGORITHM
+  step song | *RSID* to song | The site's Library turns PSID and now RSID tunes into songs you can edit. | press PLAY; wait 600; press HOME; wait 700; press HOME; wait 700; press HOME; wait 2500; press SEQ; wait 1200; press PLAY; wait 7000 | view step; sound; screen 0 0 30 30
+  step get-it | Get *SIDOU 2.5* | dsablic.github.io/sidou and github.com/dsablic/sidou/releases | wait 1000 | sound; focus card
 
 journey sidou-intro | SIDOU in a minute | poweron
   goal See what SIDOU makes of the FM-1, in a minute, to CHROME COMET.

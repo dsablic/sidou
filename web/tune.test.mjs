@@ -12,6 +12,8 @@ const wasm = process.argv[2] ?? `${root}build/wasm-tune/sidou-tune.wasm`;
 const TUNE_BUDGET = 96 * 1024;
 const tune = await loadTune(readFileSync(wasm));
 const fixtures = JSON.parse(readFileSync(`${here}tune-fixtures.json`, "utf8"));
+const twins = JSON.parse(readFileSync(`${here}rsid-fixtures.json`, "utf8"));
+const INIT_FIELD = 10, FLAGS_LOW = 0x77, DATA = 0x7c, LOAD_BYTES = 2, BASIC = 2;
 let n = 0;
 const test = async (name, fn) => { await fn(); n++; console.log(`ok - ${name}`); };
 
@@ -50,11 +52,26 @@ for (const f of fixtures.tunes) {
   });
 }
 
+const rsidWith = (change) => {
+  const b = Buffer.from(twins.twins[0].rsid, "hex");
+  change(b);
+  return b;
+};
+const initAt = (b) => b.readUInt16BE(INIT_FIELD) - b.readUInt16LE(DATA) + DATA + LOAD_BYTES;
+
+await test("an RSID that cannot run says why", () => {
+  assert.throws(() => tune.read(rsidWith((b) => { b[FLAGS_LOW] |= BASIC; })), /C64 BASIC/);
+  tune.read(rsidWith((b) => b.set([0x20, 0xd2, 0xff], initAt(b))));
+  assert.match(tune.capture({ seconds: 1 }).stopped, /the C64's own ROM.*\$FFD2/);
+  tune.read(rsidWith((b) => b.set([0x00], initAt(b))));
+  assert.match(tune.capture({ seconds: 1 }).stopped, /BRK/);
+});
+
 await test("refusals are in words", () => {
   assert.throws(() => tune.read(new Uint8Array(200)), (e) => e instanceof TuneError && /not a \.sid file/.test(e.message));
   const rsid = Uint8Array.from(readFileSync(`${root}assets/starter/dojo.sid`));
   rsid.set([0x52], 0);
-  assert.throws(() => tune.read(rsid), /RSID/);
+  assert.throws(() => tune.read(rsid), /a broken header/, "a PSID's addresses under an RSID's name");
   tune.read(readFileSync(`${root}assets/starter/dojo.sid`));
   assert.throws(() => tune.capture({ song: 9 }), /no song 9 \(it has 4\)/);
 });

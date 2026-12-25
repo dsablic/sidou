@@ -1,5 +1,5 @@
 {
-  "what": "Turns the FM-1 into a C64 SID machine: two SIDs, a GoatTracker 2 tracker-sequencer with swing, Euclid, ratchets, punch pads and drums over bass on a voice, .sid playback, .sid to song and sounds, LAB, DAW parts and chords, AI songs and sounds, Bluetooth and USB keyboards, ASID out, Live Link.",
+  "what": "Turns the FM-1 into a C64 SID machine: two SIDs, a GoatTracker 2 tracker-sequencer with swing, Euclid, ratchets, punch pads and drums over bass, .sid playback, PSID and RSID to song and sounds, LAB, DAW parts and chords, AI songs and sounds, Bluetooth and USB keyboards, ASID out, Live Link.",
   "kinds": ["tracker"],
   "play": "https://dsablic.github.io/sidou/",
   "editor": "https://dsablic.github.io/sidou/editor.html",

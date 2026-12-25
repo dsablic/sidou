@@ -104,7 +104,7 @@ package on the [releases page](https://github.com/dsablic/sidou/releases); what 
   song to send: ENV on INSTR opens each in LAB. Its USER sounds button reads the sixteen sounds LAB
   kept on the FM-1 (read only) and opens each as a patch to listen to, link, edit as text or put in
   a bank or a song; `sidou-sysex user-sounds` writes them as one patch file each.
-- **Turn a `.sid` tune into a song.** The Library page runs a PSID tune with SIDOU's own 6502
+- **Turn a `.sid` tune into a song.** The Library page runs a PSID or RSID tune with SIDOU's own 6502
   and writes it out as an editable GoatTracker song: rows at the tune's tempo (swing as
   funktempo), notes, a handful of instruments a voice with their wave, pulse and filter tables,
   and patterns that repeat where the tune does; six-voice tunes use both chips. The original and

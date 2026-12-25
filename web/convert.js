@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SIDOU contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { loadCore } from "./core.js";
-import { VOICES_A_CHIP, convert, measure, previewSong, writesOf } from "./sidconv.js";
+import { VOICES_A_CHIP, convert, measure, previewSong, samplesText, writesOf } from "./sidconv.js";
 import { tuneSounds } from "./sidsound.js";
 import { loadTune } from "./tune.js";
 
@@ -40,10 +40,21 @@ export function setupConvert({ $, el, say, save, send, edit, stemOf, kb, patcher
       $("sid-song").replaceChildren(...Array.from({ length: h.songs }, (_, k) => el("option", { value: k + 1, textContent: `${k + 1}`, selected: k + 1 === h.start })));
       $("sid-panel").hidden = false;
       say($("sid-state"), "Choose the sub-tune and the length, then Convert.");
+      warnOfSamples();
     } catch (e) {
       $("sid-panel").hidden = true;
       say($("sid-state"), `${file.name}: ${e.message}`, "error");
     }
+  }
+
+  function warnOfSamples() {
+    const node = $("sid-samples");
+    try {
+      node.textContent = samplesText(state.tune.capture({ song: Number($("sid-song").value), seconds: Number($("sid-seconds").value) }));
+    } catch {
+      node.textContent = "";
+    }
+    node.hidden = !node.textContent;
   }
 
   async function run() {
@@ -58,10 +69,12 @@ export function setupConvert({ $, el, say, save, send, edit, stemOf, kb, patcher
       const c = convert(captured, { freqTable: core.freqTable(), name: h.name, author: h.author, released: h.released });
       const read = core.read(c.bytes);
       if (read.channels !== c.song.channels) throw new Error(`the song reads back with ${read.channels} channels`);
-      const bytes = core.write().bytes;
-      const chipA = c.song.channels > VOICES_A_CHIP ? previewSong(c.song) : c.bytes;
+      const tuned = () => { core.tune(c.a4Millihz); return core.write().bytes; };
+      const bytes = tuned();
+      let chipA = bytes;
+      if (c.song.channels > VOICES_A_CHIP) { core.read(previewSong(c.song)); chipA = tuned(); }
       core.read(chipA);
-      const close = measure(captured, core.frames(seconds * FRAME_RATE), core.freqTable());
+      const close = measure(captured, core.frames(seconds * FRAME_RATE), c);
       state.result = { captured, c, bytes, chipA, close, seconds, song, stem: `${stemOf(h.name || state.file.name)}${h.songs > 1 ? `-${song}` : ""}` };
       show();
       say($("sid-state"), `Converted: ${kb(bytes.length)}.`, "ok");
@@ -86,6 +99,7 @@ export function setupConvert({ $, el, say, save, send, edit, stemOf, kb, patcher
     const s = c.song;
     info($("sid-summary"), [
       ["Tempo", s.swing ? `swing, funktempo ${s.swing.join("/")} frames a row` : `${s.tempo} frames a row${s.changes > 1 ? `, ${s.changes - 1} tempo changes` : ""}`],
+      ["Tuning", c.a4Millihz ? `A-4 at ${(c.a4Millihz / 1000).toFixed(1)} Hz, as the tune's` : "A-4 at 440 Hz"],
       ["Voices", s.channels === 6 ? "six (GoatTracker Stereo)" : "three"],
       ["Contents", `${s.instruments.length} instruments, ${s.patterns.length} patterns, ${kb(bytes.length)}`],
       ...close.map((v, k) => [`Voice ${k + 1}`, v.original ? `${percent(v.score)} of ${v.original} notes on time in the FM-1's player` : "silent"]),
@@ -137,6 +151,7 @@ export function setupConvert({ $, el, say, save, send, edit, stemOf, kb, patcher
   for (const type of ["dragenter", "dragover"]) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add("over"); });
   for (const type of ["dragleave", "drop"]) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.remove("over"); });
   drop.addEventListener("drop", (e) => open(e.dataTransfer.files[0]));
+  for (const id of ["sid-song", "sid-seconds"]) $(id).addEventListener("change", warnOfSamples);
   $("sid-convert").addEventListener("click", run);
   $("sid-play-original").addEventListener("click", () => play("original"));
   $("sid-play-conversion").addEventListener("click", () => play("conversion"));

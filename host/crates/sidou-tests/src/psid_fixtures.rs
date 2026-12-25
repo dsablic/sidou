@@ -102,6 +102,27 @@ impl Psid {
     }
 }
 
+pub fn rsid(segments: &[(u16, &str)]) -> Vec<u8> {
+    let p = Psid::new(segments);
+    rsid_of(&p, p.init)
+}
+
+pub fn rsid_of(p: &Psid, init: u16) -> Vec<u8> {
+    let mut data = p.load.to_le_bytes().to_vec();
+    data.extend_from_slice(&p.data);
+    let mut b = Psid {
+        load: 0,
+        init,
+        play: 0,
+        speed: 0,
+        data,
+        ..p.clone()
+    }
+    .bytes();
+    b[0] = b'R';
+    b
+}
+
 pub fn image(segments: &[(u16, &str)]) -> (u16, Vec<u8>) {
     let parts: Vec<(u16, Vec<u8>)> = segments
         .iter()

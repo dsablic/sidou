@@ -7,11 +7,14 @@ export class TuneError extends Error {
   }
 }
 
-const PSID_ERR = ["OK", "not a .sid file", "an RSID tune (it needs a whole C64: not yet)", "a broken header",
-  "a Sidplayer .mus tune", "too long to load", "the load address does not fit"];
-const RUN = { INIT_DONE: 1, CALL_DONE: 2, IDLE: 3, INIT_TOO_LONG: 4, PLAY_HUNG: 5, JAM: 6 };
+const PSID_ERR = ["OK", "not a .sid file", "an RSID tune", "a broken header",
+  "a Sidplayer .mus tune", "too long to load", "the load address does not fit",
+  "a C64 BASIC program (it needs Commodore's BASIC, which SIDOU does not have)"];
+const RUN = { INIT_DONE: 1, CALL_DONE: 2, IDLE: 3, INIT_TOO_LONG: 4, PLAY_HUNG: 5, JAM: 6, CALLS_ROM: 8, BRK: 9 };
+const HEX = 16;
 const STOPPED = { [RUN.INIT_TOO_LONG]: "its init ran too long", [RUN.PLAY_HUNG]: "its play routine hung",
-  [RUN.JAM]: "its code jammed the 6502" };
+  [RUN.JAM]: "its code jammed the 6502", [RUN.CALLS_ROM]: "it calls the C64's own ROM, which SIDOU does not have",
+  [RUN.BRK]: "its code ran into a BRK" };
 const INFO_WORDS = 15, STRING = 64, WRITE_BYTES = 8;
 const MODELS = ["unknown", "6581", "8580", "6581 and 8580"];
 const CLOCKS = ["unknown", "PAL", "NTSC", "PAL and NTSC"];
@@ -45,7 +48,7 @@ export class Tune {
     const s = (k) => text(new Uint8Array(this.mem.buffer, p + INFO_WORDS * 4 + k * STRING, STRING));
     const [, version, load, init, play, songs, start, flags, speed, sid2, sid3, clock, model1, model2, sids] = w;
     this.header = { version, load, init, play, songs, start, flags, speed, sid2, sid3, clock, model1, model2, sids,
-      chips: sid2 ? 2 : 1, ntsc: clock === 2, model: MODELS[model1] ?? MODELS[0], clockName: CLOCKS[clock] ?? CLOCKS[0],
+      chips: sid2 ? 2 : 1, rsid: this.x.tune_is_rsid() === 1, ntsc: clock === 2, model: MODELS[model1] ?? MODELS[0], clockName: CLOCKS[clock] ?? CLOCKS[0],
       name: s(0), author: s(1), released: s(2) };
     return this.header;
   }
@@ -62,6 +65,11 @@ export class Tune {
     return out;
   }
 
+  #why(code) {
+    const why = STOPPED[code] ?? `it stopped (${code})`;
+    return code === RUN.CALLS_ROM ? `${why} ($${this.x.tune_stop_pc().toString(HEX).toUpperCase()})` : why;
+  }
+
   capture({ song = 0, seconds = 60 } = {}) {
     if (!this.header) throw new TuneError("no tune loaded");
     const pick = song || this.header.start;
@@ -74,12 +82,12 @@ export class Tune {
       calls.push({ start: this.x.tune_call_start(), writes: this.#writes() });
       dropped += this.x.tune_dropped();
       if (code !== RUN.INIT_DONE && code !== RUN.CALL_DONE) {
-        stopped = STOPPED[code] ?? `it stopped (${code})`;
+        stopped = this.#why(code);
         break;
       }
       if (((this.x.tune_next_due() - total) | 0) >= 0) break;
       code = this.x.tune_call();
     }
-    return { song: pick, seconds, clock, chips: this.header.chips, ntsc: this.header.ntsc, calls, dropped, stopped };
+    return { song: pick, seconds, clock, chips: this.header.chips, ntsc: this.header.ntsc, rsid: this.header.rsid, calls, dropped, stopped };
   }
 }

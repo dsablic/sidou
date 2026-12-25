@@ -1,39 +1,41 @@
 {
-  "goal": "See SIDOU 2.4's changes: SEQ pressed right after NEW opens STEP by itself once the song is ready, and ASID OUT sends the playing song to a box with a real SID.",
+  "goal": "Hear SIDOU 2.5's changes: the 6581's bass stays full as resonance goes up, samples in .sid tunes are as loud as on the chip, and the site turns RSID tunes into songs.",
   "id": "whats-new",
   "prerequisites": {
     "start": "live",
-    "text": "On LIVE after the boot."
+    "text": "On LIVE after the boot; DOJO in the store, SIDOU LOOP the song loaded.",
+    "tunes": [
+      "dojo"
+    ]
   },
   "related": [
-    "step-a-beat",
-    "step-generative",
-    "first-run"
+    "shape-a-sound",
+    "play-a-sid",
+    "step-a-beat"
   ],
   "schema": "sidou-recipe/1",
   "skills": [
-    "a new song without waiting",
-    "DICE on a lane",
-    "ASID OUT on the MIDI page"
+    "K2 resonance on a bass",
+    "SIDS",
+    "a converted song in STEP"
   ],
   "steps": [
     {
-      "caption": "SONG, then NEW.",
-      "control": "press HOME, then wait 0.5 s, then turn SELECT until SONG is selected, then turn ALGORITHM clockwise by 1 detent, then wait 0.3 s, then turn SELECT clockwise by 1 detent, then wait 0.3 s, then turn ALGORITHM clockwise by 1 detent, then wait 0.1 s",
+      "caption": "PRESETS: PWM BASS, on the 6581.",
+      "control": "turn PRESETS clockwise by 1 detent, then wait 0.9 s, then press OCT-, then wait 0.5 s, then play 7 notes at 125 BPM",
       "expect": [
         {
-          "kind": "view",
-          "value": "song_menu"
+          "kind": "text",
+          "value": "PWM BASS"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
         }
       ],
       "focus": {
-        "callout": "SONG > NEW",
-        "screen": {
-          "col": 0,
-          "cols": 30,
-          "row": 0,
-          "rows": 15
-        }
+        "callout": "TURN PRESETS",
+        "control": "PRESETS"
       },
       "harness": {
         "clip_ms": null,
@@ -44,7 +46,240 @@
         "remember": false,
         "task": null
       },
-      "id": "new-song",
+      "id": "bass",
+      "inputs": [
+        {
+          "detents": 1,
+          "encoder": "PRESETS",
+          "op": "turn"
+        },
+        {
+          "ms": 900,
+          "op": "wait"
+        },
+        {
+          "button": "OCT-",
+          "op": "press"
+        },
+        {
+          "ms": 500,
+          "op": "wait"
+        },
+        {
+          "bpm": 125,
+          "events": [
+            {
+              "notes": [
+                "A3"
+              ],
+              "sixteenths": 4
+            },
+            {
+              "notes": [
+                "A3"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "C4"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "E4"
+              ],
+              "sixteenths": 4
+            },
+            {
+              "notes": [
+                "D4"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "C4"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "A3"
+              ],
+              "sixteenths": 4
+            }
+          ],
+          "op": "play"
+        }
+      ],
+      "needs": [],
+      "title": "A *bass*"
+    },
+    {
+      "caption": "More resonance, and the bass gets fuller, as on the chip.",
+      "control": "turn K2 slowly clockwise by 12 detents over 1.2 s, then play 7 notes at 125 BPM, then play 7 notes at 125 BPM",
+      "expect": [
+        {
+          "kind": "param",
+          "max": 15,
+          "min": 10,
+          "name": "resonance"
+        },
+        {
+          "assert": "sounding",
+          "kind": "audio"
+        }
+      ],
+      "focus": {
+        "callout": "TURN K2",
+        "control": "K2"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "resonance",
+      "inputs": [
+        {
+          "detents": 12,
+          "encoder": "K2",
+          "ms": 1200,
+          "op": "sweep"
+        },
+        {
+          "bpm": 125,
+          "events": [
+            {
+              "notes": [
+                "A3"
+              ],
+              "sixteenths": 4
+            },
+            {
+              "notes": [
+                "A3"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "C4"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "E4"
+              ],
+              "sixteenths": 4
+            },
+            {
+              "notes": [
+                "D4"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "C4"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "A3"
+              ],
+              "sixteenths": 4
+            }
+          ],
+          "op": "play"
+        },
+        {
+          "bpm": 125,
+          "events": [
+            {
+              "notes": [
+                "A3"
+              ],
+              "sixteenths": 4
+            },
+            {
+              "notes": [
+                "A3"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "C4"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "E4"
+              ],
+              "sixteenths": 4
+            },
+            {
+              "notes": [
+                "D4"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "C4"
+              ],
+              "sixteenths": 2
+            },
+            {
+              "notes": [
+                "A3"
+              ],
+              "sixteenths": 4
+            }
+          ],
+          "op": "play"
+        }
+      ],
+      "needs": [],
+      "title": "*K2*: fuller"
+    },
+    {
+      "caption": "In SIDS, tunes that play samples now play them loud enough.",
+      "control": "press HOME, then wait 0.5 s, then turn SELECT until SIDS is selected, then wait 0.4 s, then press SAVE, then wait 0.9 s",
+      "expect": [
+        {
+          "kind": "view",
+          "value": "sid_view_browser"
+        },
+        {
+          "kind": "text",
+          "value": "DOJO"
+        }
+      ],
+      "focus": {
+        "callout": "HOME, SIDS, SAVE",
+        "control": "SAVE"
+      },
+      "harness": {
+        "clip_ms": null,
+        "defaults": false,
+        "destructive": false,
+        "milestone": null,
+        "probe": false,
+        "remember": false,
+        "task": null
+      },
+      "id": "sids",
       "inputs": [
         {
           "button": "HOME",
@@ -56,170 +291,31 @@
         },
         {
           "op": "select_item",
-          "text": "SONG"
+          "text": "SIDS"
         },
         {
-          "detents": 1,
-          "encoder": "ALGORITHM",
-          "op": "turn"
-        },
-        {
-          "ms": 300,
+          "ms": 400,
           "op": "wait"
         },
         {
-          "detents": 1,
-          "encoder": "SELECT",
-          "op": "turn"
+          "button": "SAVE",
+          "op": "press"
         },
         {
-          "ms": 300,
-          "op": "wait"
-        },
-        {
-          "detents": 1,
-          "encoder": "ALGORITHM",
-          "op": "turn"
-        },
-        {
-          "ms": 100,
+          "ms": 900,
           "op": "wait"
         }
       ],
       "needs": [],
-      "title": "A *new* song"
+      "title": "*.sid* tunes"
     },
     {
-      "caption": "Press SEQ straight away: LOADING.",
-      "control": "press SEQ, then wait 0.7 s",
+      "caption": "ALGORITHM plays it: DOJO, by Cadaver.",
+      "control": "turn ALGORITHM clockwise by 1 detent, then wait 6.0 s",
       "expect": [
-        {
-          "kind": "view",
-          "value": "song_menu"
-        },
         {
           "kind": "text",
-          "value": "LOADING"
-        }
-      ],
-      "focus": {
-        "callout": "PRESS SEQ",
-        "control": "SEQ"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "seq",
-      "inputs": [
-        {
-          "button": "SEQ",
-          "op": "press"
-        },
-        {
-          "ms": 700,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "*SEQ* at once"
-    },
-    {
-      "caption": "STEP opens as soon as the song is ready.",
-      "control": "wait 5.5 s",
-      "expect": [
-        {
-          "kind": "view",
-          "value": "step"
-        }
-      ],
-      "focus": {
-        "screen": {
-          "col": 0,
-          "cols": 30,
-          "row": 0,
-          "rows": 30
-        }
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "opens",
-      "inputs": [
-        {
-          "ms": 5500,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "It opens by *itself*"
-    },
-    {
-      "caption": "EDIT + SCL rolls a pattern, PLAY plays it.",
-      "control": "hold EDIT and press SCL, then wait 1.5 s, then press PLAY, then wait 6.0 s",
-      "expect": [
-        {
-          "assert": "sounding",
-          "kind": "audio"
-        }
-      ],
-      "focus": {
-        "callout": "EDIT + SCL, THEN PLAY",
-        "control": "PLAY"
-      },
-      "harness": {
-        "clip_ms": null,
-        "defaults": false,
-        "destructive": false,
-        "milestone": null,
-        "probe": false,
-        "remember": false,
-        "task": null
-      },
-      "id": "roll",
-      "inputs": [
-        {
-          "button": "EDIT",
-          "op": "hold_press",
-          "press": "SCL"
-        },
-        {
-          "ms": 1500,
-          "op": "wait"
-        },
-        {
-          "button": "PLAY",
-          "op": "press"
-        },
-        {
-          "ms": 6000,
-          "op": "wait"
-        }
-      ],
-      "needs": [],
-      "title": "Roll a *line*"
-    },
-    {
-      "caption": "On the MIDI page: the song's SID registers over USB, for a box with a real SID.",
-      "control": "press HOME, then wait 0.8 s, then press HOME, then wait 0.8 s, then turn SELECT until MIDI is selected, then turn ALGORITHM clockwise by 1 detent, then wait 0.9 s, then turn SELECT clockwise by 11 detents, then wait 0.8 s, then turn ALGORITHM clockwise by 1 detent, then wait 1.5 s",
-      "expect": [
-        {
-          "kind": "view",
-          "value": "midi"
-        },
-        {
-          "kind": "screen_changes"
+          "value": "PLAYING"
         },
         {
           "assert": "sounding",
@@ -227,7 +323,7 @@
         }
       ],
       "focus": {
-        "callout": "MIDI > ASID OUT",
+        "callout": "TURN ALGORITHM",
         "control": "ALGORITHM"
       },
       "harness": {
@@ -239,63 +335,29 @@
         "remember": false,
         "task": null
       },
-      "id": "asid",
+      "id": "tune",
       "inputs": [
         {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 800,
-          "op": "wait"
-        },
-        {
-          "button": "HOME",
-          "op": "press"
-        },
-        {
-          "ms": 800,
-          "op": "wait"
-        },
-        {
-          "op": "select_item",
-          "text": "MIDI"
-        },
-        {
           "detents": 1,
           "encoder": "ALGORITHM",
           "op": "turn"
         },
         {
-          "ms": 900,
-          "op": "wait"
-        },
-        {
-          "detents": 11,
-          "encoder": "SELECT",
-          "op": "turn"
-        },
-        {
-          "ms": 800,
-          "op": "wait"
-        },
-        {
-          "detents": 1,
-          "encoder": "ALGORITHM",
-          "op": "turn"
-        },
-        {
-          "ms": 1500,
+          "ms": 6000,
           "op": "wait"
         }
       ],
       "needs": [],
-      "title": "*ASID OUT*"
+      "title": "*Play* one"
     },
     {
-      "caption": "SIDOU sounds the same with it on.",
-      "control": "wait 5.0 s",
+      "caption": "The site's Library turns PSID and now RSID tunes into songs you can edit.",
+      "control": "press PLAY, then wait 0.6 s, then press HOME, then wait 0.7 s, then press HOME, then wait 0.7 s, then press HOME, then wait 2.5 s, then press SEQ, then wait 1.2 s, then press PLAY, then wait 7.0 s",
       "expect": [
+        {
+          "kind": "view",
+          "value": "step"
+        },
         {
           "assert": "sounding",
           "kind": "audio"
@@ -318,15 +380,59 @@
         "remember": false,
         "task": null
       },
-      "id": "both",
+      "id": "song",
       "inputs": [
         {
-          "ms": 5000,
+          "button": "PLAY",
+          "op": "press"
+        },
+        {
+          "ms": 600,
+          "op": "wait"
+        },
+        {
+          "button": "HOME",
+          "op": "press"
+        },
+        {
+          "ms": 700,
+          "op": "wait"
+        },
+        {
+          "button": "HOME",
+          "op": "press"
+        },
+        {
+          "ms": 700,
+          "op": "wait"
+        },
+        {
+          "button": "HOME",
+          "op": "press"
+        },
+        {
+          "ms": 2500,
+          "op": "wait"
+        },
+        {
+          "button": "SEQ",
+          "op": "press"
+        },
+        {
+          "ms": 1200,
+          "op": "wait"
+        },
+        {
+          "button": "PLAY",
+          "op": "press"
+        },
+        {
+          "ms": 7000,
           "op": "wait"
         }
       ],
       "needs": [],
-      "title": "SIDOU plays *on*"
+      "title": "*RSID* to song"
     },
     {
       "caption": "dsablic.github.io/sidou and github.com/dsablic/sidou/releases",
@@ -357,8 +463,8 @@
         }
       ],
       "needs": [],
-      "title": "Get *SIDOU 2.4*"
+      "title": "Get *SIDOU 2.5*"
     }
   ],
-  "title": "What's new in SIDOU 2.4"
+  "title": "What's new in SIDOU 2.5"
 }

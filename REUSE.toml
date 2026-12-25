@@ -64,7 +64,7 @@ SPDX-License-Identifier = "GPL-3.0-or-later"
 # Digests of the SID writes the host build of SIDOU's PSID environment makes of three starter-pack
 # tunes, made by host/crates/psid-ref/tests/web_tune.rs for web/tune.test.mjs.
 [[annotations]]
-path = ["web/tune-fixtures.json"]
+path = ["web/tune-fixtures.json", "web/rsid-fixtures.json"]
 SPDX-FileCopyrightText = "2026 SIDOU contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
