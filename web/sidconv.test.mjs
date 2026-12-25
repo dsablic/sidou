@@ -354,6 +354,52 @@ await test("a song starts at the first note, not with the tune's silence before 
 
 const heldPitches = (chipFrames, clock) => tracksOf(chipFrames[0]).voices[0].filter((f, i, v) => i && f.freq && f.ctrl & GATE && f.freq === v[i - 1].freq).map((f) => 1200 * Math.log2(f.freq * clock));
 
+const ringing = ({ freqAt = (f) => f, pulseAt = () => 0x800, cutAt = () => 0x40, voices = [0], rows = 24, frames = 96 }) => {
+  const all = Array.from({ length: rows * frames }, () => []);
+  for (let r = 0; r < rows; r++) for (let i = 0; i < frames; i++) for (const v of voices) {
+    const f = Math.round(freqAt(freqTable[SCALE[(r * 5) % SCALE.length] - 12], i, v)), pw = pulseAt(i), at = v * 7, out = all[r * frames + i];
+    if (i === 0) out.push([at + 5, 0x00], [at + 6, 0xcf], [at + 4, 0x40]);
+    out.push([at, f & 0xff], [at + 1, f >> 8], [at + 2, pw & 0xff], [at + 3, pw >> 8], [22, cutAt(i)], [23, 0xf1], [24, 0x1f]);
+    if (i === 0) out.push([at + 4, 0x41]);
+    if (i === 2) out.push([at + 4, 0x40]);
+  }
+  return { song: 1, seconds: all.length / 50, clock: 985248, chips: 1, ntsc: false, rsid: false, dropped: 0, stopped: "",
+    calls: all.map((f, i) => ({ start: i * PAL_FRAME, writes: f.map(([reg, value], k) => [k * 4, 0, reg, value]) })) };
+};
+
+const alongside = (run) => {
+  const c = convert(run, { freqTable });
+  const a = tracksOf(framesOfCapture(run)[0]), b = playedTracks(c, run);
+  const starts = (t) => t.voices[0].findIndex((f) => f.rose), lag = starts(b) - starts(a);
+  return a.voices.map((v, k) => v.map((x, i) => [x, b.voices[k][i + lag], a.chip[i], b.chip[i + lag]]).slice(8, -40));
+};
+const shareOf = (pairs, same) => pairs.filter((x) => same(...x)).length / pairs.length;
+
+await test("a note that rings on after its gate keeps its octave jumps and vibrato to the end", () => {
+  const swing = [0, 1, 0, -1].flatMap((x) => [x, x]);
+  const [bass] = alongside(ringing({ freqAt: (f, i) => f * 2 ** ((i % 12 < 4 ? 1 : 0) + (i > 23 ? swing[i % 8] / 12 : 0)) }));
+  const cents = (x, y) => Math.abs(1200 * Math.log2(x.freq / y.freq));
+  assert.ok(shareOf(bass, (x, y) => cents(x, y) < 60) > 0.85, `${shareOf(bass, (x, y) => cents(x, y) < 60)}`);
+});
+
+await test("the pulse goes on turning between its two ends while a note rings", () => {
+  const turn = (i) => { const t = (i + 8) % 32; return 0x600 + 0x40 * (t < 16 ? 16 - t : t - 16); };
+  const [bass] = alongside(ringing({ pulseAt: turn }));
+  const off = bass.map(([x, y]) => Math.abs(x.pw - y.pw)).sort((x, y) => x - y);
+  assert.ok(off[Math.floor(off.length * 0.9)] <= 0x100, `${off[Math.floor(off.length * 0.9)]} off`);
+});
+
+await test("a long filter sweep reaches its end", () => {
+  const [bass] = alongside(ringing({ cutAt: (i) => Math.max(0, 0x90 - 2 * i) }));
+  assert.ok(shareOf(bass, (x, y, f, g) => Math.abs(f.cut - g.cut) <= 6) > 0.9);
+});
+
+await test("a voice detuned against another stays detuned", () => {
+  const [plain, detuned] = alongside(ringing({ voices: [0, 1], freqAt: (f, i, v) => f + 8 * v }));
+  assert.ok(shareOf(plain, (x, y) => Math.abs(x.freq - y.freq) <= 1) > 0.9);
+  assert.ok(shareOf(detuned, (x, y) => Math.abs(x.freq - y.freq) <= 1) > 0.9, `${shareOf(detuned, (x, y) => Math.abs(x.freq - y.freq) <= 1)}`);
+});
+
 await test("a tune tuned away from 440 Hz converts to a song in the tune's tuning", () => {
   for (const cents of [-36, 35, 48]) {
     const straight = phrase({ rowFrames: 6, rows: 64 });

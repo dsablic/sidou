@@ -1147,6 +1147,8 @@ started). A cut inside the write pass would have left a half-written app that bo
   the output stage (`sid_rest_output`).
 - Checked with HVSC tunes rendered from the same writes (spectra, 24 s, against reSIDfp): Dragon, which
   opens with samples alone, 0.65 before and 0.96 now; Careless Whisper 0.99 both times.
+- The 6581 filter at the bottom of its cutoff with full resonance (Myth, LP+BP, FC under 1024) is about 4 dB
+  under reSIDfp below 500 Hz; libsidplayfp's SIDLite is 2 dB over it.
 - Still too quiet: samples played through a voice's registers with writes a few cycles apart (La Mer,
   8580, voice 3's test bit), about 10 dB under reSIDfp. SIDOU takes one point of the waveform a sample.
 
@@ -8519,8 +8521,8 @@ gain.
   which has no line 311: a tune that only enables the interrupt is still called once a frame.
 - **Real tunes** (HVSC 86, every tenth RSID, 2026-12-25; run locally, none in the repository): of 338
   that are not BASIC, 242 convert, 94 are samples with next to no notes, one jams and one (ten SIDs)
-  is refused by the reader. Nine notes in ten or more match in 206 of the 242 (85 %), against 141 of
-  174 (81 %) for a PSID sample.
+  is refused by the reader. Nine notes in ten or more match in 211 of the 242 (87 %), against 142 of
+  174 (82 %) for a PSID sample.
 - **Against libsidplayfp 3.2.0** on the same tunes, ten seconds each, the start of every note by voice:
   179 of the 207 tunes with more than four notes in both agree on nine notes in ten (of the shorter
   list) within 45 ms. Its stand-in KERNAL has no jiffy clock, so tunes that wait on `$A2` stop there
@@ -8561,6 +8563,14 @@ gain.
     played the song that much off. The tuning is the circular mean of the held notes' distance to the
     table; from 8 cents it goes into the song's OPTS as A-4, and every pitch is read against that table.
     A FM-1 before 2.5 plays such a song at 440 Hz and says `A-4 PITCH NOT PLAYED`.
+  - *A note that rings on after its gate* (a long release: Myth's bass, held two frames of 96) is read to
+    the next note, not to the gate's end: its pulse sweep, and pitch steps that start to repeat late
+    (`lateLoop`: up to 40 frames in, a loop of up to 32), as octave jumps with a vibrato do.
+  - *A pulse sweep* that turns three times or more loops between its two ends, there and back by the same
+    amount so it does not drift. GoatTracker's player skips the pulse on a row's first frame, so times are
+    scaled as the vibrato's are.
+  - *Detune.* A voice a few frequency steps off the note (3 to 255, even over the instrument's notes; 16
+    of 416 tunes) gets one wave table row, portamento up or down by that amount, once.
   - *A voice switched off* (no waveform) is wave `$E8` in the wave table, or command 7 later in the note.
     Not `$E0`: the packer stores it as `$00`, which the player reads as no change.
   - *The wave table's 255 rows*: rows that change nothing at the end are left out and like programs

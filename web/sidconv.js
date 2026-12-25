@@ -17,13 +17,14 @@ const WAVE = { SAME: 0x00, SILENT: 0xe8, KEEP: 0x80, JUMP: 0xff, STOP: 0x00, ABS
 const PULSE_SET = 0x80, FILTER_SET = 0x80, FILTER_CUT = 0x00;
 const FIRST_WAVE_DEFAULT = 0x09, GATE_TIMER = 2, NO_RESTART = 0x80, NO_RESTART_TIMER = 1, RELEASE_TIMER_MAX = 4, RESTART_FRAMES = 3, HR_ADSR = "$0F00";
 const MIN_TEMPO = 3, MAX_TEMPO = 0x7f, MAX_ROW_FRAMES = 16;
-const SWEEP_FRAMES = 32, SWEEP_SPREAD = 3, SWEEP_ODD = 0.2, CUT_STEP = 2;
+const SWEEP_FRAMES = 96, SWEEP_SPREAD = 3, SWEEP_ODD = 0.2, CUT_STEP = 2;
 const REGISTERS_DECODED = 32, DIGI_VOICE_WRITES = 16;
 const CENTS_AN_OCTAVE = 1200, CENTS_A_SEMITONE = 100, HELD_FRAMES = 2, TUNING_NOTES = 8, TUNING_EVEN = 0.8, TUNING_HEARD = 8, A4_MILLIHZ = 440_000;
 const LONG_SILENCE = 50, SAMPLES_HEARD = 0.01, SAMPLES_THROUGHOUT = 0.75;
 const MIN_INSTRUMENTS_A_VOICE = 4;
 const CANDIDATES_A_VOICE = 200;
-const SLOW_ARP_REPEATS = 1.5;
+const SLOW_ARP_REPEATS = 1.5, LATE_PERIOD_MAX = 32, LATE_START_MAX = 40, LATE_REPEATS = 1.5;
+const DETUNE_LEAST = 3, DETUNE_SPREAD = 2, DETUNE_EVEN = 0.8, WAVE_PORTA_UP = 0xf1, WAVE_PORTA_DOWN = 0xf2;
 const UNEVEN_DRIFT = 0.3, UNEVEN_SLACK = 0.75, UNEVEN_SHORTEST = 4.5;
 const SPEED_CALCULATED = 0x80, SPEED_SLOWEST = 0x40, SPEED_STEP_MAX = 0xff, SPEED_SHIFT_MAX = 15, VIBRATO_FIRST_FRAME = 2, VIBRATO_DELAY_MAX = 0xff;
 const GRID_FIT = 0.9, GRID_WINDOW = 12, GRID_SLACK = 0.01, MISS_COST = 200, CHANGE_COST = 16, SEGMENT_HITS = 8, CUT_GAIN = 0.8;
@@ -378,12 +379,35 @@ const slowLoop = (steady, from) => {
   return period > 1 && from >= period && steady.length > from && new Set(turn).size > 1 ? turn : null;
 };
 
+const lateLoop = (steady) => {
+  let best = null;
+  for (let period = 2; period <= LATE_PERIOD_MAX; period++) {
+    let at = steady.length - period;
+    while (at > 0 && steady[at - 1] === steady[at - 1 + period]) at--;
+    const turn = steady.slice(at, at + period);
+    if (at > LATE_START_MAX || steady.length - at < period * LATE_REPEATS || new Set(turn).size < 2 || turn.includes(null)) continue;
+    if (!best || at + period < best.at + best.turn.length) best = { at, turn };
+  }
+  return best;
+};
+
 const wobble = (n, p) => n.vibrato !== null && Math.abs(p - n.note) <= 1;
+
+const pulseRun = (run, next) => ({ frames: Math.max(1, next ? next.at - run.at : run.changes), sum: run.sum });
+
+function pulseSweep(widths) {
+  const runs = runsOf(widths);
+  const sweep = runs.slice(0, PULSE_RUNS).map((r, i) => pulseRun(r, runs[i + 1]));
+  if (runs.length <= PULSE_RUNS + 1) return { runs: sweep, from: 0 };
+  const there = pulseRun(runs[1], runs[2]);
+  return { runs: [sweep[0], there, { frames: there.frames, sum: -there.sum }], from: 1 };
+}
 
 function shapeOf(n) {
   const len = n.end - n.start;
   const steady = n.pitches.slice(1).map((p) => (p === null ? null : wobble(n, p) ? 0 : p - n.note));
-  const transient = Math.min(TRANSIENT_FRAMES, n.body.length - 1);
+  const late = n.vibrato ? null : lateLoop(steady.slice(0, -NEXT_NOTE_FRAMES));
+  const transient = Math.min(late ? Math.max(late.at, TRANSIENT_FRAMES) : TRANSIENT_FRAMES, n.body.length - 1);
   const head = [];
   for (let i = 1; i <= transient; i++) {
     const f = n.body[i];
@@ -392,10 +416,11 @@ function shapeOf(n) {
   const after = steady.slice(transient).filter((o) => o !== null);
   const period = periodOf(after);
   const own = period > 1 && new Set(after.slice(0, period)).size > 1 ? after.slice(0, period) : null;
-  const loop = own ?? (n.vibrato || steady.includes(null) ? null : slowLoop(steady, transient));
-  const sounding = n.body.slice(1, Math.max(2, len));
+  const turned = late && late.turn.map((_, i) => late.turn[(transient - late.at + i) % late.turn.length]);
+  const loop = own ?? turned ?? (n.vibrato || steady.includes(null) ? null : slowLoop(steady, transient));
+  const sounding = n.body.slice(1, Math.max(2, len, n.body.length - NEXT_NOTE_FRAMES));
   const pulsed = sounding.find((f) => f.ctrl & CTRL.PULSE) ?? sounding[0] ?? n.body[0];
-  const sweep = runsOf(sounding.slice(sounding.indexOf(pulsed)).map((f) => f.pw)).slice(0, PULSE_RUNS).map((r) => ({ time: Math.min(0x7f, r.changes), speed: Math.max(-128, Math.min(127, Math.round(r.sum / r.changes))) }));
+  const sweep = pulseSweep(sounding.slice(sounding.indexOf(pulsed)).map((f) => f.pw));
   return { first: n.body[0].ctrl, ad: n.body[0].ad, sr: n.body[0].sr, head, loop, pw: pulsed.pw, sweep, len, lasts: n.next - n.start, vibrato: n.vibrato !== null };
 }
 
@@ -495,8 +520,10 @@ const swingFrames = (() => {
 const closestTo = (values, want) => values.reduce((best, v, i) => (Math.abs(v - want) < Math.abs(values[best] - want) ? i : best), 0);
 const octavesOff = (xs) => xs.reduce((sum, x) => sum + Math.abs(Math.log2(x)), 0);
 
+const movingShare = (tempo) => Math.max(1, tempo - 1) / Math.max(2, tempo);
+
 function vibratoRow(notes, tempo, freqTable) {
-  const moving = Math.max(1, tempo - 1) / Math.max(2, tempo);
+  const moving = movingShare(tempo);
   const speed = closestTo(swingFrames, median(notes.map((n) => n.vibrato.half)) * moving);
   const steps = notes.map((n) => ({ step: n.vibrato.swing / swingFrames[speed], semitone: freqTable[Math.min(n.note + 1, freqTable.length - 1)] - freqTable[n.note] }));
   const even = Math.max(1, Math.min(SPEED_STEP_MAX, Math.round(median(steps.map((x) => x.step)))));
@@ -511,7 +538,18 @@ const settledRow = (rows) => {
   return wave === WAVE.SAME && (note === WAVE.KEEP || note === rows[rows.length - 2][1]);
 };
 
-const waveRows = (s) => {
+function detuneOf(notes, clock, freqTable) {
+  const off = notes.flatMap((n) => {
+    const freq = n.vibrato ? n.vibrato.center : n.body.find((f, i) => i > 1 && tonal(f) && f.freq === n.body[i - 1].freq)?.freq;
+    return freq ? [(freq * clock) / PAL_CLOCK - freqTable[n.note]] : [];
+  });
+  if (!off.length) return 0;
+  const by = Math.round(median(off));
+  const even = off.filter((d) => Math.abs(d - by) <= DETUNE_SPREAD).length >= off.length * DETUNE_EVEN;
+  return even && Math.abs(by) >= DETUNE_LEAST && Math.abs(by) <= SPEED_STEP_MAX ? by : 0;
+}
+
+const waveRows = (s, detune) => {
   const rows = [];
   let wave = -1, held = null;
   for (const h of s.head) {
@@ -528,15 +566,19 @@ const waveRows = (s) => {
     rows.push([WAVE.JUMP, (start) => start + at]);
   } else {
     while (rows.length > 1 && settledRow(rows)) rows.pop();
+    if (detune) rows.push(detune);
     rows.push([WAVE.JUMP, WAVE.STOP]);
   }
   return rows;
 };
 
-const pulseRows = (s) => {
+const pulseRows = (s, moving) => {
   const rows = [[PULSE_SET | ((s.pw >> 8) & 0x0f), s.pw & 0xff]];
-  s.sweep.forEach((r) => rows.push([r.time, r.speed & 0xff]));
-  rows.push([WAVE.JUMP, s.sweep.length ? (start) => start + 1 : 0]);
+  s.sweep.runs.forEach((r) => {
+    const time = Math.max(1, Math.min(0x7f, Math.round(r.frames * moving)));
+    rows.push([time, Math.max(-128, Math.min(127, Math.round(r.sum / time))) & 0xff]);
+  });
+  rows.push([WAVE.JUMP, s.sweep.runs.length ? (start) => start + 1 + s.sweep.from : 0]);
   return rows;
 };
 
@@ -641,7 +683,7 @@ function buildSong(a, options) {
   return song;
 }
 
-function songWith(a, { cap, timeline, freqTable, name = "", author = "", released = "" }) {
+function songWith(a, { cap, timeline, clock, freqTable, name = "", author = "", released = "" }) {
   const starts = timeline.map((r) => r.at);
   const rows = starts.length;
   const rowAt = rowIndex(starts);
@@ -658,19 +700,21 @@ function songWith(a, { cap, timeline, freqTable, name = "", author = "", release
     const { kept, keys, assign } = clusterShapes(shapes, Math.min(cap, Math.floor(GT2_MAX_INSTRUMENTS / a.voices.length)));
     const freeCuts = new Set();
     const numbers = kept.map((s, k) => {
-      const key = `${keys[k]}|${vi === filterAt ? "f" : ""}`;
+      const own = x.notes.filter((_, j) => assign[j] === k);
+      const by = s.loop ? 0 : detuneOf(own, clock, freqTable);
+      const key = `${keys[k]}|${vi === filterAt ? "f" : ""}|${by}`;
       if (keyIndex.has(key)) return keyIndex.get(key);
       if (instruments.length >= GT2_MAX_INSTRUMENTS) { dropped.add("instruments past GoatTracker's 63"); return instruments.length; }
-      const program = leads ? filterOf(x.notes.filter((_, j) => assign[j] === k), chip) : null;
-      const wave = tables.add(0, waveRows(s));
-      const pulse = s.head.some((h) => h.ctrl & CTRL.PULSE) || s.first & CTRL.PULSE ? tables.add(1, pulseRows(s)) : 0;
+      const program = leads ? filterOf(own, chip) : null;
+      const wave = tables.add(0, waveRows(s, by ? [by > 0 ? WAVE_PORTA_UP : WAVE_PORTA_DOWN, tables.speed(0, Math.abs(by))] : null));
+      const pulse = s.head.some((h) => h.ctrl & CTRL.PULSE) || s.first & CTRL.PULSE ? tables.add(1, pulseRows(s, movingShare(tempo))) : 0;
       const filter = program ? tables.add(2, filterRows(program)) : 0;
       if (program && !program.cuts) freeCuts.add(k);
-      const wobbling = x.notes.filter((n, j) => assign[j] === k && n.vibrato);
+      const wobbling = own.filter((n) => n.vibrato);
       const vibrato = s.vibrato && wobbling.length ? vibratoRow(wobbling, tempo, freqTable) : null;
       const speed = vibrato ? tables.speed(...vibrato.row) : 0;
-      const known = x.notes.filter((n, j) => assign[j] === k && n.restart !== null);
-      const gate = known.filter((n) => n.restart).length * 2 >= known.length && known.length ? GATE_TIMER : NO_RESTART | releaseBefore(x.notes.filter((_, j) => assign[j] === k), shortestRow);
+      const known = own.filter((n) => n.restart !== null);
+      const gate = known.filter((n) => n.restart).length * 2 >= known.length && known.length ? GATE_TIMER : NO_RESTART | releaseBefore(own, shortestRow);
       if (!wave) dropped.add("wave table rows past 255");
       const voice = `${String.fromCharCode(65 + x.chip)}${x.v + 1}`;
       instruments.push({ ad: s.ad, sr: s.sr, wave, pulse, filter, vibrato: speed, vibDelay: speed ? vibrato.delay : 0, gate,
@@ -883,7 +927,7 @@ export function convert(run, { freqTable: builtIn, name, author, released }) {
   const segments = segmentsOf(onsets).map((s) => atSpeed(s, speed));
   const timeline = fromFirstNote(rowStarts(segments, frames), Math.min(...onsets));
   const stretch = segments[0].stretch ?? 1;
-  const song = buildSong(a, { timeline, freqTable, name, author, released });
+  const song = buildSong(a, { timeline, clock, freqTable, name, author, released });
   return { song, freqTable, a4Millihz: cents ? Math.round(A4_MILLIHZ * tuning) : 0, stretch, skip: timeline[0].skipped ?? 0, analysis: a, bytes: writeSng(song), notes: simplifications(a, song, run) };
 }
 
