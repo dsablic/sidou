@@ -397,6 +397,7 @@ const ZERO_VOICE_SYMBOLS: &[&str] = &[
     "sid_external_coefficients",
     "sid_filter_refresh",
     "sid_filter_row_part",
+    "sid_hear_volume",
     "sid_init",
     "sid_init_begin",
     "sid_init_end",

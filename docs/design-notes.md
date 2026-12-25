@@ -1130,6 +1130,26 @@ started). A cut inside the write pass would have left a half-written app that bo
   44.1 kHz (`OUT_LP_HZ` 13154.0f), not the external filter's 15.9 kHz nominal pole, which leaves out
   the resampler's roll-off.
 
+### Volume steps (samples through `$D418`)
+
+- A silent chip still puts a DC through its volume, so a tune that writes `$D418` thousands of times a
+  second plays samples. SIDOU had only the voices' own DC, which follows the envelope: with the voices
+  silent a full step was 0.008 of a sawtooth's RMS, against reSIDfp's 4.27 (6581) and 0.95 (8580).
+- `VOLUME_DC` is reSIDfp's step from volume 0 to 15 on a silent chip, in 1/25 of the sawtooth's RMS, by
+  filter mode (`$D418` bits 4-6) and the count of inputs routed to the filter (`$D417` bits 0-3; EXT IN
+  counts as a voice does). `VOLUME_DC_UNIT` turns it into the mixer's units. Within 1 dB of reSIDfp in
+  all 80 cases (`volume_steps.rs`). Bit 7 (voice 3 off) is left out: 1.7 dB on the 6581.
+- No cost a sample: between writes the DC is constant and the output stages after it are linear, so a
+  write moves their state (`out_lp`, `dc_x1`) by the change instead of the loop adding the DC.
+- Only a `.sid` tune hears it (`sid_hear_volume`: the FM-1's `.sid` player and the site's original). The
+  keys, LAB and songs would gain a thump whenever a volume is set. A tune starts hearing it at the end
+  of the first block with the volume up, so its first `$D418` write does not thump, and a stop clears
+  the output stage (`sid_rest_output`).
+- Checked with HVSC tunes rendered from the same writes (spectra, 24 s, against reSIDfp): Dragon, which
+  opens with samples alone, 0.65 before and 0.96 now; Careless Whisper 0.99 both times.
+- Still too quiet: samples played through a voice's registers with writes a few cycles apart (La Mer,
+  8580, voice 3's test bit), about 10 dB under reSIDfp. SIDOU takes one point of the waveform a sample.
+
 ### exp_neg approximation
 
 - exp(-x) for x >= 0, without libm: (Taylor series of exp(-x / 16))^16. For `sid_init`'s output

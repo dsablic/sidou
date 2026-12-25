@@ -308,6 +308,9 @@ fn reference_chip<'a>(
                 sid_write(s, w.reg, w.value);
             }
         }
+        if s.volume_heard == 0 && s.volume > 0.0 {
+            unsafe { sid_hear_volume(s) };
+        }
     }
     out
 }
