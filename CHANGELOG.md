@@ -33,6 +33,11 @@ All notable changes are documented here. The format follows
   thousands of times a second was all but silent when no voice was playing under them. They now play as
   loud as on the real chip, quieter on an 8580 as there: on the FM-1, and on the site's **Play the original**.
 
+### Changed
+- **The 6581's low-pass bass gets louder with resonance, as on the chip.** SIDOU's stayed level, so sounds
+  with a lot of resonance were up to 1.5 dB thin in the bass. Sounds without resonance, pure band-pass and
+  high-pass sounds and the 8580 are unchanged.
+
 ## [2.4.0] - 2026-12-25
 
 Songs on a real SID: ASID out over USB.

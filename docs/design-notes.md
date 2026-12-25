@@ -1106,7 +1106,7 @@ started). A cut inside the write pass would have left a half-written app that bo
   relative to `OUTPUT_GAIN`: the RMS of one unfiltered voice at volume 15 (sawtooth, triangle and
   50% pulse), measured through its mixer and output stages: 3.37 dB louder on the 6581, 1.05 dB on
   the 8580. At this level three voices at maximum resonance clip the 8580 by up to about 1.1 dB, as
-  they clip reSIDfp; the 6581 keeps 0.5 dB of headroom.
+  they clip reSIDfp; the 6581 passes full scale by 0.36 dB at worst.
 - The thump at a note's start: the peak a DC rising linearly over the attack (2 ms to 8 s) reaches
   through the 16 Hz DC blocker, tau / T (1 - e^-T/tau), so a slow attack hardly thumps. The voice
   DC's rise is the louder transient (at thump 1, two voice DAC units for a fast attack's note from
@@ -1123,6 +1123,20 @@ started). A cut inside the write pass would have left a half-written app that bo
   `MIX_GAIN_BP` 0.8125f, `MIX_GAIN_HP` 0.5f); and its op-amps' finite gain A, which makes the
   integrators leak: the band-pass carries `MIX_LEAK` (1 / A, 1.0f / 3.375f) of the low-pass, the
   high-pass 2 `MIX_LEAK` of the band-pass and `MIX_LEAK`^2 of the low-pass.
+- With the low-pass on, everything the mix takes from it gets louder with the resonance (`MIX_LP_RISE`
+  0.185f a unit of damping below `MIX_LP_NO_RESONANCE_K`): in reSIDfp the finite gain of the op-amps lets
+  the damping lower the passband, so at 65 Hz a sawtooth is 0.24, 0.51, 0.82, 1.16 and 1.55 dB louder at
+  resonance 3, 6, 9, 12 and 15 than at 0, the same at every cutoff above the note, level and mix with the
+  low-pass in it. SIDOU's stayed flat. A line in the damping is within 0.1 dB. `update_mix` works it out
+  when `$D417` or `$D418` is written, from the resonance table's first curve: following the damping at
+  every cutoff change too put the worst block at 552.2 instructions a sample of 550 and the `.sid` path
+  at 120.1 of 120, for at most 0.13 dB while LAB blends two curves. Pure band-pass and high-pass are
+  left alone: their leak of the low-pass matches worse with the rise (band-pass sweep 0.78 dB RMS, 0.67
+  without).
+  - The low-pass's passband error spans 2.4 dB instead of 3.5, but its upper end went from 1.79 to
+    2.10 dB: near FC 256 the low-pass was 1.8 dB loud at resonance 0, and the missing rise hid it above.
+  - Three voices of the same pulse with all three modes on at resonance 15, volume 15 and the cutoff open
+    pass full scale by 0.36 dB, where they kept 0.5 dB; reSIDfp's loudest such mixes reach 0.35 dB.
 - The DC each input routed into the filter brings at the operating point: `DC_FILTER_INPUT`
   1.15625f. It moves the cutoff only (it enters the load term, not the signal: as a step through a
   resonant low-pass it would ring past full scale where reSIDfp's saturating op-amps do not).
