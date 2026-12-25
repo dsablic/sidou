@@ -411,6 +411,7 @@ const ZERO_VOICE_SYMBOLS: &[&str] = &[
     "sid_read",
     "sid_render",
     "sid_render_tap",
+    "sid_rest_output",
     "sid_set_combined_profile",
     "sid_set_dac",
     "sid_set_filter_blend",
