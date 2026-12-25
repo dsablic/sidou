@@ -600,7 +600,8 @@ static void derive_final(gt2_analysis* a, gt2_shape* sh) {
         lastnote = (int)NOTES - 1;
     }
 
-    sh->warnings = a->a4_millihz != 0u ? GT2_PLAY_WARN_PITCH : 0u;
+    sh->warnings = 0u;
+    sh->tuning = (a->a4_millihz < GT2_A4_MAX ? a->a4_millihz : GT2_A4_MAX) << GT2_A4_SHIFT;
     sh->subtune = (uint8_t)(sub < 0 ? 0 : sub);
     sh->songs = (uint8_t)songs;
     sh->channels = (uint8_t)channels;

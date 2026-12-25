@@ -1228,7 +1228,11 @@ fn budget_songs() -> Vec<(String, Song, u32)> {
                 ));
             }
             if sub == 0 {
-                v.push((format!("{name} {sub} locked"), locked(&sng), sub));
+                v.push((
+                    format!("{name} {sub} tuned and locked"),
+                    tuned_and_locked(&sng),
+                    sub,
+                ));
                 v.push((format!("{name} {sub} chance"), chanced(&sng), sub));
             }
         }
@@ -1253,8 +1257,10 @@ fn chanced(sng: &[u8]) -> Song {
     song
 }
 
-fn locked(sng: &[u8]) -> Song {
-    let mut song = device_song(sng, None);
+fn tuned_and_locked(sng: &[u8]) -> Song {
+    let mut o = sidou_tests::player::default_options();
+    o.a4_millihz = 452_900;
+    let mut song = device_song(sng, Some(&o));
     let mut pats: Vec<u32> = Vec::new();
     for ch in 0..3 {
         if let Some((entries, _)) = song.order(0, ch) {

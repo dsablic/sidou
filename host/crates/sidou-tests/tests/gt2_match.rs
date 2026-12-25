@@ -38,6 +38,7 @@ fn ref_options(o: &gt2_options) -> Options {
         player_address: (o.player_page as u32) << 8,
         zeropage: o.zeropage as u32,
         sid_model: o.sid_model as u32,
+        a4_hz: o.a4_millihz as f32 / 1000.0,
         ..Options::default()
     }
 }
@@ -1335,19 +1336,16 @@ fn a_refused_init_leaves_the_player_zeroed() {
 }
 
 #[test]
-fn a_pitch_the_player_does_not_play_is_reported() {
-    let song = Song::host_from(&notes_song());
-    let mut o = default_options();
-    assert_eq!(Player::new(&song, 0, &o).unwrap().shape().warnings, 0);
-    o.a4_millihz = 432_000;
-    let p = Player::new(&song, 0, &o).unwrap();
-    assert_eq!(
-        p.shape().warnings as u32 & GT2_PLAY_WARN_PITCH,
-        GT2_PLAY_WARN_PITCH
-    );
-    o.a4_millihz = 0;
-    o.clock_hz = 1_000_000;
-    assert_eq!(Player::new(&song, 0, &o).unwrap().shape().warnings, 0);
+fn a_song_tuned_to_another_a4_matches() {
+    for a4_millihz in [415_300, 432_000, 440_000, 449_000, 452_900, 880_000] {
+        let o = gt2_options {
+            a4_millihz,
+            ..default_options()
+        };
+        for sng in [notes_song(), wave_song(false), commands_song(false)] {
+            check_every_subtune_exactly(&format!("A-4 at {a4_millihz} mHz"), &sng, &o);
+        }
+    }
 }
 
 fn lab_sounds_song() -> Vec<u8> {

@@ -3190,9 +3190,16 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The packer packs long runs of rests 64 rows at a time; with no pattern commands it leaves the
   effect code out, and the instrument vibrato then follows the current instrument, also between a
   row's fetch and its tick 0.
-- An A-4 pitch (gt2reloc's -G, SIDOU's OPTS `a4_millihz`) makes another frequency table, which the
-  player does not compute (no libm on the device): it keeps its built-in table and init reports
-  `GT2_PLAY_WARN_PITCH`. NTSC and a custom SID clock change nothing in the packed player. gt2reloc
+- An A-4 pitch (gt2reloc's -G, SIDOU's OPTS `a4_millihz`) makes another frequency table. SIDOU keeps
+  one number for it in the shape (`tuning`) and works out each note as it is played: the top octave's
+  frequency with 14 fraction bits, from `TOP_OCTAVE_PER_MILLIHZ` (2^24 / 985248 x 2^(1/4) / 32 x
+  2^(7 + n/12) / 1000, 34 fraction bits), shifted down to the note's octave, rounded and capped at
+  `$FFFF` as gt2reloc does. Frame by frame the same as gt2reloc's player from 415.3 to 880 Hz; an A-4
+  over 1,048 Hz plays as 1,048 Hz. 0 is the built-in table, untouched. The 12 constants are in RAMTEXT
+  (`app.ld`), because the RAM region is at its floor: 12 values in each of the two shapes did not fit.
+  `note_freq` looks both bytes up at once, where the player read them one by one. The budget test's
+  songs full of locks are tuned too, so the worst block includes this.
+  NTSC and a custom SID clock change nothing in the packed player. gt2reloc
   reads -F but never uses it, so it raises no warning.
 - The device plays multispeed up to 4 (`SONG_MULTISPEED_MAX`); the host any multispeed gt2reloc
   packs (8 in the full option matrix). A note's row event holds the note transposed by -16..14.
@@ -7789,7 +7796,8 @@ Results are in [the feasibility plan](https://github.com/dsablic/sidou/blob/v1.9
 - The jump tables the compiler leaves in `.text`, between its `.GJTIS`/`.GJTIL` and `.GJTIE`
   marker symbols (the names recur per object file, so a start pairs with the next end above
   it), are skipped; so is what follows the last function (`.rodata`, which the linker script
-  puts after the code). The boundaries are fm1-core's own, not the vendor objdump's, which
+  puts after the code), and so are the named constants `app.ld` puts among `.ram_text`'s functions,
+  by their symbols' type and size. The boundaries are fm1-core's own, not the vendor objdump's, which
   shows the 6-byte compare-and-branch as unknown and disassembles the jump tables as code. A
   walk that does not land exactly on its function's end or a jump table's start means a length
   disagrees with the compiler's.
