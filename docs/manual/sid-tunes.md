@@ -211,7 +211,7 @@ gate off two frames before a note, ADSR `$0F00`), in the instruments that have o
 (one speed, depth and delay an instrument); the filter follows one voice, by a sweep in each note or
 row by row; notes off the grid move to the nearest row; and ring and sync detail and pulse sweeps
 past their first turn are simplified. A tune whose rows are not a whole number of frames, and an NTSC
-tune, take the nearest steady tempo. An RSID tune that needs BASIC or another of the C64's ROM
+tune, take the nearest steady tempo. Many RSID tunes are partly samples: the page says how much of the tune before you convert it. An RSID tune that needs BASIC or another of the C64's ROM
 routines is refused, and the page says which.
 
 How close it comes: the page plays the song in the FM-1's own player and counts, for each voice,

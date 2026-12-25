@@ -18,6 +18,7 @@ const PULSE_SET = 0x80, FILTER_SET = 0x80, FILTER_CUT = 0x00;
 const FIRST_WAVE_DEFAULT = 0x09, GATE_TIMER = 2, NO_RESTART = 0x80, NO_RESTART_TIMER = 1, RELEASE_TIMER_MAX = 4, RESTART_FRAMES = 3, HR_ADSR = "$0F00";
 const MIN_TEMPO = 3, MAX_TEMPO = 0x7f, MAX_ROW_FRAMES = 16;
 const SWEEP_FRAMES = 32, SWEEP_SPREAD = 3, SWEEP_ODD = 0.2, CUT_STEP = 2;
+const LONG_SILENCE = 50, SAMPLES_HEARD = 0.01, SAMPLES_THROUGHOUT = 0.75;
 const MIN_INSTRUMENTS_A_VOICE = 4;
 const CANDIDATES_A_VOICE = 200;
 const SLOW_ARP_REPEATS = 1.5;
@@ -794,6 +795,20 @@ export function previewSong(song) {
   return writeSng({ ...song, channels: VOICES_A_CHIP, orders: song.orders.slice(0, VOICES_A_CHIP) });
 }
 
+const samplesOf = (run) => tracksOf(framesOfCapture(run)[0]).chip.map((c) => c.volumeWrites >= DIGI_VOLUME_WRITES);
+
+export const sampleShare = (run) => {
+  const frames = samplesOf(run);
+  return frames.filter(Boolean).length / frames.length;
+};
+
+export function samplesText(run) {
+  const share = sampleShare(run);
+  if (share < SAMPLES_HEARD) return "";
+  const when = share >= SAMPLES_THROUGHOUT ? "all through this tune" : `in ${Math.max(1, Math.round(share * 100))} % of this tune`;
+  return `Samples play ${when}. The song will not have them, so drums, voices or a lead may be missing. Play the original here plays them more quietly than a C64.`;
+}
+
 function simplifications(a, song, run) {
   const out = [];
   const anyVolumeDigi = a.tracks.some((t) => t.chip.some((c) => c.volumeWrites >= DIGI_VOLUME_WRITES));
@@ -811,6 +826,15 @@ function simplifications(a, song, run) {
   return out;
 }
 
+function fromFirstNote(timeline, first) {
+  if (first < LONG_SILENCE) return timeline;
+  const pair = timeline[0].lengths.length;
+  const silent = timeline.filter((row) => row.at < first - 1).length;
+  const drop = silent - (silent % pair);
+  const [start, ...rest] = timeline.slice(drop);
+  return start ? [{ ...start, first: true, skipped: start.at }, ...rest] : timeline;
+}
+
 export function convert(run, { freqTable, name, author, released }) {
   const clock = run.clock;
   const pitch = makePitch(freqTable, clock);
@@ -820,21 +844,23 @@ export function convert(run, { freqTable, name, author, released }) {
   const frames = a.tracks[0].voices[0].length;
   const speed = run.ntsc ? (FRAME_CYCLES.ntsc / clock) / (FRAME_CYCLES.pal / PAL_CLOCK) : 1;
   const segments = segmentsOf(onsets).map((s) => atSpeed(s, speed));
-  const timeline = rowStarts(segments, frames);
+  const timeline = fromFirstNote(rowStarts(segments, frames), Math.min(...onsets));
   const stretch = segments[0].stretch ?? 1;
   const song = buildSong(a, { timeline, freqTable, name, author, released });
-  return { song, stretch, analysis: a, bytes: writeSng(song), notes: simplifications(a, song, run) };
+  return { song, stretch, skip: timeline[0].skipped ?? 0, analysis: a, bytes: writeSng(song), notes: simplifications(a, song, run) };
 }
 
 export function writesOf(run) {
   return run.calls.flatMap((c) => c.writes.map(([cycle, chip, reg, value]) => [c.start + cycle, chip, reg, value]));
 }
 
-export function measure(run, played, freqTable, stretch = 1) {
+export function measure(run, played, freqTable, { stretch = 1, skip = 0 } = {}) {
   const pitch = makePitch(freqTable, run.clock);
-  const original = noteLists(framesOfCapture(run), pitch).slice(0, VOICES_A_CHIP)
-    .map((notes) => notes.map((n) => ({ ...n, frame: Math.round(n.frame * stretch) })));
-  return closeness(original, noteLists(framesOfPlayer(played), makePitch(freqTable, PAL_CLOCK), original.length));
+  const frames = framesOfCapture(run);
+  const original = noteLists(frames, pitch).slice(0, VOICES_A_CHIP)
+    .map((notes) => notes.map((n) => ({ ...n, frame: Math.round((n.frame - skip) * stretch) })));
+  const heard = { ...played, frames: played.frames.slice(0, Math.ceil((frames[0].length - skip) * stretch) + LAG_MAX) };
+  return closeness(original, noteLists(framesOfPlayer(heard), makePitch(freqTable, PAL_CLOCK), original.length));
 }
 
 export function noteLists(chipFrames, pitch, voices) {

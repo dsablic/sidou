@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 SIDOU contributors
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { loadCore } from "./core.js";
-import { VOICES_A_CHIP, convert, measure, previewSong, writesOf } from "./sidconv.js";
+import { VOICES_A_CHIP, convert, measure, previewSong, samplesText, writesOf } from "./sidconv.js";
 import { tuneSounds } from "./sidsound.js";
 import { loadTune } from "./tune.js";
 
@@ -40,10 +40,21 @@ export function setupConvert({ $, el, say, save, send, edit, stemOf, kb, patcher
       $("sid-song").replaceChildren(...Array.from({ length: h.songs }, (_, k) => el("option", { value: k + 1, textContent: `${k + 1}`, selected: k + 1 === h.start })));
       $("sid-panel").hidden = false;
       say($("sid-state"), "Choose the sub-tune and the length, then Convert.");
+      warnOfSamples();
     } catch (e) {
       $("sid-panel").hidden = true;
       say($("sid-state"), `${file.name}: ${e.message}`, "error");
     }
+  }
+
+  function warnOfSamples() {
+    const node = $("sid-samples");
+    try {
+      node.textContent = samplesText(state.tune.capture({ song: Number($("sid-song").value), seconds: Number($("sid-seconds").value) }));
+    } catch {
+      node.textContent = "";
+    }
+    node.hidden = !node.textContent;
   }
 
   async function run() {
@@ -61,7 +72,7 @@ export function setupConvert({ $, el, say, save, send, edit, stemOf, kb, patcher
       const bytes = core.write().bytes;
       const chipA = c.song.channels > VOICES_A_CHIP ? previewSong(c.song) : c.bytes;
       core.read(chipA);
-      const close = measure(captured, core.frames(seconds * FRAME_RATE), core.freqTable(), c.stretch);
+      const close = measure(captured, core.frames(seconds * FRAME_RATE), core.freqTable(), c);
       state.result = { captured, c, bytes, chipA, close, seconds, song, stem: `${stemOf(h.name || state.file.name)}${h.songs > 1 ? `-${song}` : ""}` };
       show();
       say($("sid-state"), `Converted: ${kb(bytes.length)}.`, "ok");
@@ -137,6 +148,7 @@ export function setupConvert({ $, el, say, save, send, edit, stemOf, kb, patcher
   for (const type of ["dragenter", "dragover"]) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.add("over"); });
   for (const type of ["dragleave", "drop"]) drop.addEventListener(type, (e) => { e.preventDefault(); drop.classList.remove("over"); });
   drop.addEventListener("drop", (e) => open(e.dataTransfer.files[0]));
+  for (const id of ["sid-song", "sid-seconds"]) $(id).addEventListener("change", warnOfSamples);
   $("sid-convert").addEventListener("click", run);
   $("sid-play-original").addEventListener("click", () => play("original"));
   $("sid-play-conversion").addEventListener("click", () => play("conversion"));

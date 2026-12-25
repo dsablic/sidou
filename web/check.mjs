@@ -536,6 +536,7 @@ try {
   await lib.waitForSelector("#sid-panel:not([hidden])", { timeout: 10_000 }).catch(async () => fail(`the Library page did not read a .sid: ${await lib.locator("#sid-state").textContent()}`));
   await lib.locator("#sid-song").selectOption("2");
   await lib.locator("#sid-seconds").selectOption("30");
+  if (await lib.locator("#sid-samples").isVisible()) fail("a tune without samples was said to have them");
   await lib.locator("#sid-convert").click();
   await lib.waitForSelector("#sid-result:not([hidden])", { timeout: 30_000 }).catch(async () => fail(`the Library page did not convert a .sid: ${await lib.locator("#sid-state").textContent()}`));
   const summary = await lib.locator("#sid-summary").textContent();

@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 import { loadCore } from "./core.js";
 import {
   ConvertError, GT2_MAX_INSTRUMENTS, MAX_INSTRUMENTS_A_VOICE, closeness, convert, framesOfCapture, framesOfPlayer,
-  makePitch, measure, noteLists, previewSong, tracksOf, frameMatch,
+  makePitch, measure, noteLists, previewSong, sampleShare, samplesText, tracksOf, frameMatch,
 } from "./sidconv.js";
 import { loadTune } from "./tune.js";
 
@@ -281,7 +281,7 @@ await test("a player whose row is not a whole number of frames keeps an even rhy
     const gaps = at.slice(1).map((x, i) => x - at[i]);
     assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1, `${rowFrames}: gaps ${[...new Set(gaps)]}`);
     assert.ok(Math.abs(gaps.reduce((x, y) => x + y, 0) / gaps.length / rowFrames - 1) < 0.05);
-    assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), freqTable, c.stretch)[0].score > 0.95);
+    assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), freqTable, c)[0].score > 0.95);
   }
 });
 
@@ -318,7 +318,7 @@ await test("an NTSC tune plays at its own speed on the FM-1's 50 Hz", () => {
   const at = noteLists(framesOfPlayer(core.frames(Math.round(run.seconds * 50))), pitch, 3)[0].slice(0, 120).map((n) => n.frame);
   const second = (at[at.length - 1] - at[0]) / (at.length - 1) / 50;
   assert.ok(Math.abs(second / ((6 * NTSC_FRAME) / NTSC_CLOCK) - 1) < 0.05, `${second} s a row`);
-  assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), freqTable, c.stretch)[0].score > 0.95);
+  assert.ok(measure(run, core.frames(Math.round(run.seconds * 50)), freqTable, c)[0].score > 0.95);
 });
 
 await test("every instrument keeps its waveform when the wave table is short of room", () => {
@@ -337,6 +337,29 @@ await test("a voice the tune switches off falls silent, at once or later in the 
     const heard = voice.slice(64, 704).filter((f) => f.ctrl & 0xf0 && !(f.ctrl & 8)).length / 20;
     assert.ok(Math.abs(heard - off) <= (off < 8 ? 1 : 8), `${heard} frames a note, ${off} in the tune`);
   }
+});
+
+await test("a song starts at the first note, not with the tune's silence before it", () => {
+  for (const rowFrames of [6, 5.545]) {
+    const run = phrase({ rowFrames, rows: 96 }), WAIT = 470;
+    const late = { ...run, seconds: run.seconds + WAIT / 50, calls: [...Array.from({ length: WAIT }, (_, i) => ({ start: i * PAL_FRAME, writes: [] })), ...run.calls.map((c) => ({ ...c, start: c.start + WAIT * PAL_FRAME }))] };
+    const c = convert(late, { freqTable });
+    core.read(c.bytes);
+    const played = core.frames(Math.round(late.seconds * 50));
+    const [notes] = noteLists(framesOfPlayer(played), makePitch(freqTable, late.clock), 3);
+    assert.ok(notes[0].frame < 25, `the first note is at frame ${notes[0].frame}`);
+    assert.ok(measure(late, played, freqTable, c)[0].score > 0.95);
+  }
+});
+
+await test("how much of a tune is samples is measured and said in words", () => {
+  const quiet = phrase({ rowFrames: 6, rows: 50 });
+  assert.equal(sampleShare(quiet), 0);
+  assert.equal(samplesText(quiet), "");
+  const share = (part) => ({ ...quiet, calls: quiet.calls.map((c, i) => (i < quiet.calls.length * part ? { ...c, writes: [...c.writes, ...[1, 2, 3, 4].map((v) => [60 + v, 0, 24, v])] } : c)) });
+  assert.ok(Math.abs(sampleShare(share(0.5)) - 0.5) < 0.05);
+  assert.match(samplesText(share(1)), /all through/);
+  assert.match(samplesText(share(0.5)), /50 %/);
 });
 
 await test("a slow arpeggio goes on to the note's end, and the note lets go when the tune's does", () => {
