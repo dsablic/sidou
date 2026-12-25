@@ -87,6 +87,14 @@ static const int8_t VOLUME_DC[2][FILTER_MODES][FILTER_INPUTS + 1u] = {
 #if defined(__GNUC__) || defined(__clang__)
 __attribute__((always_inline))
 #endif
+static inline void update_mix_bpn(sid* s) {
+    float bp = (s->mode_vol & 0x20u) ? 1.0f : 0.0f;
+    s->mix_bpn = MIX_GAIN_BP * bp / s->svf.k;
+}
+
+#if defined(__GNUC__) || defined(__clang__)
+__attribute__((always_inline))
+#endif
 static inline void update_filter(sid* s) {
     sid_update_filter(s);
 }
@@ -128,11 +136,11 @@ static inline void update_mix(sid* s) {
     float lp = (s->mode_vol & 0x10u) ? 1.0f : 0.0f;
     float bp = (s->mode_vol & 0x20u) ? 1.0f : 0.0f;
     float hp = (s->mode_vol & 0x40u) ? 1.0f : 0.0f;
-    const float at_no_resonance = -MIX_GAIN_LP * lp + MIX_GAIN_BP * MIX_LEAK * bp -
-                                  MIX_GAIN_HP * MIX_LEAK * MIX_LEAK * hp;
-    s->mix_lp_slope = at_no_resonance * lp * MIX_LP_RISE;
-    s->mix_lp_undamped = at_no_resonance + s->mix_lp_slope * MIX_LP_NO_RESONANCE_K;
-    sid_mix_follow_damping(s);
+    const float undamped = MIX_LP_NO_RESONANCE_K - s->filter_rows[0].res[s->res];
+    s->mix_lp = (-MIX_GAIN_LP * lp + MIX_GAIN_BP * MIX_LEAK * bp -
+                 MIX_GAIN_HP * MIX_LEAK * MIX_LEAK * hp) *
+                (1.0f + MIX_LP_RISE * lp * undamped);
+    update_mix_bpn(s);
     s->mix_bp = -MIX_GAIN_HP * 2.0f * MIX_LEAK * hp;
     s->mix_hp = -MIX_GAIN_HP * hp;
     s->dc_in = s->filter_bias * (float)routed;

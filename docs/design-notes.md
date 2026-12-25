@@ -1127,8 +1127,10 @@ started). A cut inside the write pass would have left a half-written app that bo
   0.185f a unit of damping below `MIX_LP_NO_RESONANCE_K`): in reSIDfp the finite gain of the op-amps lets
   the damping lower the passband, so at 65 Hz a sawtooth is 0.24, 0.51, 0.82, 1.16 and 1.55 dB louder at
   resonance 3, 6, 9, 12 and 15 than at 0, the same at every cutoff above the note, level and mix with the
-  low-pass in it. SIDOU's stayed flat. A line in the damping is within 0.1 dB, and one multiplication
-  when the filter is set, nothing a sample. Pure band-pass and high-pass are left alone: their leak of the
+  low-pass in it. SIDOU's stayed flat. A line in the damping is within 0.1 dB. `update_mix` works it out
+  when `$D417` or `$D418` is written, from the resonance table's first curve: following the damping at
+  every cutoff change too put the worst block at 552.2 instructions a sample of 550 and the `.sid` path
+  at 120.1 of 120, for at most 0.13 dB while LAB blends two curves. Pure band-pass and high-pass are left alone: their leak of the
   low-pass matches worse with the rise (band-pass sweep 0.78 dB RMS, 0.67 without).
   - The low-pass's passband error spans 2.4 dB instead of 3.5, but its upper end went from 1.79 to
     2.10 dB: near FC 256 the low-pass was 1.8 dB loud at resonance 0, and the missing rise hid it above.
